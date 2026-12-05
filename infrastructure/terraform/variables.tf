@@ -18,13 +18,19 @@ variable "environment" {
 variable "s3_bucket_name" {
   description = "Name of the S3 bucket for JSON data"
   type        = string
-  default     = "yoyo-social-data-${var.environment}"
+  default     = "yoyo-social-data"
 }
 
 variable "dynamodb_table_name" {
   description = "Name of the DynamoDB table"
   type        = string
   default     = "yoyo_socials"
+}
+
+variable "admin_username" {
+  description = "Admin username for the application"
+  type        = string
+  default     = "admin"
 }
 
 # Uncomment and set if using RDS

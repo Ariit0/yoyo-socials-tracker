@@ -89,6 +89,11 @@ resource "aws_iam_role_policy_attachment" "dynamodb_access" {
   policy_arn = aws_iam_policy.dynamodb_access.arn
 }
 
+resource "aws_iam_role_policy_attachment" "secretsmanager_access" {
+  role       = aws_iam_role.lambda_role.name
+  policy_arn = aws_iam_policy.secretsmanager_access.arn
+}
+
 resource "aws_iam_policy" "dynamodb_access" {
   name = "yoyo-dynamodb-access-${var.environment}"
 
@@ -113,6 +118,51 @@ resource "aws_iam_policy" "dynamodb_access" {
   }
 }
 
+resource "aws_iam_policy" "secretsmanager_access" {
+  name = "yoyo-secretsmanager-access-${var.environment}"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = aws_secretsmanager_secret.admin.arn
+      },
+    ]
+  })
+
+  tags = {
+    Name        = "yoyo-secretsmanager-access-${var.environment}"
+    Environment = var.environment
+  }
+}
+
+# Admin credentials secret
+resource "aws_secretsmanager_secret" "admin" {
+  name        = "yoyo-admin-credentials-${var.environment}"
+  description = "Admin username and password for the application"
+
+  tags = {
+    Name        = "yoyo-admin-credentials-${var.environment}"
+    Environment = var.environment
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "admin" {
+  secret_id     = aws_secretsmanager_secret.admin.id
+  secret_string = jsonencode({
+    username = var.admin_username
+    password = random_password.admin.result
+  })
+}
+
+resource "random_password" "admin" {
+  length           = 24
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+}
+
 # Lambda function
 data "archive_file" "lambda_zip" {
   type        = "zip"
@@ -131,8 +181,9 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      DYNAMODB_TABLE_NAME = aws_dynamodb_table.socials.name
-      AWS_REGION          = var.aws_region
+      DYNAMODB_TABLE_NAME   = aws_dynamodb_table.socials.name
+      AWS_REGION            = var.aws_region
+      ADMIN_SECRET_NAME     = aws_secretsmanager_secret.admin.name
     }
   }
 

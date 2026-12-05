@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 
 const VALID_USERNAME = process.env.AUTH_USERNAME || 'admin';
 const VALID_PASSWORD = process.env.AUTH_PASSWORD || 'admin';
@@ -25,11 +26,53 @@ function cleanupTokens(): void {
 // Clean up expired tokens every 5 minutes
 setInterval(cleanupTokens, 5 * 60 * 1000);
 
+// Lazy-loaded credentials (Secrets Manager on Lambda, env vars locally)
+let cachedCredentials: { username: string; password: string } | null = null;
+let credentialsPromise: Promise<{ username: string; password: string }> | null = null;
+
+async function loadCredentials(): Promise<{ username: string; password: string }> {
+  if (cachedCredentials) {
+    return cachedCredentials;
+  }
+
+  if (credentialsPromise) {
+    return credentialsPromise;
+  }
+
+  credentialsPromise = (async () => {
+    const secretName = process.env.ADMIN_SECRET_NAME;
+
+    if (!secretName) {
+      // Local development: use env vars
+      return { username: VALID_USERNAME, password: VALID_PASSWORD };
+    }
+
+    const client = new SecretsManagerClient();
+    const command = new GetSecretValueCommand({ SecretId: secretName });
+
+    try {
+      const response = await client.send(command);
+      if (!response.SecretString) {
+        throw new Error('Secret string not found');
+      }
+      const creds = JSON.parse(response.SecretString);
+      cachedCredentials = creds;
+      return creds;
+    } catch (error) {
+      console.warn('Failed to load credentials from Secrets Manager, falling back to env vars', error);
+      return { username: VALID_USERNAME, password: VALID_PASSWORD };
+    }
+  })();
+
+  return credentialsPromise;
+}
+
 export default async function authPlugin(f: FastifyInstance) {
   f.post('/login', async (request: FastifyRequest, reply: FastifyReply) => {
     const { username, password } = request.body as { username?: string; password?: string };
+    const creds = await loadCredentials();
 
-    if (username !== VALID_USERNAME || password !== VALID_PASSWORD) {
+    if (username !== creds.username || password !== creds.password) {
       return reply.code(401).send({ error: 'Invalid credentials' });
     }
 
