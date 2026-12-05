@@ -1,0 +1,65 @@
+export type PricingMode = 'distributed' | 'fixed';
+
+export interface Payment {
+  id: string;
+  socialId: string;
+  participantName: string;
+  amount: number;
+  paid: boolean;
+  paidAt?: string;
+  createdAt: string;
+}
+
+export interface SocialSummary {
+  id: string;
+  name: string;
+  date: string;
+  note?: string;
+  participants: number;
+  courtCostPerHour: number;
+  tubesCostPerSession: number;
+  tubesUsed: number;
+  durationHours: number;
+  pricingMode: PricingMode;
+  fixedPrice?: number;
+  totalCourtCost: number;
+  totalTubesCost: number;
+  totalCost: number;
+  distributedCost: number;
+  chargePerPerson: number;
+  projectedRevenue: number;
+  potentialProfit: number;
+  collectedAmount: number;
+  outstandingAmount: number;
+  payments: Payment[];
+}
+
+export interface CreateSocialInput {
+  name: string;
+  date: string;
+  note?: string;
+  courtCostPerHour: number;
+  tubesCostPerSession: number;
+  tubesUsed: number;
+  durationHours: number;
+  pricingMode: PricingMode;
+  fixedPrice?: number;
+  participantNames?: string[];
+}
+
+export interface UpdateSocialInput {
+  note?: string;
+  pricingMode?: PricingMode;
+  fixedPrice?: number;
+  syncUnpaidAmounts?: boolean;
+}
+
+export interface PublicSocialInfo {
+  id: string;
+  name: string;
+  date: string;
+  note?: string;
+  durationHours: number;
+  participants: number;
+  attendees: Array<{ id: string; name: string; paid: boolean }>;
+}
