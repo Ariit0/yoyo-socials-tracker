@@ -176,8 +176,8 @@ App
 
 ### Design System
 
-- **CSS custom properties** in `:root` define the color scheme (light-only, system font stack).
-- **`.app-container`** — Central column layout with `max-width: 1240px`, centered with `margin: 0 auto`. Used by all pages.
+- **CSS custom properties** in `:root` define the colour scheme (light-only, system font stack).
+- **`.app-container`** — Central column layout with `max-width: 1240px`, centred with `margin: 0 auto`. Used by all pages.
 - **`.card`** — White background, subtle border, rounded corners, padding. Used for forms, summaries, and data panels.
 - **`.main-grid`** — Two-column CSS grid for the dashboard (form + list side by side).
 - **`.error-banner`** — Red background, full-width alert for error messages.

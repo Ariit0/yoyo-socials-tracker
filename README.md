@@ -95,7 +95,7 @@ Data is stored as JSON files in the `data/` directory:
 cd infrastructure/terraform
 ```
 
-### 2. Initialize
+### 2. Initialise
 
 ```bash
 terraform init
