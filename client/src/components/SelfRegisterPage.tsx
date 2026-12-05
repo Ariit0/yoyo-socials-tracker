@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { getPublicSocial, selfRegisterForSocial } from '../api';
+import { deletePaymentFromSocial, getPublicSocial, selfRegisterForSocial } from '../api';
 import { PublicSocialInfo } from '../types';
 
 interface SelfRegisterPageProps {
@@ -13,6 +13,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registeredMessage, setRegisteredMessage] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const loadSocial = useCallback(async () => {
     if (!socialId) {
@@ -64,6 +65,30 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       setSubmitting(false);
     }
   };
+
+  const handleRemove = async (paymentId: string, attendeeName: string) => {
+    if (!socialId) return;
+    if (!window.confirm(`Remove "${attendeeName}" from this social?`)) return;
+
+    setRemovingId(paymentId);
+    setError(null);
+    try {
+      const result = await deletePaymentFromSocial(socialId, paymentId);
+      setSocial(result.social);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to remove entry';
+      setError(message);
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
+  const findMyAttendeeId = useCallback((): string | null => {
+    if (!social || !name.trim()) return null;
+    const needle = name.trim().toLowerCase();
+    const match = social.attendees.find((a) => a.name.trim().toLowerCase() === needle);
+    return match?.id ?? null;
+  }, [social, name]);
 
   if (loading) {
     return (
@@ -128,6 +153,21 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           </div>
         </form>
 
+        {social && name.trim() && (
+          <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+            <label htmlFor="self-remove-name">Remove my entry</label>
+            <div className="attendee-input-row">
+              <input
+                id="self-remove-name"
+                type="text"
+                placeholder="Type your name to reveal remove button"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="payments-section">
           <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
             Current Attendees ({social.attendees.length})
@@ -138,14 +178,37 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
             </p>
           ) : (
             <ul className="payment-list">
-              {social.attendees.map((attendee) => (
-                <li className="payment-row" key={attendee.id}>
-                  <strong>{attendee.name}</strong>
-                  <span className={`badge ${attendee.paid ? 'badge-green' : 'badge-red'}`}>
-                    {attendee.paid ? 'Paid' : 'Registered'}
-                  </span>
-                </li>
-              ))}
+              {social.attendees.map((attendee) => {
+                const isMe = findMyAttendeeId() === attendee.id;
+                return (
+                  <li className="payment-row" key={attendee.id}>
+                    <strong>{attendee.name}</strong>
+                    <span className={`badge ${attendee.paid ? 'badge-green' : 'badge-red'}`}>
+                      {attendee.paid ? 'Paid' : 'Registered'}
+                    </span>
+                    {isMe && (
+                      <button
+                        className="remove-btn"
+                        onClick={() => handleRemove(attendee.id, attendee.name)}
+                        disabled={removingId === attendee.id}
+                        style={{
+                          background: 'none',
+                          border: '1px solid #e5e7eb',
+                          borderRadius: '6px',
+                          padding: '4px 10px',
+                          fontSize: '0.8rem',
+                          color: '#ef4444',
+                          cursor: removingId === attendee.id ? 'not-allowed' : 'pointer',
+                          opacity: removingId === attendee.id ? 0.5 : 1,
+                          marginLeft: 'auto',
+                        }}
+                      >
+                        {removingId === attendee.id ? 'Removing...' : 'Remove me'}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

@@ -83,3 +83,13 @@ export function updatePayment(
 export function deletePayment(paymentId: string): Promise<{ deleted: boolean }> {
   return fetchJson<{ deleted: boolean }>(`/payments/${paymentId}`, { method: 'DELETE' });
 }
+
+export function deletePaymentFromSocial(
+  socialId: string,
+  paymentId: string
+): Promise<{ deleted: boolean; social: PublicSocialInfo }> {
+  return fetchJson<{ deleted: boolean; social: PublicSocialInfo }>(
+    `/socials/${socialId}/payments/${paymentId}`,
+    { method: 'DELETE' }
+  );
+}

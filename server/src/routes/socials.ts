@@ -375,4 +375,27 @@ export default async function socialsPlugin(f: FastifyInstance) {
       });
     }
   );
+
+  f.delete(
+    '/:socialId/payments/:paymentId',
+    async (
+      request: FastifyRequest<{ Params: { socialId: string; paymentId: string } }>,
+      reply: FastifyReply
+    ) => {
+      const store = await readStore();
+      const social = store.socials.find((s) => s.id === request.params.socialId);
+      if (!social) return reply.code(404).send({ error: 'Social not found' });
+
+      const outcome = await updatePayments(request.params.socialId, (socialPayments) => {
+        const idx = socialPayments.findIndex((p) => p.id === request.params.paymentId);
+        if (idx === -1) return null;
+        socialPayments.splice(idx, 1);
+        syncUnpaidDistributedPayments(store.payments, social);
+        return buildSocialSummary(social, socialPayments);
+      });
+
+      if (!outcome) return reply.code(404).send({ error: 'Payment not found' });
+      reply.send({ deleted: true, social: toPublicSocialInfo(outcome) });
+    }
+  );
 }
