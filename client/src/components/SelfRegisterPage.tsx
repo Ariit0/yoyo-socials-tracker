@@ -39,6 +39,8 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     socialId ? loadStoredPaymentIds(socialId) : []
   );
 
+  const isRegistrationClosed = social && social.date <= new Date().toISOString().split('T')[0];
+
   const loadSocial = useCallback(async () => {
     if (!socialId) {
       setLoading(false);
@@ -141,7 +143,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           <h2>Registration Unavailable</h2>
           <p className="social-meta">
             {error ||
-              'Registration is only available for an existing badminton social session. Ask the organizer for a valid session link.'}
+              'Registration is only available for an existing badminton social session. Ask the organiser for a valid session link.'}
           </p>
           <a href="/">Go to Badminton Social Tracker</a>
         </div>
@@ -170,24 +172,30 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
         {error && <div className="error-banner">{error}</div>}
         {registeredMessage && <div className="success-banner">{registeredMessage}</div>}
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-field" style={{ marginBottom: '0.75rem' }}>
-            <label htmlFor="self-register-name">Your Name</label>
-            <div className="attendee-input-row">
-              <input
-                id="self-register-name"
-                type="text"
-                placeholder="Enter your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-              <button type="submit" className="primary" disabled={submitting || !name.trim()}>
-                {submitting ? 'Registering...' : 'Register'}
-              </button>
-            </div>
+        {isRegistrationClosed ? (
+          <div className="error-banner" style={{ marginBottom: '1rem', textAlign: 'center' }}>
+            Registration is closed for this session. The event date ({social.date}) has passed.
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+              <label htmlFor="self-register-name">Your Name</label>
+              <div className="attendee-input-row">
+                <input
+                  id="self-register-name"
+                  type="text"
+                  placeholder="Enter your name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+                <button type="submit" className="primary" disabled={submitting || !name.trim()}>
+                  {submitting ? 'Registering...' : 'Register'}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
 
         <div className="payments-section">
           <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
@@ -237,10 +245,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           )}
         </div>
       </div>
-
-      <p className="social-meta" style={{ textAlign: 'center' }}>
-        <a href="/">Organizer Dashboard</a>
-      </p>
     </div>
   );
 };
