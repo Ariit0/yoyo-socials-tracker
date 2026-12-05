@@ -44,7 +44,6 @@ export interface CreateSocialInput {
   durationHours: number;
   pricingMode: PricingMode;
   fixedPrice?: number;
-  participantNames?: string[];
 }
 
 export interface UpdateSocialInput {

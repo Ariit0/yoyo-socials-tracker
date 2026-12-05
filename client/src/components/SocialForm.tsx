@@ -13,7 +13,6 @@ interface SocialFormProps {
     durationHours: number;
     pricingMode: PricingMode;
     fixedPrice?: number;
-    participantNames: string[];
   }) => Promise<void>;
 }
 
@@ -31,35 +30,20 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [tubesUsed, setTubesUsed] = useState(1);
   const [pricingMode, setPricingMode] = useState<PricingMode>('distributed');
   const [fixedPrice, setFixedPrice] = useState(15);
-  const [attendeeName, setAttendeeName] = useState('');
-  const [attendees, setAttendees] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const preview = useMemo(() => {
-    const count = attendees.length;
     const courtCost = roundCurrency(courtCostPerHour * durationHours);
     const tubesCost = roundCurrency(tubesCostPerSession * tubesUsed);
     const totalCost = roundCurrency(courtCost + tubesCost);
-    const distributedCost = count > 0 ? roundCurrency(totalCost / count) : 0;
-    const chargePerPerson = pricingMode === 'fixed' ? roundCurrency(fixedPrice) : distributedCost;
-    const projectedRevenue =
-      pricingMode === 'fixed' ? roundCurrency(fixedPrice * count) : count > 0 ? totalCost : 0;
-    const potentialProfit =
-      pricingMode === 'fixed' ? roundCurrency(projectedRevenue - totalCost) : 0;
 
     return {
-      count,
       courtCost,
       tubesCost,
       totalCost,
-      distributedCost,
-      chargePerPerson,
-      projectedRevenue,
-      potentialProfit,
     };
   }, [
-    attendees.length,
     courtCostPerHour,
     durationHours,
     fixedPrice,
@@ -67,22 +51,6 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
     tubesCostPerSession,
     tubesUsed,
   ]);
-
-  const handleAddAttendee = () => {
-    const trimmed = attendeeName.trim();
-    if (!trimmed) return;
-    if (attendees.some((a) => a.toLowerCase() === trimmed.toLowerCase())) {
-      setError(`${trimmed} is already in the attendee list`);
-      return;
-    }
-    setError(null);
-    setAttendees((prev) => [...prev, trimmed]);
-    setAttendeeName('');
-  };
-
-  const handleRemoveAttendee = (nameToRemove: string) => {
-    setAttendees((prev) => prev.filter((a) => a !== nameToRemove));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,12 +68,9 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         durationHours,
         pricingMode,
         fixedPrice: pricingMode === 'fixed' ? fixedPrice : undefined,
-        participantNames: attendees,
       });
       setName('');
       setNote('');
-      setAttendeeName('');
-      setAttendees([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add social');
     } finally {
@@ -171,10 +136,13 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
           <input
             id="duration-hours"
             type="number"
-            value={durationHours}
-            onChange={(e) => setDurationHours(Math.max(0.5, Number(e.target.value)))}
+            value={durationHours || ''}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setDurationHours(raw === '' ? 0 : Math.max(0, Number(raw)));
+            }}
             required
-            min={0.5}
+            min={0}
             step="0.5"
           />
         </div>
@@ -208,26 +176,20 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         <div className="form-field full">
           <label>Pricing Option</label>
           <div className="pricing-toggle">
-            <label className={`pricing-option ${pricingMode === 'distributed' ? 'active' : ''}`}>
-              <input
-                type="radio"
-                name="pricingMode"
-                value="distributed"
-                checked={pricingMode === 'distributed'}
-                onChange={() => setPricingMode('distributed')}
-              />
+            <button
+              type="button"
+              className={`pricing-option ${pricingMode === 'distributed' ? 'active' : ''}`}
+              onClick={() => setPricingMode('distributed')}
+            >
               Distributed Cost
-            </label>
-            <label className={`pricing-option ${pricingMode === 'fixed' ? 'active' : ''}`}>
-              <input
-                type="radio"
-                name="pricingMode"
-                value="fixed"
-                checked={pricingMode === 'fixed'}
-                onChange={() => setPricingMode('fixed')}
-              />
+            </button>
+            <button
+              type="button"
+              className={`pricing-option ${pricingMode === 'fixed' ? 'active' : ''}`}
+              onClick={() => setPricingMode('fixed')}
+            >
               Fixed Price
-            </label>
+            </button>
           </div>
         </div>
 
@@ -245,57 +207,12 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
             />
           </div>
         )}
-
-        <div className="form-field full">
-          <label htmlFor="attendee-name-input">
-            Attendees ({attendees.length} — enter a name to add)
-          </label>
-          <div className="attendee-input-row">
-            <input
-              id="attendee-name-input"
-              type="text"
-              placeholder="Enter attendee name"
-              value={attendeeName}
-              onChange={(e) => setAttendeeName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddAttendee();
-                }
-              }}
-            />
-            <button
-              type="button"
-              onClick={handleAddAttendee}
-              disabled={!attendeeName.trim()}
-            >
-              Add Attendee
-            </button>
-          </div>
-          {attendees.length > 0 && (
-            <div className="chip-list">
-              {attendees.map((person) => (
-                <span className="chip" key={person}>
-                  {person}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${person}`}
-                    onClick={() => handleRemoveAttendee(person)}
-                    style={{ padding: 0, width: '20px', height: '20px', lineHeight: 1, background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
 
       <div className="preview-box">
         <div className="preview-formula">
-          Formula: ({formatCurrency(courtCostPerHour)} × {durationHours}h +{' '}
-          {formatCurrency(tubesCostPerSession)} × {tubesUsed}) / {preview.count || 'attendees'}
+          Formula: {formatCurrency(courtCostPerHour)} × {durationHours}h +{' '}
+          {formatCurrency(tubesCostPerSession)} × {tubesUsed}
         </div>
         <div className="preview-row">
           <span>Total Session Cost</span>
@@ -305,30 +222,13 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
           </strong>
         </div>
         <div className="preview-row">
-          <span>Distributed Cost / Person</span>
+          <span>Cost per Person</span>
           <strong>
-            {preview.count > 0 ? formatCurrency(preview.distributedCost) : 'Add attendees'}
+            {pricingMode === 'fixed'
+              ? formatCurrency(fixedPrice)
+              : 'Add attendees after creating'}
           </strong>
         </div>
-        {pricingMode === 'fixed' && (
-          <>
-            <div className="preview-row">
-              <span>Fixed Charge / Person</span>
-              <strong>{formatCurrency(preview.chargePerPerson)}</strong>
-            </div>
-            <div className="preview-row">
-              <span>Projected Revenue ({preview.count} attendees)</span>
-              <strong>{formatCurrency(preview.projectedRevenue)}</strong>
-            </div>
-            <div className="preview-row">
-              <span>Potential Profit</span>
-              <strong className={preview.potentialProfit >= 0 ? 'text-success' : 'text-danger'}>
-                {preview.potentialProfit >= 0 ? '+' : ''}
-                {formatCurrency(preview.potentialProfit)}
-              </strong>
-            </div>
-          </>
-        )}
       </div>
 
       <button type="submit" className="primary" style={{ width: '100%' }} disabled={submitting}>
