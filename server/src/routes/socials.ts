@@ -1,0 +1,371 @@
+import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { v4 as uuidv4 } from 'uuid';
+import { readStore, StoreData, updateStore } from '../store';
+import { Payment, PricingMode, Social, SocialSummary } from '../types';
+import {
+  buildSocialSummary,
+  calculateChargePerPerson,
+  resolvePricingMode,
+  roundCurrency,
+  syncUnpaidDistributedPayments,
+} from '../utils/costCalculator';
+
+interface CreateSocialBody {
+  name?: string;
+  date?: string;
+  note?: string;
+  courtCostPerHour?: number;
+  tubesCostPerSession?: number;
+  tubesUsed?: number;
+  durationHours?: number;
+  pricingMode?: PricingMode;
+  fixedPrice?: number;
+  participantNames?: string[];
+}
+
+interface UpdateSocialBody extends CreateSocialBody {
+  syncUnpaidAmounts?: boolean;
+}
+
+interface AddPaymentBody {
+  participantName?: string;
+  participantNames?: string[];
+  amount?: number;
+  paid?: boolean;
+}
+
+interface RegisterBody {
+  name?: string;
+}
+
+export interface PublicSocialInfo {
+  id: string;
+  name: string;
+  date: string;
+  note?: string;
+  durationHours: number;
+  participants: number;
+  attendees: Array<{ id: string; name: string; paid: boolean }>;
+}
+
+function toNonNegativeNumber(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+function normalizeOptionalNote(note?: string): string | undefined {
+  if (typeof note !== 'string') return undefined;
+  const trimmed = note.trim();
+  return trimmed || undefined;
+}
+
+function cleanUniqueNames(names?: string[]): string[] {
+  if (!Array.isArray(names)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of names) {
+    const trimmed = String(raw).trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
+  return {
+    id: summary.id,
+    name: summary.name,
+    date: summary.date,
+    note: summary.note,
+    durationHours: summary.durationHours,
+    participants: summary.participants,
+    attendees: summary.payments.map((p) => ({
+      id: p.id,
+      name: p.participantName,
+      paid: p.paid,
+    })),
+  };
+}
+
+type AddAttendeesOutcome =
+  | { status: 'not_found' }
+  | { status: 'conflict'; duplicateName: string }
+  | { status: 'ok'; payments: Payment[]; summary: SocialSummary };
+
+function addAttendeesToStore(
+  store: StoreData,
+  socialId: string,
+  names: string[],
+  options: { customAmount?: number; paid?: boolean }
+): AddAttendeesOutcome {
+  const social = store.socials.find((s) => s.id === socialId);
+  if (!social) return { status: 'not_found' };
+
+  const existingPayments = store.payments.filter((p) => p.socialId === social.id);
+  const existingKeys = new Set(existingPayments.map((p) => p.participantName.trim().toLowerCase()));
+  for (const candidate of names) {
+    if (existingKeys.has(candidate.toLowerCase())) {
+      return { status: 'conflict', duplicateName: candidate };
+    }
+  }
+
+  const nextHeadcount = existingPayments.length + names.length;
+  const defaultAmount = calculateChargePerPerson(social, nextHeadcount);
+  const amount =
+    options.customAmount !== undefined
+      ? roundCurrency(toNonNegativeNumber(options.customAmount, defaultAmount))
+      : defaultAmount;
+  const paid = Boolean(options.paid);
+  const now = new Date().toISOString();
+
+  const created: Payment[] = names.map((participantName) => ({
+    id: uuidv4(),
+    socialId: social.id,
+    participantName,
+    amount,
+    paid,
+    paidAt: paid ? now : undefined,
+    createdAt: now,
+  }));
+
+  store.payments.push(...created);
+
+  if (options.customAmount === undefined) {
+    syncUnpaidDistributedPayments(store.payments, social);
+  }
+
+  const allSocialPayments = store.payments.filter((p) => p.socialId === social.id);
+  return {
+    status: 'ok',
+    payments: created,
+    summary: buildSocialSummary(social, allSocialPayments),
+  };
+}
+
+export default async function socialsPlugin(f: FastifyInstance) {
+  f.get('/', async (_request: FastifyRequest, reply: FastifyReply) => {
+    const store = await readStore();
+    const summaries = store.socials
+      .map((social) =>
+        buildSocialSummary(
+          social,
+          store.payments.filter((p) => p.socialId === social.id)
+        )
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
+    reply.send(summaries);
+  });
+
+  f.get('/:id', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    const store = await readStore();
+    const social = store.socials.find((x) => x.id === request.params.id);
+    if (!social) return reply.code(404).send({ error: 'Social not found' });
+    const payments = store.payments.filter((p) => p.socialId === social.id);
+    reply.send(buildSocialSummary(social, payments));
+  });
+
+  f.get(
+    '/:id/public',
+    async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+      const store = await readStore();
+      const social = store.socials.find((x) => x.id === request.params.id);
+      if (!social) return reply.code(404).send({ error: 'Social not found' });
+      const payments = store.payments.filter((p) => p.socialId === social.id);
+      reply.send(toPublicSocialInfo(buildSocialSummary(social, payments)));
+    }
+  );
+
+  f.post('/', async (request: FastifyRequest<{ Body: CreateSocialBody }>, reply: FastifyReply) => {
+    const data = request.body ?? {};
+    const names = cleanUniqueNames(data.participantNames);
+
+    const pricingMode = resolvePricingMode(data);
+    const fixedPrice =
+      pricingMode === 'fixed' ? toNonNegativeNumber(data.fixedPrice, 0) : undefined;
+
+    const newSocial: Social = {
+      id: uuidv4(),
+      name: (data.name ?? '').trim() || 'Unnamed Social',
+      date: (data.date ?? '').trim() || new Date().toISOString().slice(0, 10),
+      note: normalizeOptionalNote(data.note),
+      courtCostPerHour: toNonNegativeNumber(data.courtCostPerHour, 0),
+      tubesCostPerSession: toNonNegativeNumber(data.tubesCostPerSession, 0),
+      tubesUsed: toNonNegativeNumber(data.tubesUsed, 0),
+      durationHours: Math.max(0.5, toNonNegativeNumber(data.durationHours, 1)),
+      pricingMode,
+      fixedPrice,
+    };
+
+    const chargePerPerson = calculateChargePerPerson(newSocial, names.length);
+    const now = new Date().toISOString();
+    const createdPayments: Payment[] = names.map((participantName) => ({
+      id: uuidv4(),
+      socialId: newSocial.id,
+      participantName,
+      amount: chargePerPerson,
+      paid: false,
+      createdAt: now,
+    }));
+
+    const summary = await updateStore((store) => {
+      store.socials.push(newSocial);
+      store.payments.push(...createdPayments);
+      return buildSocialSummary(newSocial, createdPayments);
+    });
+
+    reply.code(201).send(summary);
+  });
+
+  f.patch(
+    '/:id',
+    async (
+      request: FastifyRequest<{ Params: { id: string }; Body: UpdateSocialBody }>,
+      reply: FastifyReply
+    ) => {
+      const data = request.body ?? {};
+      const updated = await updateStore((store) => {
+        const idx = store.socials.findIndex((s) => s.id === request.params.id);
+        if (idx === -1) return null;
+
+        const existing = store.socials[idx];
+        const nextPricingMode = data.pricingMode
+          ? data.pricingMode
+          : resolvePricingMode({
+              pricingMode: existing.pricingMode,
+              fixedPrice: data.fixedPrice ?? existing.fixedPrice,
+            });
+
+        const nextFixedPrice =
+          nextPricingMode === 'fixed'
+            ? toNonNegativeNumber(data.fixedPrice ?? existing.fixedPrice, 0)
+            : undefined;
+
+        const nextSocial: Social = {
+          ...existing,
+          name: data.name !== undefined ? data.name.trim() || existing.name : existing.name,
+          date: data.date !== undefined ? data.date.trim() || existing.date : existing.date,
+          note: data.note !== undefined ? normalizeOptionalNote(data.note) : existing.note,
+          courtCostPerHour:
+            data.courtCostPerHour !== undefined
+              ? toNonNegativeNumber(data.courtCostPerHour, existing.courtCostPerHour)
+              : existing.courtCostPerHour,
+          tubesCostPerSession:
+            data.tubesCostPerSession !== undefined
+              ? toNonNegativeNumber(data.tubesCostPerSession, existing.tubesCostPerSession)
+              : existing.tubesCostPerSession,
+          tubesUsed:
+            data.tubesUsed !== undefined
+              ? toNonNegativeNumber(data.tubesUsed, existing.tubesUsed)
+              : existing.tubesUsed,
+          durationHours:
+            data.durationHours !== undefined
+              ? Math.max(0.5, toNonNegativeNumber(data.durationHours, existing.durationHours))
+              : existing.durationHours,
+          pricingMode: nextPricingMode,
+          fixedPrice: nextFixedPrice,
+        };
+
+        store.socials[idx] = nextSocial;
+
+        const socialPayments = store.payments.filter((p) => p.socialId === nextSocial.id);
+        if (data.syncUnpaidAmounts) {
+          const nextCharge = calculateChargePerPerson(nextSocial, socialPayments.length);
+          for (const payment of socialPayments) {
+            if (!payment.paid) {
+              payment.amount = nextCharge;
+            }
+          }
+        }
+
+        return buildSocialSummary(nextSocial, socialPayments);
+      });
+
+      if (!updated) return reply.code(404).send({ error: 'Social not found' });
+      reply.send(updated);
+    }
+  );
+
+  f.delete('/:id', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    const deleted = await updateStore((store) => {
+      const idx = store.socials.findIndex((s) => s.id === request.params.id);
+      if (idx === -1) return false;
+      store.socials.splice(idx, 1);
+      store.payments = store.payments.filter((p) => p.socialId !== request.params.id);
+      return true;
+    });
+
+    if (!deleted) return reply.code(404).send({ error: 'Social not found' });
+    reply.send({ deleted: true });
+  });
+
+  f.post(
+    '/:id/payments',
+    async (
+      request: FastifyRequest<{ Params: { id: string }; Body: AddPaymentBody }>,
+      reply: FastifyReply
+    ) => {
+      const data = request.body ?? {};
+      const names = cleanUniqueNames(
+        data.participantNames ?? (data.participantName ? [data.participantName] : [])
+      );
+      if (names.length === 0) {
+        return reply.code(400).send({ error: 'Attendee name is required' });
+      }
+
+      const outcome = await updateStore((store) =>
+        addAttendeesToStore(store, request.params.id, names, {
+          customAmount: data.amount,
+          paid: data.paid,
+        })
+      );
+
+      if (outcome.status === 'not_found') {
+        return reply.code(404).send({ error: 'Social not found' });
+      }
+      if (outcome.status === 'conflict') {
+        return reply.code(409).send({
+          error: `${outcome.duplicateName} is already on the attendee list for this social`,
+        });
+      }
+
+      reply.code(201).send({
+        payments: outcome.payments,
+        social: outcome.summary,
+      });
+    }
+  );
+
+  f.post(
+    '/:id/register',
+    async (
+      request: FastifyRequest<{ Params: { id: string }; Body: RegisterBody }>,
+      reply: FastifyReply
+    ) => {
+      const names = cleanUniqueNames(request.body?.name ? [request.body.name] : []);
+      if (names.length === 0) {
+        return reply.code(400).send({ error: 'Please enter your name' });
+      }
+
+      const outcome = await updateStore((store) =>
+        addAttendeesToStore(store, request.params.id, names, {})
+      );
+
+      if (outcome.status === 'not_found') {
+        return reply.code(404).send({ error: 'Social not found' });
+      }
+      if (outcome.status === 'conflict') {
+        return reply.code(409).send({
+          error: `${outcome.duplicateName} is already registered for this social`,
+        });
+      }
+
+      reply.code(201).send({
+        payment: outcome.payments[0],
+        social: toPublicSocialInfo(outcome.summary),
+      });
+    }
+  );
+}
