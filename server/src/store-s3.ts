@@ -1,5 +1,5 @@
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { Payment, Social, StoreData } from './types';
+import { StoreData } from './types';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
 const REGION = process.env.AWS_REGION || 'ap-southeast-2';
