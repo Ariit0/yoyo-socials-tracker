@@ -1,19 +1,24 @@
 variable "aws_region" {
   description = "AWS region to deploy resources"
   type        = string
-  default     = "us-east-1"
+  default     = "ap-southeast-2"
 }
 
 variable "environment" {
-  description = "Deployment environment (dev, prod, etc.)"
+  description = "Deployment environment (dev or prod)"
   type        = string
   default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "prod"], var.environment)
+    error_message = "Environment must be either \"dev\" or \"prod\"."
+  }
 }
 
 variable "s3_bucket_name" {
   description = "Name of the S3 bucket for JSON data"
   type        = string
-  default     = "badminton-social-data-${terraform.workspace}"
+  default     = "yoyo-social-data-${var.environment}"
 }
 
 # Uncomment and set if using DynamoDB
