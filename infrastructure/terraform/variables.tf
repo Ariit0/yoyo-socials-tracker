@@ -21,12 +21,11 @@ variable "s3_bucket_name" {
   default     = "yoyo-social-data-${var.environment}"
 }
 
-# Uncomment and set if using DynamoDB
-#variable "dynamodb_table_name" {
-#  description = "Name of the DynamoDB table"
-#  type        = string
-#  default     = "badminton_socials"
-#}
+variable "dynamodb_table_name" {
+  description = "Name of the DynamoDB table"
+  type        = string
+  default     = "yoyo_socials"
+}
 
 # Uncomment and set if using RDS
 #variable "rds_identifier" {

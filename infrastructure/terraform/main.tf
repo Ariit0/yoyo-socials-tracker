@@ -5,6 +5,10 @@ terraform {
       source  = "hashicorp/aws"
       version = ">= 4.0"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = ">= 2.0"
+    }
   }
 }
 
@@ -35,20 +39,170 @@ resource "aws_s3_bucket_versioning" "data_bucket" {
   }
 }
 
-# Optional: DynamoDB table for structured data (uncomment to use)
-#resource "aws_dynamodb_table" "socials" {
-#  name           = var.dynamodb_table_name
-#  billing_mode   = "PAY_PER_REQUEST"
-#  hash_key       = "id"
-#  attribute {
-#    name = "id"
-#    type = "S"
-#  }
-#  tags = {
-#    Name = "${var.dynamodb_table_name}"
-#    Environment = var.environment
-#  }
-#}
+# DynamoDB table for structured data
+resource "aws_dynamodb_table" "socials" {
+  name           = var.dynamodb_table_name
+  billing_mode   = "PAY_PER_REQUEST"
+  hash_key       = "id"
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  tags = {
+    Name        = "${var.dynamodb_table_name}"
+    Environment = var.environment
+  }
+}
+
+# IAM role for Lambda function
+resource "aws_iam_role" "lambda_role" {
+  name = "yoyo-lambda-role-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      },
+    ]
+  })
+
+  tags = {
+    Name        = "yoyo-lambda-role-${var.environment}"
+    Environment = var.environment
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "lambda_basic" {
+  role       = aws_iam_role.lambda_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy_attachment" "dynamodb_access" {
+  role       = aws_iam_role.lambda_role.name
+  policy_arn = aws_iam_policy.dynamodb_access.arn
+}
+
+resource "aws_iam_policy" "dynamodb_access" {
+  name = "yoyo-dynamodb-access-${var.environment}"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:Query",
+        ]
+        Resource = aws_dynamodb_table.socials.arn
+      },
+    ]
+  })
+
+  tags = {
+    Name        = "yoyo-dynamodb-access-${var.environment}"
+    Environment = var.environment
+  }
+}
+
+# Lambda function
+data "archive_file" "lambda_zip" {
+  type        = "zip"
+  output_path = "${path.module}/../lambda.zip"
+  source_dir  = "${path.module}/../../server/dist"
+}
+
+resource "aws_lambda_function" "api" {
+  function_name    = "yoyo-api-${var.environment}"
+  role             = aws_iam_role.lambda_role.arn
+  handler          = "lambda.handler"
+  runtime          = "nodejs22.x"
+  filename         = data.archive_file.lambda_zip.output_path
+  source_code_hash = data.archive_file.lambda_zip.output_base64sha256
+  timeout          = 29
+
+  environment {
+    variables = {
+      DYNAMODB_TABLE_NAME = aws_dynamodb_table.socials.name
+      AWS_REGION          = var.aws_region
+    }
+  }
+
+  tags = {
+    Name        = "yoyo-api-${var.environment}"
+    Environment = var.environment
+  }
+}
+
+# API Gateway (REST API)
+resource "aws_api_gateway_rest_api" "api" {
+  name        = "yoyo-api-${var.environment}"
+  description = "Yoyo Badminton Social Tracker API"
+}
+
+resource "aws_api_gateway_resource" "proxy" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "{proxy+}"
+}
+
+resource "aws_api_gateway_method" "proxy" {
+  rest_api_id      = aws_api_gateway_rest_api.api.id
+  resource_id      = aws_api_gateway_resource.proxy.id
+  http_method      = "ANY"
+  authorization    = "NONE"
+}
+
+resource "aws_api_gateway_integration" "lambda" {
+  rest_api_id             = aws_api_gateway_rest_api.api.id
+  resource_id             = aws_api_gateway_resource.proxy.id
+  http_method             = aws_api_gateway_method.proxy.http_method
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = aws_lambda_function.api.invoke_arn
+}
+
+resource "aws_api_gateway_deployment" "api" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+
+  depends_on = [
+    aws_api_gateway_integration.lambda,
+  ]
+
+  triggers = {
+    redeployment = sha1(jsonencode([
+      aws_api_gateway_resource.proxy.id,
+      aws_api_gateway_method.proxy.id,
+      aws_api_gateway_integration.lambda.id,
+    ]))
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_api_gateway_stage" "api" {
+  deployment_id = aws_api_gateway_deployment.api.id
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  stage_name    = var.environment
+}
+
+resource "aws_lambda_permission" "api_gateway" {
+  statement_id  = "AllowAPIGateway"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.api.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_api_gateway_rest_api.api.execution_arn}/*/*"
+}
 
 # Optional: RDS PostgreSQL instance (uncomment to use)
 #resource "aws_db_instance" "postgre_sql" {
