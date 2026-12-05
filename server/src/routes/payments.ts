@@ -92,24 +92,31 @@ export default async function paymentsPlugin(f: FastifyInstance) {
   );
 
   f.delete('/:id', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-    const deleted = await updateStore((store) => {
-      const payment = store.payments.find((p) => p.id === request.params.id);
-      if (!payment) return false;
+    const store = await readStore();
+    const payment = store.payments.find((p) => p.id === request.params.id);
+    if (!payment) return reply.code(404).send({ error: 'Payment not found' });
 
-      const social = store.socials.find((s) => s.id === payment.socialId);
-      const socialPayments = store.payments.filter((p) => p.socialId === payment.socialId);
+    const social = store.socials.find((s) => s.id === payment.socialId);
+    if (!social) return reply.code(404).send({ error: 'Social not found' });
+
+    const updatedPayment = await updatePayments(payment.socialId, (socialPayments) => {
       const idx = socialPayments.findIndex((p) => p.id === request.params.id);
-      if (idx === -1) return false;
+      if (idx === -1) return null;
       socialPayments.splice(idx, 1);
-
-      if (social) {
-        syncUnpaidDistributedPayments(store.payments, social);
-      }
-
-      return true;
+      return socialPayments;
     });
 
-    if (!deleted) return reply.code(404).send({ error: 'Payment not found' });
+    if (!updatedPayment) return reply.code(404).send({ error: 'Payment not found' });
+
+    // Recalculate distributed costs for remaining attendees.
+    const updatedStore = await readStore();
+    const updatedSocial = updatedStore.socials.find((s) => s.id === social.id);
+    if (updatedSocial) {
+      syncUnpaidDistributedPayments(updatedStore.payments, updatedSocial);
+      const socialPayments = updatedStore.payments.filter((p) => p.socialId === updatedSocial.id);
+      await updatePayments(updatedSocial.id, () => socialPayments);
+    }
+
     reply.send({ deleted: true });
   });
 }

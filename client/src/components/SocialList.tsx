@@ -265,19 +265,32 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                 <div className="payment-actions">
                   <button
                     type="button"
-                    className={payment.paid ? '' : 'success'}
+                    className="icon-btn"
+                    title={payment.paid ? 'Mark unpaid' : 'Mark paid'}
                     onClick={() => onTogglePaid(payment)}
                     disabled={busy}
                   >
-                    {payment.paid ? 'Mark Unpaid' : 'Mark Paid'}
+                    {payment.paid ? (
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M2.75 14.5A.75.75 0 0 1 2 13.75v-1.5a.75.75 0 0 1 1.5 0v1.5a.75.75 0 0 1-.75.75zm10.5 0A.75.75 0 0 1 12.75 13.75v-1.5a.75.75 0 0 1 1.5 0v1.5a.75.75 0 0 1-.75.75zM8 2.75a.75.75 0 0 1 .75.75v2.5h2.5a.75.75 0 0 1 0 1.5h-2.5v2.5a.75.75 0 0 1-1.5 0v-2.5h-2.5a.75.75 0 0 1 0-1.5h2.5v-2.5A.75.75 0 0 1 8 2.75z"/>
+                      </svg>
+                    ) : (
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"/>
+                        <path d="M8 3.25a.75.75 0 0 1 .75.75v3.25H11a.75.75 0 0 1 0 1.5H7.25V4A.75.75 0 0 1 8 3.25z"/>
+                      </svg>
+                    )}
                   </button>
                   <button
                     type="button"
-                    className="danger-outline"
+                    className="icon-btn icon-btn-danger"
+                    title="Remove attendee"
                     onClick={() => handleDeletePayment(payment.id)}
                     disabled={busy}
                   >
-                    Remove
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M4.28 1.22a.75.75 0 0 0-1.06 1.06L6.94 8l-3.72 3.72a.751.751 0 0 0 1.06 1.06L8 9.06l3.72 3.72a.749.749 0 0 0 1.275-.326.75.75 0 0 0-.215-.734l-3.72-3.72 3.72-3.72a.75.75 0 1 0-1.06-1.06L9.06 6.94 5.34 3.22a.75.75 0 0 0-.06-.06z"/>
+                    </svg>
                   </button>
                 </div>
               </li>
