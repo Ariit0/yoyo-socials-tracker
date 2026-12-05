@@ -15,15 +15,23 @@ provider "aws" {
 # S3 bucket for JSON data storage
 resource "aws_s3_bucket" "data_bucket" {
   bucket = var.s3_bucket_name
-  acl    = "private"
-
-  versioning {
-    enabled = true
-  }
 
   tags = {
     Name = "${var.s3_bucket_name}"
     Environment = var.environment
+  }
+}
+
+resource "aws_s3_bucket_acl" "data_bucket" {
+  bucket = aws_s3_bucket.data_bucket.id
+  acl    = "private"
+}
+
+resource "aws_s3_bucket_versioning" "data_bucket" {
+  bucket = aws_s3_bucket.data_bucket.id
+
+  versioning_configuration {
+    status = "Enabled"
   }
 }
 
