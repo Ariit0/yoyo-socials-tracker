@@ -6,6 +6,27 @@ interface SelfRegisterPageProps {
   socialId: string | null;
 }
 
+const STORAGE_KEY_PREFIX = 'selfRegister_paymentIds_';
+
+function getStorageKey(socialId: string): string {
+  return `${STORAGE_KEY_PREFIX}${socialId}`;
+}
+
+function loadStoredPaymentIds(socialId: string): string[] {
+  try {
+    const raw = localStorage.getItem(getStorageKey(socialId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredPaymentIds(socialId: string, ids: string[]): void {
+  localStorage.setItem(getStorageKey(socialId), JSON.stringify(ids));
+}
+
 const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [social, setSocial] = useState<PublicSocialInfo | null>(null);
   const [loading, setLoading] = useState(Boolean(socialId));
@@ -14,6 +35,9 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [error, setError] = useState<string | null>(null);
   const [registeredMessage, setRegisteredMessage] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [myPaymentIds, setMyPaymentIds] = useState<string[]>(() =>
+    socialId ? loadStoredPaymentIds(socialId) : []
+  );
 
   const loadSocial = useCallback(async () => {
     if (!socialId) {
@@ -37,6 +61,15 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     void loadSocial();
   }, [loadSocial]);
 
+  // Re-sync localStorage when socialId changes (navigating between socials)
+  useEffect(() => {
+    if (socialId) {
+      setMyPaymentIds(loadStoredPaymentIds(socialId));
+    } else {
+      setMyPaymentIds([]);
+    }
+  }, [socialId]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!socialId || !social) return;
@@ -55,6 +88,11 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       setSocial(result.social);
       setName('');
       setRegisteredMessage(`You're registered, ${result.payment.participantName}!`);
+
+      // Track this payment so they can remove it later
+      const newIds = [...myPaymentIds, result.payment.id];
+      setMyPaymentIds(newIds);
+      saveStoredPaymentIds(socialId, newIds);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Registration failed';
       if (message.toLowerCase().includes('not found')) {
@@ -75,6 +113,11 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     try {
       const result = await deletePaymentFromSocial(socialId, paymentId);
       setSocial(result.social);
+
+      // Remove from tracked IDs
+      const newIds = myPaymentIds.filter((id) => id !== paymentId);
+      setMyPaymentIds(newIds);
+      saveStoredPaymentIds(socialId, newIds);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to remove entry';
       setError(message);
@@ -82,13 +125,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       setRemovingId(null);
     }
   };
-
-  const findMyAttendeeId = useCallback((): string | null => {
-    if (!social || !name.trim()) return null;
-    const needle = name.trim().toLowerCase();
-    const match = social.attendees.find((a) => a.name.trim().toLowerCase() === needle);
-    return match?.id ?? null;
-  }, [social, name]);
 
   if (loading) {
     return (
@@ -153,21 +189,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           </div>
         </form>
 
-        {social && name.trim() && (
-          <div className="form-field" style={{ marginBottom: '0.75rem' }}>
-            <label htmlFor="self-remove-name">Remove my entry</label>
-            <div className="attendee-input-row">
-              <input
-                id="self-remove-name"
-                type="text"
-                placeholder="Type your name to reveal remove button"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-          </div>
-        )}
-
         <div className="payments-section">
           <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
             Current Attendees ({social.attendees.length})
@@ -179,7 +200,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           ) : (
             <ul className="payment-list">
               {social.attendees.map((attendee) => {
-                const isMe = findMyAttendeeId() === attendee.id;
+                const isMe = myPaymentIds.includes(attendee.id);
                 return (
                   <li className="payment-row" key={attendee.id}>
                     <strong>{attendee.name}</strong>
