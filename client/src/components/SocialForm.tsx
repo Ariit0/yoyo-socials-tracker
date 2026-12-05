@@ -272,8 +272,9 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreated }) => {
                     type="button"
                     aria-label={`Remove ${person}`}
                     onClick={() => handleRemoveAttendee(person)}
+                    style={{ padding: 0, width: '20px', height: '20px', lineHeight: 1, background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}
                   >
-                    ×
+                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
                   </button>
                 </span>
               ))}

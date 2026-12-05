@@ -111,10 +111,11 @@ const OwedSummary: React.FC<OwedSummaryProps> = ({ socials, onTogglePaid, showDe
                       </span>
                       <button
                         type="button"
-                        className="success"
+                        className="icon-btn"
+                        title="Mark paid"
                         onClick={() => onTogglePaid(payment)}
                       >
-                        Mark Paid
+                        <span className="material-symbols-outlined">check_circle</span>
                       </button>
                     </li>
                   ))}

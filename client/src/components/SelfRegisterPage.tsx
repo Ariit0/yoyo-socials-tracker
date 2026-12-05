@@ -217,7 +217,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
                           border: 'none',
                           borderRadius: '4px',
                           padding: '2px 6px',
-                          fontSize: '1.1rem',
                           color: '#9ca3af',
                           cursor: removingId === attendee.id ? 'not-allowed' : 'pointer',
                           opacity: removingId === attendee.id ? 0.5 : 1,
@@ -226,7 +225,9 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
                         }}
                         title="Remove me"
                       >
-                        {removingId === attendee.id ? '⋯' : '×'}
+                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                          {removingId === attendee.id ? 'more_horiz' : 'close'}
+                        </span>
                       </button>
                     )}
                   </li>

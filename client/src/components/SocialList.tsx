@@ -270,16 +270,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     onClick={() => onTogglePaid(payment)}
                     disabled={busy}
                   >
-                    {payment.paid ? (
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                        <path d="M2.75 14.5A.75.75 0 0 1 2 13.75v-1.5a.75.75 0 0 1 1.5 0v1.5a.75.75 0 0 1-.75.75zm10.5 0A.75.75 0 0 1 12.75 13.75v-1.5a.75.75 0 0 1 1.5 0v1.5a.75.75 0 0 1-.75.75zM8 2.75a.75.75 0 0 1 .75.75v2.5h2.5a.75.75 0 0 1 0 1.5h-2.5v2.5a.75.75 0 0 1-1.5 0v-2.5h-2.5a.75.75 0 0 1 0-1.5h2.5v-2.5A.75.75 0 0 1 8 2.75z"/>
-                      </svg>
-                    ) : (
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                        <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"/>
-                        <path d="M8 3.25a.75.75 0 0 1 .75.75v3.25H11a.75.75 0 0 1 0 1.5H7.25V4A.75.75 0 0 1 8 3.25z"/>
-                      </svg>
-                    )}
+                    <span className="material-symbols-outlined">
+                      {payment.paid ? 'check_circle' : 'radio_button_unchecked'}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -288,9 +281,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     onClick={() => handleDeletePayment(payment.id)}
                     disabled={busy}
                   >
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                      <path d="M4.28 1.22a.75.75 0 0 0-1.06 1.06L6.94 8l-3.72 3.72a.751.751 0 0 0 1.06 1.06L8 9.06l3.72 3.72a.749.749 0 0 0 1.275-.326.75.75 0 0 0-.215-.734l-3.72-3.72 3.72-3.72a.75.75 0 1 0-1.06-1.06L9.06 6.94 5.34 3.22a.75.75 0 0 0-.06-.06z"/>
-                    </svg>
+                    <span className="material-symbols-outlined">close</span>
                   </button>
                 </div>
               </li>
@@ -432,15 +423,9 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onChanged, onTogglePai
                           title={isExpanded ? 'Hide details' : 'Manage details'}
                           onClick={() => toggleExpand(social.id)}
                         >
-                          {isExpanded ? (
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                              <path d="M8 11.5a.75.75 0 0 1-.54-.23L2.65 6.59a.75.75 0 0 1 1.07-1.05L8 9.9l4.28-4.36a.75.75 0 1 1 1.07 1.05l-4.81 4.68A.75.75 0 0 1 8 11.5z"/>
-                            </svg>
-                          ) : (
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                              <path d="M8 4.5a.75.75 0 0 1 .54.23l4.81 4.68a.75.75 0 1 1-1.07 1.05L8 6.1l-4.28 4.36a.75.75 0 1 1-1.07-1.05l4.81-4.68A.75.75 0 0 1 8 4.5z"/>
-                            </svg>
-                          )}
+                          <span className="material-symbols-outlined">
+                            {isExpanded ? 'expand_less' : 'expand_more'}
+                          </span>
                         </button>
                         <button
                           type="button"
@@ -449,10 +434,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onChanged, onTogglePai
                           onClick={() => handleDeleteSocial(social.id)}
                           disabled={deletingId === social.id}
                         >
-                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
-                            <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H5.5l1-1h3l1 1H13a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
-                          </svg>
+                          <span className="material-symbols-outlined">delete</span>
                         </button>
                       </div>
                     </td>

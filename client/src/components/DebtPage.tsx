@@ -114,11 +114,12 @@ const DebtPage: React.FC<DebtPageProps> = ({ socials, onTogglePaid }) => {
                       <td>
                         <button
                           type="button"
-                          className="success"
-                          style={{ padding: '0.3rem 0.6rem', fontSize: '0.82rem' }}
+                          className="icon-btn"
+                          title="Mark paid"
+                          style={{ padding: 0, width: '32px', height: '32px' }}
                           onClick={() => onTogglePaid(payment)}
                         >
-                          Mark Paid
+                          <span className="material-symbols-outlined">check_circle</span>
                         </button>
                       </td>
                     </tr>
