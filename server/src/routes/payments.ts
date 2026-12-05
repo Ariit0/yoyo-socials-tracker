@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { readStore, updateStore } from '../store';
+import { readStore, updateStore, updatePayments } from '../store/index';
 import { roundCurrency, syncUnpaidDistributedPayments } from '../utils/costCalculator';
 
 interface PaymentsQuery {
@@ -62,22 +62,28 @@ export default async function paymentsPlugin(f: FastifyInstance) {
       reply: FastifyReply
     ) => {
       const data = request.body ?? {};
-      const updated = await updateStore((store) => {
-        const payment = store.payments.find((p) => p.id === request.params.id);
-        if (!payment) return null;
+
+      // Look up the payment to find its social.
+      const store = await readStore();
+      const payment = store.payments.find((p) => p.id === request.params.id);
+      if (!payment) return reply.code(404).send({ error: 'Payment not found' });
+
+      const updated = await updatePayments(payment.socialId, (socialPayments) => {
+        const target = socialPayments.find((p) => p.id === request.params.id);
+        if (!target) return null;
 
         if (typeof data.participantName === 'string' && data.participantName.trim()) {
-          payment.participantName = data.participantName.trim();
+          target.participantName = data.participantName.trim();
         }
         if (typeof data.amount === 'number' && Number.isFinite(data.amount) && data.amount >= 0) {
-          payment.amount = roundCurrency(data.amount);
+          target.amount = roundCurrency(data.amount);
         }
         if (typeof data.paid === 'boolean') {
-          payment.paid = data.paid;
-          payment.paidAt = data.paid ? new Date().toISOString() : undefined;
+          target.paid = data.paid;
+          target.paidAt = data.paid ? new Date().toISOString() : undefined;
         }
 
-        return payment;
+        return target;
       });
 
       if (!updated) return reply.code(404).send({ error: 'Payment not found' });
@@ -87,13 +93,19 @@ export default async function paymentsPlugin(f: FastifyInstance) {
 
   f.delete('/:id', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
     const deleted = await updateStore((store) => {
-      const idx = store.payments.findIndex((p) => p.id === request.params.id);
+      const payment = store.payments.find((p) => p.id === request.params.id);
+      if (!payment) return false;
+
+      const social = store.socials.find((s) => s.id === payment.socialId);
+      const socialPayments = store.payments.filter((p) => p.socialId === payment.socialId);
+      const idx = socialPayments.findIndex((p) => p.id === request.params.id);
       if (idx === -1) return false;
-      const [removed] = store.payments.splice(idx, 1);
-      const social = store.socials.find((s) => s.id === removed.socialId);
+      socialPayments.splice(idx, 1);
+
       if (social) {
         syncUnpaidDistributedPayments(store.payments, social);
       }
+
       return true;
     });
 

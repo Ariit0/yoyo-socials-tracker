@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { readStore, StoreData, updateStore } from '../store';
+import { readStore, updateStore, updatePayments } from '../store/index';
 import { Payment, PricingMode, Social, SocialSummary } from '../types';
 import {
   buildSocialSummary,
@@ -87,61 +87,6 @@ function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
       name: p.participantName,
       paid: p.paid,
     })),
-  };
-}
-
-type AddAttendeesOutcome =
-  | { status: 'not_found' }
-  | { status: 'conflict'; duplicateName: string }
-  | { status: 'ok'; payments: Payment[]; summary: SocialSummary };
-
-function addAttendeesToStore(
-  store: StoreData,
-  socialId: string,
-  names: string[],
-  options: { customAmount?: number; paid?: boolean }
-): AddAttendeesOutcome {
-  const social = store.socials.find((s) => s.id === socialId);
-  if (!social) return { status: 'not_found' };
-
-  const existingPayments = store.payments.filter((p) => p.socialId === social.id);
-  const existingKeys = new Set(existingPayments.map((p) => p.participantName.trim().toLowerCase()));
-  for (const candidate of names) {
-    if (existingKeys.has(candidate.toLowerCase())) {
-      return { status: 'conflict', duplicateName: candidate };
-    }
-  }
-
-  const nextHeadcount = existingPayments.length + names.length;
-  const defaultAmount = calculateChargePerPerson(social, nextHeadcount);
-  const amount =
-    options.customAmount !== undefined
-      ? roundCurrency(toNonNegativeNumber(options.customAmount, defaultAmount))
-      : defaultAmount;
-  const paid = Boolean(options.paid);
-  const now = new Date().toISOString();
-
-  const created: Payment[] = names.map((participantName) => ({
-    id: uuidv4(),
-    socialId: social.id,
-    participantName,
-    amount,
-    paid,
-    paidAt: paid ? now : undefined,
-    createdAt: now,
-  }));
-
-  store.payments.push(...created);
-
-  if (options.customAmount === undefined) {
-    syncUnpaidDistributedPayments(store.payments, social);
-  }
-
-  const allSocialPayments = store.payments.filter((p) => p.socialId === social.id);
-  return {
-    status: 'ok',
-    payments: created,
-    summary: buildSocialSummary(social, allSocialPayments),
   };
 }
 
@@ -315,16 +260,50 @@ export default async function socialsPlugin(f: FastifyInstance) {
         return reply.code(400).send({ error: 'Attendee name is required' });
       }
 
-      const outcome = await updateStore((store) =>
-        addAttendeesToStore(store, request.params.id, names, {
-          customAmount: data.amount,
-          paid: data.paid,
-        })
-      );
+      const store = await readStore();
+      const social = store.socials.find((s) => s.id === request.params.id);
+      if (!social) return reply.code(404).send({ error: 'Social not found' });
 
-      if (outcome.status === 'not_found') {
-        return reply.code(404).send({ error: 'Social not found' });
-      }
+      const outcome = await updatePayments(request.params.id, (socialPayments) => {
+        const existingKeys = new Set(socialPayments.map((p) => p.participantName.trim().toLowerCase()));
+        for (const candidate of names) {
+          if (existingKeys.has(candidate.toLowerCase())) {
+            return { status: 'conflict' as const, duplicateName: candidate };
+          }
+        }
+
+        const nextHeadcount = socialPayments.length + names.length;
+        const defaultAmount = calculateChargePerPerson(social, nextHeadcount);
+        const amount =
+          data.amount !== undefined
+            ? roundCurrency(toNonNegativeNumber(data.amount, defaultAmount))
+            : defaultAmount;
+        const paid = Boolean(data.paid);
+        const now = new Date().toISOString();
+
+        const created: Payment[] = names.map((participantName) => ({
+          id: uuidv4(),
+          socialId: social.id,
+          participantName,
+          amount,
+          paid,
+          paidAt: paid ? now : undefined,
+          createdAt: now,
+        }));
+
+        socialPayments.push(...created);
+
+        if (data.amount === undefined) {
+          syncUnpaidDistributedPayments(store.payments, social);
+        }
+
+        return {
+          status: 'ok' as const,
+          payments: created,
+          summary: buildSocialSummary(social, socialPayments),
+        };
+      });
+
       if (outcome.status === 'conflict') {
         return reply.code(409).send({
           error: `${outcome.duplicateName} is already on the attendee list for this social`,
@@ -349,13 +328,41 @@ export default async function socialsPlugin(f: FastifyInstance) {
         return reply.code(400).send({ error: 'Please enter your name' });
       }
 
-      const outcome = await updateStore((store) =>
-        addAttendeesToStore(store, request.params.id, names, {})
-      );
+      const store = await readStore();
+      const social = store.socials.find((s) => s.id === request.params.id);
+      if (!social) return reply.code(404).send({ error: 'Social not found' });
 
-      if (outcome.status === 'not_found') {
-        return reply.code(404).send({ error: 'Social not found' });
-      }
+      const outcome = await updatePayments(request.params.id, (socialPayments) => {
+        const existingKeys = new Set(socialPayments.map((p) => p.participantName.trim().toLowerCase()));
+        for (const candidate of names) {
+          if (existingKeys.has(candidate.toLowerCase())) {
+            return { status: 'conflict' as const, duplicateName: candidate };
+          }
+        }
+
+        const nextHeadcount = socialPayments.length + names.length;
+        const defaultAmount = calculateChargePerPerson(social, nextHeadcount);
+        const now = new Date().toISOString();
+
+        const created: Payment[] = names.map((participantName) => ({
+          id: uuidv4(),
+          socialId: social.id,
+          participantName,
+          amount: defaultAmount,
+          paid: false,
+          createdAt: now,
+        }));
+
+        socialPayments.push(...created);
+        syncUnpaidDistributedPayments(store.payments, social);
+
+        return {
+          status: 'ok' as const,
+          payments: created,
+          summary: buildSocialSummary(social, socialPayments),
+        };
+      });
+
       if (outcome.status === 'conflict') {
         return reply.code(409).send({
           error: `${outcome.duplicateName} is already registered for this social`,

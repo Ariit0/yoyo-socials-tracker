@@ -36,3 +36,8 @@ export interface SocialSummary extends Social {
   outstandingAmount: number;
   payments: Payment[];
 }
+
+export interface StoreData {
+  socials: Social[];
+  payments: Payment[];
+}

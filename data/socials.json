@@ -1,0 +1,23 @@
+[
+  {
+    "id": "a9b91778-327e-419b-a766-41849e73a0f8",
+    "name": "IBC Archer",
+    "date": "2026-12-03",
+    "courtCostPerHour": 25,
+    "tubesCostPerSession": 38,
+    "tubesUsed": 1.5,
+    "durationHours": 6,
+    "pricingMode": "fixed",
+    "fixedPrice": 13
+  },
+  {
+    "id": "ae578995-80e0-4635-9dee-327aecae047e",
+    "name": "keepo",
+    "date": "2026-12-05",
+    "courtCostPerHour": 30,
+    "tubesCostPerSession": 35,
+    "tubesUsed": 1,
+    "durationHours": 2,
+    "pricingMode": "distributed"
+  }
+]
