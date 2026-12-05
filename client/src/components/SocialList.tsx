@@ -1,24 +1,25 @@
 import React, { useState } from 'react';
-import { addPayments, deletePayment, deleteSocial, updateSocial } from '../api';
+import { addPayments, updateSocial } from '../api';
 import { Payment, PricingMode, SocialSummary } from '../types';
 import { formatCurrency } from '../utils/format';
 
 interface SocialListProps {
   socials: SocialSummary[];
-  onChanged: () => Promise<void> | void;
   onTogglePaid: (payment: Payment) => Promise<void>;
+  onDeletePayment: (paymentId: string) => Promise<void>;
+  onDeleteSocial: (socialId: string) => Promise<void>;
 }
 
 interface SocialDetailPanelProps {
   social: SocialSummary;
-  onChanged: () => Promise<void> | void;
   onTogglePaid: (payment: Payment) => Promise<void>;
+  onDeletePayment: (paymentId: string) => Promise<void>;
 }
 
 const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   social,
-  onChanged,
   onTogglePaid,
+  onDeletePayment,
 }) => {
   const [attendeeName, setAttendeeName] = useState('');
   const [modeDraft, setModeDraft] = useState<PricingMode>(social.pricingMode);
@@ -57,7 +58,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     try {
       await addPayments(social.id, { participantName: trimmed });
       setAttendeeName('');
-      await onChanged();
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Failed to add attendee');
     } finally {
@@ -72,7 +72,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     try {
       await updateSocial(social.id, { note: noteDraft });
       setEditingNote(false);
-      await onChanged();
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Failed to save note');
     } finally {
@@ -93,22 +92,8 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
             : undefined,
         syncUnpaidAmounts: syncUnpaid,
       });
-      await onChanged();
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Failed to update pricing');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeletePayment = async (paymentId: string) => {
-    setBusy(true);
-    setPanelError(null);
-    try {
-      await deletePayment(paymentId);
-      await onChanged();
-    } catch (err) {
-      setPanelError(err instanceof Error ? err.message : 'Failed to remove attendee');
     } finally {
       setBusy(false);
     }
@@ -278,7 +263,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     type="button"
                     className="icon-btn icon-btn-danger"
                     title="Remove attendee"
-                    onClick={() => handleDeletePayment(payment.id)}
+                    onClick={() => onDeletePayment(payment.id)}
                     disabled={busy}
                   >
                     <span className="material-symbols-outlined">close</span>
@@ -293,7 +278,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
 };
 
-const SocialList: React.FC<SocialListProps> = ({ socials, onChanged, onTogglePaid }) => {
+const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [tableError, setTableError] = useState<string | null>(null);
@@ -318,9 +303,8 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onChanged, onTogglePai
     setDeletingId(id);
     setTableError(null);
     try {
-      await deleteSocial(id);
+      await onDeleteSocial(id);
       if (expandedId === id) setExpandedId(null);
-      await onChanged();
     } catch (err) {
       setTableError(err instanceof Error ? err.message : 'Failed to delete social');
     } finally {
@@ -444,8 +428,8 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onChanged, onTogglePai
                       <td colSpan={7}>
                         <SocialDetailPanel
                           social={social}
-                          onChanged={onChanged}
                           onTogglePaid={onTogglePaid}
+                          onDeletePayment={onDeletePayment}
                         />
                       </td>
                     </tr>

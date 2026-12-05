@@ -1,17 +1,27 @@
 import React, { useMemo, useState } from 'react';
-import { createSocial } from '../api';
 import { PricingMode } from '../types';
 import { formatCurrency, roundCurrency } from '../utils/format';
 
 interface SocialFormProps {
-  onCreated: () => Promise<void> | void;
+  onCreateSocial: (payload: {
+    name: string;
+    date: string;
+    note?: string;
+    courtCostPerHour: number;
+    tubesCostPerSession: number;
+    tubesUsed: number;
+    durationHours: number;
+    pricingMode: PricingMode;
+    fixedPrice?: number;
+    participantNames: string[];
+  }) => Promise<void>;
 }
 
 function todayDateString(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-const SocialForm: React.FC<SocialFormProps> = ({ onCreated }) => {
+const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [name, setName] = useState('');
   const [date, setDate] = useState(todayDateString);
   const [note, setNote] = useState('');
@@ -80,7 +90,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreated }) => {
     setError(null);
 
     try {
-      await createSocial({
+      await onCreateSocial({
         name: name.trim() || 'Badminton Social',
         date,
         note: note.trim() || undefined,
@@ -96,7 +106,6 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreated }) => {
       setNote('');
       setAttendeeName('');
       setAttendees([]);
-      await onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add social');
     } finally {

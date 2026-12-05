@@ -1,0 +1,134 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { listSocials, updatePayment, deletePayment, deleteSocial, createSocial } from '../api';
+import { SocialSummary, Payment } from '../types';
+
+export const SOCIALS_QUERY_KEY = ['socials'] as const;
+
+export function useCheckMutationError<TData, TError>(mutation: {
+  isLoading: boolean;
+  isIdle: boolean;
+  error: TError | null;
+  isSuccess: boolean;
+  isError: boolean;
+}) {
+  return mutation.isLoading || (!mutation.isIdle && !mutation.isSuccess && !mutation.isError);
+}
+
+export function useSocialMutations() {
+  const queryClient = useQueryClient();
+
+  const togglePaidMutation = useMutation({
+    mutationFn: ({ id, paid }: { id: string; paid: boolean }) =>
+      updatePayment(id, { paid }),
+    onMutate: async ({ id, paid }) => {
+      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
+        | SocialSummary[]
+        | undefined;
+      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+        old?.map((s) => ({
+          ...s,
+          payments: s.payments.map((p) =>
+            p.id === id ? { ...p, paid, paidAt: paid ? new Date().toISOString() : undefined } : p
+          ),
+        }))
+      );
+      return { previousSocials };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previousSocials) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    },
+  });
+
+  const deletePaymentMutation = useMutation({
+    mutationFn: (paymentId: string) => deletePayment(paymentId),
+    onMutate: async (paymentId) => {
+      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
+        | SocialSummary[]
+        | undefined;
+      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+        old?.map((s) => ({
+          ...s,
+          payments: s.payments.filter((p) => p.id !== paymentId),
+        }))
+      );
+      return { previousSocials };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previousSocials) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    },
+  });
+
+  const deleteSocialMutation = useMutation({
+    mutationFn: (socialId: string) => deleteSocial(socialId),
+    onMutate: async (socialId) => {
+      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
+        | SocialSummary[]
+        | undefined;
+      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+        old?.filter((s) => s.id !== socialId)
+      );
+      return { previousSocials };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previousSocials) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    },
+  });
+
+  const createSocialMutation = useMutation({
+    mutationFn: (payload: Parameters<typeof createSocial>[0]) => createSocial(payload),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    },
+  });
+
+  return {
+    togglePaid: async (payment: Payment) => {
+      await togglePaidMutation.mutateAsync({ id: payment.id, paid: !payment.paid });
+    },
+    deletePayment: async (paymentId: string) => {
+      await deletePaymentMutation.mutateAsync(paymentId);
+    },
+    deleteSocial: async (socialId: string) => {
+      await deleteSocialMutation.mutateAsync(socialId);
+    },
+    createSocial: async (payload: Parameters<typeof createSocial>[0]) => {
+      await createSocialMutation.mutateAsync(payload);
+    },
+    togglePaidMutation,
+    deletePaymentMutation,
+    deleteSocialMutation,
+    createSocialMutation,
+  };
+}
+
+export function useDashboard() {
+  const socialsQuery = useQuery({
+    queryKey: SOCIALS_QUERY_KEY,
+    queryFn: listSocials,
+  });
+
+  const { data: socials = [] } = socialsQuery;
+
+  const mutations = useSocialMutations();
+
+  return {
+    socials,
+    socialsQuery,
+    ...mutations,
+  };
+}
