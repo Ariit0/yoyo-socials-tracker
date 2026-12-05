@@ -154,13 +154,3 @@ terraform destroy -var="environment=dev"
 | `GET`    | `/payments`                 | List payments (filterable)   |
 | `PATCH`  | `/payments/:id`             | Update payment (mark paid, etc.) |
 | `DELETE` | `/payments/:id`             | Remove a payment             |
-
-## Migration from old store
-
-If you have an existing `data/store.json`, run the migration script:
-
-```bash
-cd server && npx tsx scripts/migrate.ts
-```
-
-This splits the monolithic store into `socials.json` + per-social `{socialId}.json` files and backs up the old file as `store.json.migrated`.
