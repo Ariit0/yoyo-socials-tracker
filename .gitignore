@@ -16,3 +16,7 @@ npm-debug.log*
 
 # Environment files
 .env
+
+# Terraform
+infrastructure/terraform/lambda.zip
+infrastructure/terraform/.terraform/
