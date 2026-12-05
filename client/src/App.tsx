@@ -1,13 +1,17 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
-import { listSocials, updatePayment } from './api';
+import { getAuthToken, logout as apiLogout, setAuthToken } from './api';
+import { Payment } from './types';
 import DebtPage from './components/DebtPage';
+import ErrorBoundary from './components/ErrorBoundary';
+import LoginPage from './components/LoginPage';
 import OwedSummary from './components/OwedSummary';
 import SelfRegisterPage from './components/SelfRegisterPage';
 import SocialForm from './components/SocialForm';
 import SocialList from './components/SocialList';
-import { Payment, SocialSummary } from './types';
+import { useDashboard } from './hooks/useSocials';
 
-type Route = 'dashboard' | 'debt' | 'register';
+type Route = 'dashboard' | 'debt' | 'register' | 'login';
 
 function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socialId: string | null } {
   if (pathname === '/register' || pathname === '/register/') {
@@ -27,11 +31,19 @@ function parseRoute(pathname: string): Route {
   return 'dashboard';
 }
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 5 * 1000, refetchOnWindowFocus: false },
+  },
+});
+
 const App: React.FC = () => {
   const [currentRoute, setCurrentRoute] = useState<Route>(parseRoute(window.location.pathname));
   const { socialId } = parseRegisterRoute(window.location.pathname);
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
 
-  // Listen for back/forward navigation
+  const dashboard = useDashboard();
+
   useEffect(() => {
     const onPopState = () => {
       setCurrentRoute(parseRoute(window.location.pathname));
@@ -40,45 +52,56 @@ const App: React.FC = () => {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Clear stale token on mount — if the server was restarted, in-memory tokens
+  // are wiped but the browser still has the old token, causing 401 errors.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (!dashboard.socialsQuery.isError) return;
+    const err = dashboard.socialsQuery.error;
+    const isAuthError =
+      err instanceof Error &&
+      (err.message.includes('401') ||
+        err.message.toLowerCase().includes('unauthori') ||
+        err.message.toLowerCase().includes('invalid token'));
+    if (!isAuthError) return;
+
+    console.warn('Stale token detected — clearing and redirecting to login');
+    setAuthToken(null);
+    setIsAuthenticated(false);
+    window.history.pushState({}, '', '/');
+  }, [isAuthenticated, dashboard.socialsQuery.isError, dashboard.socialsQuery.error]);
+
+  const handleLogin = useCallback((token: string) => {
+    setAuthToken(token);
+    setIsAuthenticated(true);
+    setCurrentRoute('dashboard');
+    window.history.pushState({}, '', '/');
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await apiLogout();
+    } catch {
+      // Ignore logout errors (token may be expired or body parser rejects empty body)
+    }
+    setAuthToken(null);
+    setIsAuthenticated(false);
+    setCurrentRoute('login');
+    window.history.pushState({}, '', '/');
+  }, []);
+
   const navigate = useCallback((route: Route, path: string) => {
     window.history.pushState({}, '', path);
     setCurrentRoute(route);
   }, []);
 
-  const [socials, setSocials] = useState<SocialSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadSocials = useCallback(async () => {
-    try {
-      setError(null);
-      const data = await listSocials();
-      setSocials(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load socials');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (currentRoute === 'register') return;
-    void loadSocials();
-  }, [currentRoute, loadSocials]);
-
   if (currentRoute === 'register') {
     return <SelfRegisterPage socialId={socialId} />;
   }
 
-  const handleTogglePaid = async (payment: Payment) => {
-    try {
-      setError(null);
-      await updatePayment(payment.id, { paid: !payment.paid });
-      await loadSocials();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update payment');
-    }
-  };
+  if (!isAuthenticated) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
 
   const navLink = (route: Route, label: string, path: string) => (
     <button
@@ -104,30 +127,52 @@ const App: React.FC = () => {
           <nav className="app-nav">
             {navLink('dashboard', 'Dashboard', '/')}
             {navLink('debt', 'Debts', '/debt')}
+            <button type="button" onClick={handleLogout} style={{ marginLeft: '0.5rem' }}>
+              Logout
+            </button>
           </nav>
         </div>
       </header>
 
-      {error && <div className="error-banner">{error}</div>}
+      {dashboard.togglePaidMutation.isError ||
+        dashboard.deletePaymentMutation.isError ||
+        dashboard.deleteSocialMutation.isError ||
+        dashboard.createSocialMutation.isError ||
+        dashboard.socialsQuery.isError ? (
+        <div className="error-banner">
+          {dashboard.socialsQuery.error instanceof Error && dashboard.socialsQuery.error.message
+            ? dashboard.socialsQuery.error.message
+            : dashboard.togglePaidMutation.error instanceof Error &&
+                dashboard.togglePaidMutation.error.message
+              ? dashboard.togglePaidMutation.error.message
+              : dashboard.deletePaymentMutation.error instanceof Error &&
+                  dashboard.deletePaymentMutation.error.message
+                ? dashboard.deletePaymentMutation.error.message
+                : dashboard.deleteSocialMutation.error instanceof Error &&
+                    dashboard.deleteSocialMutation.error.message
+                  ? dashboard.deleteSocialMutation.error.message
+                  : dashboard.createSocialMutation.error instanceof Error &&
+                      dashboard.createSocialMutation.error.message
+                    ? dashboard.createSocialMutation.error.message
+                    : 'An error occurred'}
+        </div>
+      ) : null}
 
       {currentRoute === 'debt' ? (
-        <DebtPage socials={socials} onTogglePaid={handleTogglePaid} />
+        <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
       ) : (
         <>
-          <OwedSummary socials={socials} onTogglePaid={handleTogglePaid} />
+          <OwedSummary socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
 
           <div className="main-grid">
-            <SocialForm onCreated={loadSocials} />
+            <SocialForm onCreateSocial={dashboard.createSocial} />
             <div>
-              {loading ? (
-                <div className="card">Loading socials...</div>
-              ) : (
-                <SocialList
-                  socials={socials}
-                  onChanged={loadSocials}
-                  onTogglePaid={handleTogglePaid}
-                />
-              )}
+              <SocialList
+                socials={dashboard.socials}
+                onTogglePaid={dashboard.togglePaid}
+                onDeletePayment={dashboard.deletePayment}
+                onDeleteSocial={dashboard.deleteSocial}
+              />
             </div>
           </div>
         </>
@@ -136,4 +181,12 @@ const App: React.FC = () => {
   );
 };
 
-export default App;
+const Root: React.FC = () => (
+  <ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>
+  </ErrorBoundary>
+);
+
+export default Root;

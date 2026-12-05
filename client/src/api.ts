@@ -8,8 +8,34 @@ import {
 
 export const API_BASE = import.meta.env.VITE_API_URL || '';
 
+const TOKEN_KEY = 'auth_token';
+
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${url}`, init);
+  const token = getAuthToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_BASE}${url}`, {
+    ...init,
+    headers: { ...headers, ...(init?.headers as Record<string, string> || {}) },
+  });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     if (text) {
@@ -25,12 +51,18 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
   return res.json();
 }
 
-function jsonRequest(method: string, body: unknown): RequestInit {
-  return {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  };
+export function login(username: string, password: string): Promise<{ token: string }> {
+  return fetchJson<{ token: string }>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function logout(): Promise<{ loggedOut: boolean }> {
+  return fetchJson<{ loggedOut: boolean }>('/auth/logout', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
 }
 
 export function listSocials(): Promise<SocialSummary[]> {
@@ -42,11 +74,11 @@ export function getPublicSocial(socialId: string): Promise<PublicSocialInfo> {
 }
 
 export function createSocial(payload: CreateSocialInput): Promise<SocialSummary> {
-  return fetchJson<SocialSummary>('/socials', jsonRequest('POST', payload));
+  return fetchJson<SocialSummary>('/socials', { method: 'POST', body: JSON.stringify(payload) });
 }
 
 export function updateSocial(id: string, payload: UpdateSocialInput): Promise<SocialSummary> {
-  return fetchJson<SocialSummary>(`/socials/${id}`, jsonRequest('PATCH', payload));
+  return fetchJson<SocialSummary>(`/socials/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
 export function deleteSocial(id: string): Promise<{ deleted: boolean }> {
@@ -59,7 +91,7 @@ export function addPayments(
 ): Promise<{ payments: Payment[]; social: SocialSummary }> {
   return fetchJson<{ payments: Payment[]; social: SocialSummary }>(
     `/socials/${socialId}/payments`,
-    jsonRequest('POST', payload)
+    { method: 'POST', body: JSON.stringify(payload) }
   );
 }
 
@@ -69,7 +101,7 @@ export function selfRegisterForSocial(
 ): Promise<{ payment: Payment; social: PublicSocialInfo }> {
   return fetchJson<{ payment: Payment; social: PublicSocialInfo }>(
     `/socials/${socialId}/register`,
-    jsonRequest('POST', { name })
+    { method: 'POST', body: JSON.stringify({ name }) }
   );
 }
 
@@ -77,7 +109,7 @@ export function updatePayment(
   paymentId: string,
   payload: { paid?: boolean; amount?: number; participantName?: string }
 ): Promise<Payment> {
-  return fetchJson<Payment>(`/payments/${paymentId}`, jsonRequest('PATCH', payload));
+  return fetchJson<Payment>(`/payments/${paymentId}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
 export function deletePayment(paymentId: string): Promise<{ deleted: boolean }> {

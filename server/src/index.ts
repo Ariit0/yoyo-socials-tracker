@@ -2,6 +2,7 @@ import fastify from 'fastify';
 import cors from '@fastify/cors';
 import socialRouter from './routes/socials';
 import paymentRouter from './routes/payments';
+import authRouter from './routes/auth';
 
 const app = fastify();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
@@ -11,6 +12,7 @@ app.get('/', async () => {
   return { message: 'Badminton Social Tracker API' };
 });
 
+app.register(authRouter, { prefix: '/auth' });
 app.register(socialRouter, { prefix: '/socials' });
 app.register(paymentRouter, { prefix: '/payments' });
 

@@ -144,6 +144,13 @@ body {
   margin-top: 0;
 }
 
+.login-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
