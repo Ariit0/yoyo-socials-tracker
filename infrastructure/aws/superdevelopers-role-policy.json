@@ -13,6 +13,7 @@
         "s3:PutBucketCors",
         "s3:PutBucketPublicAccessBlock",
         "s3:PutBucketTagging",
+        "s3:GetAccelerateConfiguration",
         "s3:GetBucket*",
         "s3:ListAllMyBuckets",
         "s3:ListBucket",
