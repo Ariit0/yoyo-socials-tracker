@@ -89,7 +89,8 @@
         "lambda:UpdateFunctionCode",
         "lambda:DeleteFunction",
         "lambda:TagResource",
-        "lambda:ListFunctions"
+        "lambda:ListFunctions",
+        "lambda:ListVersionsByFunction"
       ],
       "Resource": "arn:aws:lambda:ap-southeast-2:255396628969:function:*"
     },
