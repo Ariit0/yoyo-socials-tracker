@@ -32,11 +32,13 @@ resource "aws_cloudfront_distribution" "frontend" {
   comment         = "socials.ariito.com frontend"
   price_class     = "PriceClass_100"
 
-  origins {
-    id      = "s3-frontend"
+  origin {
+    origin_id = "s3-frontend"
     domain_name = aws_s3_bucket.frontend.bucket_regional_domain_name
 
-    origin_access_identity = aws_cloudfront_origin_access_identity.frontend.cloudfront_access_identity_path
+    s3_origin_config {
+      origin_access_identity = aws_cloudfront_origin_access_identity.frontend.cloudfront_access_identity_path
+    }
   }
 
   default_root_object = "index.html"
