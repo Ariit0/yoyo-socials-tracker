@@ -15,6 +15,7 @@
         "s3:PutBucketTagging",
         "s3:GetAccelerateConfiguration",
         "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
         "s3:GetBucket*",
         "s3:ListAllMyBuckets",
         "s3:ListBucket",
@@ -92,7 +93,7 @@
         "apigateway:DELETE",
         "apigateway:PATCH"
       ],
-      "Resource": "arn:aws:apigateway:ap-southeast-2::*:*"
+      "Resource": "arn:aws:apigateway:ap-southeast-2::/*"
     },
     {
       "Sid": "LambdaPermissions",
