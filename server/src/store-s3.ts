@@ -6,21 +6,29 @@ const REGION = process.env.REGION || 'ap-southeast-2';
 
 if (!BUCKET) throw new Error('S3_BUCKET_NAME environment variable is required for S3 storage');
 
-const s3 = new S3Client({ region: REGION });
+// Lazy-initialized S3 client to avoid cold-start credential resolution hangs
+let _s3: S3Client | undefined;
+
+function getS3(): S3Client {
+  if (!_s3) {
+    _s3 = new S3Client({ region: REGION });
+  }
+  return _s3;
+}
 
 function objectKey(name: string): string {
   return `${name}.json`;
 }
 
 async function readJson<T>(objectKey: string): Promise<T> {
-  const { Body } = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: objectKey }));
+  const { Body } = await getS3().send(new GetObjectCommand({ Bucket: BUCKET, Key: objectKey }));
   if (!Body) throw new Error(`S3 object not found: ${objectKey}`);
   const raw = await Body.transformToString();
   return JSON.parse(raw) as T;
 }
 
 async function writeJson(objectKey: string, data: unknown): Promise<void> {
-  await s3.send(
+  await getS3().send(
     new PutObjectCommand({
       Bucket: BUCKET,
       Key: objectKey,

@@ -39,11 +39,8 @@ function ensureLocal() {
 // Environment-based storage selection: S3 (AWS) > local file (development)
 const USE_S3 = process.env.USE_S3 === 'true';
 
-if (USE_S3) {
-  ensureS3();
-} else {
-  ensureLocal();
-}
+// Lazy initialization: ensureS3()/ensureLocal() called per-request below
+// (no eager module-load-time initialization to avoid cold-start hangs)
 
 export type { StoreData };
 

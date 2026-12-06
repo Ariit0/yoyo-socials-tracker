@@ -12,10 +12,7 @@ resource "aws_secretsmanager_secret" "admin" {
   name        = "yoyo-admin-credentials-${var.environment}"
   description = "Admin username and password for the application"
 
-  tags = {
-    Name        = "yoyo-admin-credentials-${var.environment}"
-    Environment = var.environment
-  }
+  tags = local.common_tags
 }
 
 resource "aws_secretsmanager_secret_version" "admin" {

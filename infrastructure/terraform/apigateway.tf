@@ -5,6 +5,8 @@
 resource "aws_api_gateway_rest_api" "api" {
   name        = "yoyo-api-${var.environment}"
   description = "Yoyo Badminton Social Tracker API"
+
+  tags = local.common_tags
 }
 
 resource "aws_api_gateway_resource" "proxy" {
@@ -53,6 +55,8 @@ resource "aws_api_gateway_stage" "api" {
   deployment_id = aws_api_gateway_deployment.api.id
   rest_api_id   = aws_api_gateway_rest_api.api.id
   stage_name    = var.environment
+
+  tags = local.common_tags
 }
 
 resource "aws_lambda_permission" "api_gateway" {

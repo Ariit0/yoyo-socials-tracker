@@ -1,0 +1,691 @@
+{
+  "version": 4,
+  "terraform_version": "1.17.3",
+  "serial": 45,
+  "lineage": "fbe9babd-2966-4095-66f3-32e7f41e0293",
+  "outputs": {
+    "data_s3_bucket_arn": {
+      "value": "arn:aws:s3:::yoyo-social-data",
+      "type": "string"
+    },
+    "data_s3_bucket_id": {
+      "value": "yoyo-social-data",
+      "type": "string"
+    },
+    "frontend_bucket_name": {
+      "value": "yoyo-social-s3-website",
+      "type": "string"
+    },
+    "frontend_bucket_website_endpoint": {
+      "value": "yoyo-social-s3-website.s3-website-ap-southeast-2.amazonaws.com",
+      "type": "string"
+    },
+    "frontend_domain": {
+      "value": "socials.ariito.com",
+      "type": "string"
+    }
+  },
+  "resources": [
+    {
+      "mode": "data",
+      "type": "archive_file",
+      "name": "lambda_zip",
+      "provider": "provider[\"registry.terraform.io/hashicorp/archive\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "exclude_symlink_directories": null,
+            "excludes": null,
+            "id": "5dd6df32d4d6add140fbd48e9c92d705b83b13f7",
+            "output_base64sha256": "me5IHbBmzTes9nSzFk2gaCDGz/ARGZZvzdJb6xJ7h8k=",
+            "output_base64sha512": "MwuZuWtrNn/pNNH0MX5LvsQzur1O2xF1eUebLO0YMFZjieVX0mWQ3JgQzuYnQxxP2c0ijJbMYTV35BiG6i6pVA==",
+            "output_file_mode": null,
+            "output_md5": "eda98f18a65d78b43a5d6ddb9889aaf5",
+            "output_path": "./../lambda.zip",
+            "output_sha": "5dd6df32d4d6add140fbd48e9c92d705b83b13f7",
+            "output_sha256": "99ee481db066cd37acf674b3164da06820c6cff01119966fcdd25beb127b87c9",
+            "output_sha512": "330b99b96b6b367fe934d1f4317e4bbec433babd4edb117579479b2ced1830566389e557d26590dc9810cee627431c4fd9cd228c96cc613577e41886ea2ea954",
+            "output_size": 12679,
+            "source": [],
+            "source_content": null,
+            "source_content_filename": null,
+            "source_dir": "./../../server/dist",
+            "source_file": null,
+            "type": "zip"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "proxy",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "api_key_required": false,
+            "authorization": "NONE",
+            "authorization_scopes": [],
+            "authorizer_id": "",
+            "http_method": "ANY",
+            "id": "agm-rczriir8y3-wiaqcj-ANY",
+            "operation_name": "",
+            "region": "ap-southeast-2",
+            "request_models": {},
+            "request_parameters": {},
+            "request_validator_id": "",
+            "resource_id": "wiaqcj",
+            "rest_api_id": "rczriir8y3"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "255396628969",
+            "http_method": "ANY",
+            "region": "ap-southeast-2",
+            "resource_id": "wiaqcj",
+            "rest_api_id": "rczriir8y3"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_api_gateway_resource.proxy",
+            "aws_api_gateway_rest_api.api"
+          ],
+          "create_before_destroy": true
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_api_gateway_resource",
+      "name": "proxy",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "wiaqcj",
+            "parent_id": "lbplg707k9",
+            "path": "/{proxy+}",
+            "path_part": "{proxy+}",
+            "region": "ap-southeast-2",
+            "rest_api_id": "rczriir8y3"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "255396628969",
+            "id": "wiaqcj",
+            "region": "ap-southeast-2",
+            "rest_api_id": "rczriir8y3"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_api_gateway_rest_api.api"
+          ],
+          "create_before_destroy": true
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_api_gateway_rest_api",
+      "name": "api",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "api_key_source": "HEADER",
+            "arn": "arn:aws:apigateway:ap-southeast-2::/restapis/rczriir8y3",
+            "binary_media_types": [],
+            "body": null,
+            "created_date": "2026-12-06T05:26:37Z",
+            "description": "Yoyo Badminton Social Tracker API",
+            "disable_execute_api_endpoint": false,
+            "endpoint_access_mode": "",
+            "endpoint_configuration": [
+              {
+                "ip_address_type": "ipv4",
+                "types": [
+                  "EDGE"
+                ],
+                "vpc_endpoint_ids": []
+              }
+            ],
+            "execution_arn": "arn:aws:execute-api:ap-southeast-2:255396628969:rczriir8y3",
+            "fail_on_warnings": null,
+            "id": "rczriir8y3",
+            "minimum_compression_size": "",
+            "name": "yoyo-api-dev",
+            "parameters": null,
+            "policy": "",
+            "put_rest_api_mode": null,
+            "region": "ap-southeast-2",
+            "root_resource_id": "lbplg707k9",
+            "security_policy": "TLS_1_0",
+            "tags": {},
+            "tags_all": {},
+            "timeouts": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "255396628969",
+            "id": "rczriir8y3",
+            "region": "ap-southeast-2"
+          },
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxODAwMDAwMDAwMDAsImRlbGV0ZSI6MTgwMDAwMDAwMDAwLCJ1cGRhdGUiOjE4MDAwMDAwMDAwMH19",
+          "create_before_destroy": true
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "lambda_role",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "status": "tainted",
+          "schema_version": 0,
+          "attributes": {
+            "arn": "arn:aws:iam::255396628969:role/yoyo-lambda-role-dev",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-06T05:51:44Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "yoyo-lambda-role-dev",
+            "inline_policy": [],
+            "managed_policy_arns": [],
+            "max_session_duration": 3600,
+            "name": "yoyo-lambda-role-dev",
+            "name_prefix": "",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": {
+              "Environment": "dev",
+              "Name": "yoyo-lambda-role-dev"
+            },
+            "tags_all": {
+              "Environment": "dev",
+              "Name": "yoyo-lambda-role-dev"
+            },
+            "unique_id": "AROATW5WTJHUWBNVRDGUD"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "255396628969",
+            "name": "yoyo-lambda-role-dev"
+          },
+          "private": "bnVsbA==",
+          "create_before_destroy": true
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "data_bucket",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "acceleration_status": "",
+            "acl": null,
+            "arn": "arn:aws:s3:::yoyo-social-data",
+            "bucket": "yoyo-social-data",
+            "bucket_domain_name": "yoyo-social-data.s3.amazonaws.com",
+            "bucket_namespace": "global",
+            "bucket_prefix": "",
+            "bucket_region": "ap-southeast-2",
+            "bucket_regional_domain_name": "yoyo-social-data.s3.ap-southeast-2.amazonaws.com",
+            "cors_rule": [],
+            "force_destroy": false,
+            "grant": [
+              {
+                "id": "5ca9238e56e401032b674d890f45ce729a694a82dd800be7603ec1b3ba85c1f8",
+                "permissions": [
+                  "FULL_CONTROL"
+                ],
+                "type": "CanonicalUser",
+                "uri": ""
+              }
+            ],
+            "hosted_zone_id": "Z1WCIGYICN2BYD",
+            "id": "yoyo-social-data",
+            "lifecycle_rule": [],
+            "logging": [],
+            "object_lock_configuration": [],
+            "object_lock_enabled": false,
+            "policy": "",
+            "region": "ap-southeast-2",
+            "replication_configuration": [],
+            "request_payer": "BucketOwner",
+            "server_side_encryption_configuration": [
+              {
+                "rule": [
+                  {
+                    "apply_server_side_encryption_by_default": [
+                      {
+                        "kms_master_key_id": "",
+                        "sse_algorithm": "AES256"
+                      }
+                    ],
+                    "bucket_key_enabled": false
+                  }
+                ]
+              }
+            ],
+            "tags": {
+              "Environment": "dev",
+              "Name": "yoyo-social-data"
+            },
+            "tags_all": {
+              "Environment": "dev",
+              "Name": "yoyo-social-data"
+            },
+            "timeouts": null,
+            "versioning": [
+              {
+                "enabled": false,
+                "mfa_delete": false
+              }
+            ],
+            "website": [],
+            "website_domain": null,
+            "website_endpoint": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "255396628969",
+            "bucket": "yoyo-social-data",
+            "region": "ap-southeast-2"
+          },
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjM2MDAwMDAwMDAwMDAsInJlYWQiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH19"
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "frontend",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "acceleration_status": "",
+            "acl": null,
+            "arn": "arn:aws:s3:::yoyo-social-s3-website",
+            "bucket": "yoyo-social-s3-website",
+            "bucket_domain_name": "yoyo-social-s3-website.s3.amazonaws.com",
+            "bucket_namespace": "global",
+            "bucket_prefix": "",
+            "bucket_region": "ap-southeast-2",
+            "bucket_regional_domain_name": "yoyo-social-s3-website.s3.ap-southeast-2.amazonaws.com",
+            "cors_rule": [],
+            "force_destroy": false,
+            "grant": [
+              {
+                "id": "5ca9238e56e401032b674d890f45ce729a694a82dd800be7603ec1b3ba85c1f8",
+                "permissions": [
+                  "FULL_CONTROL"
+                ],
+                "type": "CanonicalUser",
+                "uri": ""
+              }
+            ],
+            "hosted_zone_id": "Z1WCIGYICN2BYD",
+            "id": "yoyo-social-s3-website",
+            "lifecycle_rule": [],
+            "logging": [],
+            "object_lock_configuration": [],
+            "object_lock_enabled": false,
+            "policy": "",
+            "region": "ap-southeast-2",
+            "replication_configuration": [],
+            "request_payer": "BucketOwner",
+            "server_side_encryption_configuration": [
+              {
+                "rule": [
+                  {
+                    "apply_server_side_encryption_by_default": [
+                      {
+                        "kms_master_key_id": "",
+                        "sse_algorithm": "AES256"
+                      }
+                    ],
+                    "bucket_key_enabled": false
+                  }
+                ]
+              }
+            ],
+            "tags": {
+              "Environment": "dev",
+              "Name": "yoyo-social-s3-website"
+            },
+            "tags_all": {
+              "Environment": "dev",
+              "Name": "yoyo-social-s3-website"
+            },
+            "timeouts": null,
+            "versioning": [
+              {
+                "enabled": false,
+                "mfa_delete": false
+              }
+            ],
+            "website": [],
+            "website_domain": null,
+            "website_endpoint": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "255396628969",
+            "bucket": "yoyo-social-s3-website",
+            "region": "ap-southeast-2"
+          },
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjM2MDAwMDAwMDAwMDAsInJlYWQiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH19"
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_s3_bucket_cors_configuration",
+      "name": "frontend",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "bucket": "yoyo-social-s3-website",
+            "cors_rule": [
+              {
+                "allowed_headers": [
+                  "*"
+                ],
+                "allowed_methods": [
+                  "GET"
+                ],
+                "allowed_origins": [
+                  "*"
+                ],
+                "expose_headers": [
+                  "ETag"
+                ],
+                "id": "",
+                "max_age_seconds": 3000
+              }
+            ],
+            "expected_bucket_owner": "",
+            "id": "yoyo-social-s3-website",
+            "region": "ap-southeast-2"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 1,
+          "identity": {
+            "account_id": "255396628969",
+            "bucket": "yoyo-social-s3-website",
+            "region": "ap-southeast-2"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_s3_bucket.frontend"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "frontend",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "block_public_acls": false,
+            "block_public_policy": false,
+            "bucket": "yoyo-social-s3-website",
+            "id": "yoyo-social-s3-website",
+            "ignore_public_acls": false,
+            "region": "ap-southeast-2",
+            "restrict_public_buckets": false,
+            "skip_destroy": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "255396628969",
+            "bucket": "yoyo-social-s3-website",
+            "region": "ap-southeast-2"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_s3_bucket.frontend"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_s3_bucket_versioning",
+      "name": "data_bucket",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "bucket": "yoyo-social-data",
+            "expected_bucket_owner": "",
+            "id": "yoyo-social-data",
+            "mfa": null,
+            "region": "ap-southeast-2",
+            "versioning_configuration": [
+              {
+                "mfa_delete": "Disabled",
+                "status": "Enabled"
+              }
+            ]
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 1,
+          "identity": {
+            "account_id": "255396628969",
+            "bucket": "yoyo-social-data",
+            "region": "ap-southeast-2"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_s3_bucket.data_bucket"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_s3_bucket_versioning",
+      "name": "frontend",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "bucket": "yoyo-social-s3-website",
+            "expected_bucket_owner": "",
+            "id": "yoyo-social-s3-website",
+            "mfa": null,
+            "region": "ap-southeast-2",
+            "versioning_configuration": [
+              {
+                "mfa_delete": "Disabled",
+                "status": "Enabled"
+              }
+            ]
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 1,
+          "identity": {
+            "account_id": "255396628969",
+            "bucket": "yoyo-social-s3-website",
+            "region": "ap-southeast-2"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_s3_bucket.frontend"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_s3_bucket_website_configuration",
+      "name": "frontend",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "bucket": "yoyo-social-s3-website",
+            "error_document": [
+              {
+                "key": "index.html"
+              }
+            ],
+            "expected_bucket_owner": "",
+            "id": "yoyo-social-s3-website",
+            "index_document": [
+              {
+                "suffix": "index.html"
+              }
+            ],
+            "redirect_all_requests_to": [],
+            "region": "ap-southeast-2",
+            "routing_rule": [],
+            "routing_rules": "",
+            "website_domain": "s3-website-ap-southeast-2.amazonaws.com",
+            "website_endpoint": "yoyo-social-s3-website.s3-website-ap-southeast-2.amazonaws.com"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 1,
+          "identity": {
+            "account_id": "255396628969",
+            "bucket": "yoyo-social-s3-website",
+            "region": "ap-southeast-2"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_s3_bucket.frontend"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_secretsmanager_secret",
+      "name": "admin",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "status": "tainted",
+          "schema_version": 0,
+          "attributes": {
+            "arn": "arn:aws:secretsmanager:ap-southeast-2:255396628969:secret:yoyo-admin-credentials-dev-sAmgS2",
+            "description": "Admin username and password for the application",
+            "force_overwrite_replica_secret": false,
+            "id": "arn:aws:secretsmanager:ap-southeast-2:255396628969:secret:yoyo-admin-credentials-dev-sAmgS2",
+            "kms_key_id": "",
+            "name": "yoyo-admin-credentials-dev",
+            "name_prefix": "",
+            "policy": "",
+            "recovery_window_in_days": 30,
+            "region": "ap-southeast-2",
+            "replica": [],
+            "tags": {
+              "Environment": "dev",
+              "Name": "yoyo-admin-credentials-dev"
+            },
+            "tags_all": {
+              "Environment": "dev",
+              "Name": "yoyo-admin-credentials-dev"
+            },
+            "type": ""
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "arn": "arn:aws:secretsmanager:ap-southeast-2:255396628969:secret:yoyo-admin-credentials-dev-sAmgS2"
+          },
+          "private": "bnVsbA==",
+          "create_before_destroy": true
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "random_password",
+      "name": "admin",
+      "provider": "provider[\"registry.terraform.io/hashicorp/random\"]",
+      "instances": [
+        {
+          "schema_version": 3,
+          "attributes": {
+            "bcrypt_hash": "$2a$10$NIqGZRw3mga8jpmWE6QAYeSwXERMqLahfNVUm6bWYpR74wGmsklsa",
+            "id": "none",
+            "keepers": null,
+            "length": 24,
+            "lower": true,
+            "min_lower": 0,
+            "min_numeric": 0,
+            "min_special": 0,
+            "min_upper": 0,
+            "number": true,
+            "numeric": true,
+            "override_special": "!#$%\u0026*()-_=+[]{}\u003c\u003e:?",
+            "result": "5oxhJ$K#jdwN{$Qxua]\u0026)hu4",
+            "special": true,
+            "upper": true
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "bcrypt_hash"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "result"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": [
+    {
+      "object_kind": "var",
+      "config_addr": "var.environment",
+      "status": "pass",
+      "objects": [
+        {
+          "object_addr": "var.environment",
+          "status": "pass"
+        }
+      ]
+    }
+  ]
+}

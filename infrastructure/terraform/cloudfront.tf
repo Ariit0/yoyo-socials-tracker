@@ -32,6 +32,8 @@ resource "aws_cloudfront_distribution" "frontend" {
   comment         = "socials.ariito.com frontend"
   price_class     = "PriceClass_100"
 
+  aliases = ["socials.ariito.com"]
+
   origin {
     origin_id = "s3-frontend"
     domain_name = aws_s3_bucket.frontend.bucket_regional_domain_name
@@ -70,7 +72,6 @@ resource "aws_cloudfront_distribution" "frontend" {
 
     forwarded_values {
       query_string = true
-      headers      = ["*"]
       cookies {
         forward = "none"
       }
@@ -93,6 +94,8 @@ resource "aws_cloudfront_distribution" "frontend" {
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }
+
+  tags = local.common_tags
 }
 
 # ACM Certificate — must be in us-east-1 for CloudFront
@@ -105,6 +108,8 @@ resource "aws_acm_certificate" "frontend" {
   lifecycle {
     create_before_destroy = true
   }
+
+  tags = local.common_tags
 }
 
 # Route 53 records for ACM DNS validation

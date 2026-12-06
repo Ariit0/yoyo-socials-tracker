@@ -18,10 +18,7 @@ resource "aws_iam_role" "lambda_role" {
     ]
   })
 
-  tags = {
-    Name        = "yoyo-lambda-role-${var.environment}"
-    Environment = var.environment
-  }
+  tags = local.common_tags
 }
 
 resource "aws_iam_role_policy_attachment" "lambda_basic" {
@@ -60,10 +57,7 @@ resource "aws_iam_policy" "s3_access" {
     ]
   })
 
-  tags = {
-    Name        = "yoyo-s3-access-${var.environment}"
-    Environment = var.environment
-  }
+  tags = local.common_tags
 }
 
 resource "aws_iam_policy" "secretsmanager_access" {
@@ -80,8 +74,5 @@ resource "aws_iam_policy" "secretsmanager_access" {
     ]
   })
 
-  tags = {
-    Name        = "yoyo-secretsmanager-access-${var.environment}"
-    Environment = var.environment
-  }
+  tags = local.common_tags
 }

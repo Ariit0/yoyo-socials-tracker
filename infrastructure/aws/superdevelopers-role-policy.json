@@ -49,8 +49,10 @@
         "secretsmanager:GetSecretValue",
         "secretsmanager:UpdateSecret",
         "secretsmanager:ListSecrets",
+        "secretsmanager:ListSecretVersionIds",
         "secretsmanager:GetResourcePolicy",
-        "secretsmanager:TagResource"
+        "secretsmanager:TagResource",
+        "secretsmanager:UntagResource"
       ],
       "Resource": "*"
     },
@@ -72,8 +74,12 @@
         "iam:ListAttachedRolePolicies",
         "iam:GetPolicyVersion",
         "iam:TagPolicy",
+        "iam:UntagPolicy",
         "iam:TagRole",
-        "iam:PassRole"
+        "iam:UntagRole",
+        "iam:PassRole",
+        "iam:ListRoleTags",
+        "iam:ListPolicyTags"
       ],
       "Resource": [
         "arn:aws:iam::255396628969:role/*",
@@ -89,6 +95,7 @@
         "lambda:UpdateFunctionCode",
         "lambda:DeleteFunction",
         "lambda:TagResource",
+        "lambda:UntagResource",
         "lambda:ListFunctions",
         "lambda:ListVersionsByFunction",
         "lambda:GetFunctionCodeSigningConfig"
@@ -126,6 +133,38 @@
         "logs:PutLogEvents"
       ],
       "Resource": "arn:aws:logs:ap-southeast-2:255396628969:log-group:*"
+    },
+    {
+      "Sid": "CloudFront",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateCloudFrontOriginAccessIdentity",
+        "cloudfront:CreateDistribution",
+        "cloudfront:UpdateCloudFrontOriginAccessIdentity",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:GetCloudFrontOriginAccessIdentity",
+        "cloudfront:GetDistribution",
+        "cloudfront:ListDistributions",
+        "cloudfront:ListCloudFrontOriginAccessIdentities",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:TagResource",
+        "cloudfront:ListDistributionsByWebACLId"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ACM",
+      "Effect": "Allow",
+      "Action": [
+        "acm:RequestCertificate",
+        "acm:DescribeCertificate",
+        "acm:GetCertificate",
+        "acm:ListCertificates",
+        "acm:TagResource",
+        "acm:AddTagsToCertificate",
+        "acm:ListTagsForCertificate"
+      ],
+      "Resource": "*"
     },
     {
       "Sid": "STS",
