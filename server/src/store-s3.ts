@@ -2,7 +2,7 @@ import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3
 import { StoreData } from './types';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
-const REGION = process.env.AWS_REGION || 'ap-southeast-2';
+const REGION = process.env.REGION || 'ap-southeast-2';
 
 if (!BUCKET) throw new Error('S3_BUCKET_NAME environment variable is required for S3 storage');
 

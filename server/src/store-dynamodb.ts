@@ -8,7 +8,7 @@ import {
 import type { Payment, StoreData } from './types';
 
 const TABLE_NAME = process.env.DYNAMODB_TABLE_NAME;
-const REGION = process.env.AWS_REGION || 'ap-southeast-2';
+const REGION = process.env.REGION || 'ap-southeast-2';
 
 if (!TABLE_NAME) {
   throw new Error(

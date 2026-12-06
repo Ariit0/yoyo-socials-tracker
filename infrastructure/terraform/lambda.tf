@@ -20,7 +20,7 @@ resource "aws_lambda_function" "api" {
   environment {
     variables = {
       USE_S3            = "true"
-      AWS_REGION        = var.aws_region
+      REGION            = var.aws_region
       ADMIN_SECRET_NAME = aws_secretsmanager_secret.admin.name
     }
   }
