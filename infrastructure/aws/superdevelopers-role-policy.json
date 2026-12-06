@@ -69,6 +69,7 @@
         "iam:ListPolicyVersions",
         "iam:ListRolePolicies",
         "iam:ListAttachedRolePolicies",
+        "iam:GetPolicyVersion",
         "iam:TagPolicy",
         "iam:TagRole"
       ],
