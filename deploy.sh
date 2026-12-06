@@ -23,6 +23,12 @@ AWS_PROFILE="${AWS_PROFILE:-ariito-sdk}"
 export AWS_PROFILE
 PYTHON="/usr/bin/python3"
 
+# Load nvm for node/npm/npx
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  export NVM_DIR="$HOME/.nvm"
+  . "$NVM_DIR/nvm.sh"
+fi
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -114,13 +120,9 @@ deploy_backend() {
   cd "$SERVER_DIR"
   info "Current directory: $(pwd)"
 
-  # Install deps if node_modules missing
-  if [ ! -d node_modules ]; then
-    info "Installing server dependencies..."
-    npm ci
-  else
-    info "Server dependencies already installed."
-  fi
+  # Install server dependencies (always clean to ensure overrides/postinstall run)
+  info "Installing server dependencies..."
+  npm ci
 
   info "Compiling TypeScript..."
   npm run build
@@ -129,14 +131,27 @@ deploy_backend() {
   cd "$ROOT_DIR"
   rm -f "$TF_DIR/lambda.zip"
   $PYTHON -c "
-import zipfile, os, sys
+import zipfile, os, sys, fnmatch
 zip_path = '$TF_DIR/lambda.zip'
-src_dir = '$SERVER_DIR/dist'
+server_dir = '$SERVER_DIR'
+excludes = ['src', '*.ts', 'tsconfig.json']
 with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-    for root, dirs, files in os.walk(src_dir):
+    for root, dirs, files in os.walk(server_dir):
+        # Skip excluded directories
+        rel = os.path.relpath(root, server_dir)
+        skip = False
+        for exc in excludes:
+            if fnmatch.fnmatch(os.path.basename(root), exc) or (rel != '.' and rel.startswith(exc + os.sep)):
+                skip = True
+                break
+        if skip:
+            continue
+        # Skip excluded file patterns
         for f in files:
+            if any(fnmatch.fnmatch(f, exc) for exc in excludes):
+                continue
             full = os.path.join(root, f)
-            arc = os.path.relpath(full, '$SERVER_DIR')
+            arc = os.path.relpath(full, server_dir)
             zf.write(full, arc)
 print(f'Created {zip_path}')
 "
