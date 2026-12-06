@@ -72,13 +72,23 @@
         "iam:ListAttachedRolePolicies",
         "iam:GetPolicyVersion",
         "iam:TagPolicy",
-        "iam:TagRole",
-        "iam:PassRole"
+        "iam:TagRole"
       ],
       "Resource": [
         "arn:aws:iam::255396628969:role/*",
         "arn:aws:iam::255396628969:policy/*"
       ]
+    },
+    {
+      "Sid": "PassLambdaRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::255396628969:role/yoyo-lambda-role-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
     },
     {
       "Sid": "Lambda",
