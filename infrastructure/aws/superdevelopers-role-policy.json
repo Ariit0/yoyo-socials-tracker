@@ -72,7 +72,8 @@
         "iam:ListAttachedRolePolicies",
         "iam:GetPolicyVersion",
         "iam:TagPolicy",
-        "iam:TagRole"
+        "iam:TagRole",
+        "iam:PassRole"
       ],
       "Resource": [
         "arn:aws:iam::255396628969:role/*",
