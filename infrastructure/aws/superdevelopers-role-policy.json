@@ -47,6 +47,7 @@
         "secretsmanager:GetSecretValue",
         "secretsmanager:UpdateSecret",
         "secretsmanager:ListSecrets",
+        "secretsmanager:GetResourcePolicy",
         "secretsmanager:TagResource"
       ],
       "Resource": "*"
@@ -65,6 +66,7 @@
         "iam:ListRoles",
         "iam:ListPolicies",
         "iam:ListPolicyVersions",
+        "iam:ListRolePolicies",
         "iam:TagRole"
       ],
       "Resource": [
