@@ -11,11 +11,6 @@ resource "aws_s3_bucket" "data_bucket" {
   }
 }
 
-resource "aws_s3_bucket_acl" "data_bucket" {
-  bucket = aws_s3_bucket.data_bucket.id
-  acl    = "private"
-}
-
 resource "aws_s3_bucket_versioning" "data_bucket" {
   bucket = aws_s3_bucket.data_bucket.id
 
@@ -60,6 +55,8 @@ resource "aws_s3_bucket_website_configuration" "frontend" {
 
 resource "aws_s3_bucket_policy" "frontend" {
   bucket = aws_s3_bucket.frontend.id
+
+  depends_on = [aws_s3_bucket_public_access_block.frontend]
 
   policy = jsonencode({
     Version = "2012-10-17"
