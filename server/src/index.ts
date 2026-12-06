@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import socialRouter from './routes/socials';
 import paymentRouter from './routes/payments';
 import authRouter from './routes/auth';
+import pingRouter from './routes/ping';
 
 export function createApp() {
   const app = fastify();
@@ -12,9 +13,10 @@ export function createApp() {
     return { message: 'Badminton Social Tracker API' };
   });
 
-  app.register(authRouter, { prefix: '/auth' });
-  app.register(socialRouter, { prefix: '/socials' });
-  app.register(paymentRouter, { prefix: '/payments' });
+  app.register(pingRouter, { prefix: '/badminton/ping' });
+  app.register(authRouter, { prefix: '/badminton/auth' });
+  app.register(socialRouter, { prefix: '/badminton/socials' });
+  app.register(paymentRouter, { prefix: '/badminton/payments' });
 
   return app;
 }

@@ -6,9 +6,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/auth': 'http://localhost:4000',
-      '/socials': 'http://localhost:4000',
-      '/payments': 'http://localhost:4000',
+      '/badminton/auth': 'http://localhost:4000',
+      '/badminton/socials': 'http://localhost:4000',
+      '/badminton/payments': 'http://localhost:4000',
     },
   },
 });

@@ -38,6 +38,11 @@ output "api_gateway_url" {
   value       = aws_api_gateway_stage.api.invoke_url
 }
 
+output "api_gateway_custom_domain" {
+  description = "Custom domain URL for API Gateway (api.ariito.com)"
+  value       = "https://api.ariito.com"
+}
+
 output "lambda_function_arn" {
   description = "ARN of the Lambda function"
   value       = aws_lambda_function.api.arn

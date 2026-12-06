@@ -43,6 +43,17 @@ resource "aws_cloudfront_distribution" "frontend" {
     }
   }
 
+  origin {
+    origin_id = "api-gateway"
+    domain_name = aws_api_gateway_rest_api.api.execution_api_domain_name
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
   default_root_object = "index.html"
 
   default_cache_behavior {
@@ -63,12 +74,12 @@ resource "aws_cloudfront_distribution" "frontend" {
     max_ttl                = 31536000
   }
 
-  # Cache behavior for API proxy (pass through)
+  # Cache behavior for API proxy (pass through to API Gateway)
   ordered_cache_behavior {
     path_pattern     = "/api/*"
     allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods   = ["GET", "HEAD"]
-    target_origin_id = "s3-frontend"
+    target_origin_id = "api-gateway"
 
     forwarded_values {
       query_string = true

@@ -173,19 +173,9 @@ print(f'Created {zip_path}')
 deploy_frontend() {
   step "Building & deploying frontend (env=$ENVIRONMENT)"
 
-  info "Checking terraform outputs for API URL..."
-  # Get the API Gateway URL from terraform outputs
-  local api_url=""
-  if [ -f "$TF_DIR/tf_outputs.json" ]; then
-    api_url=$($PYTHON -c "import json,sys; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('api_gateway_url',{}).get('value',''))" 2>/dev/null || true)
-  fi
-
-  if [ -n "$api_url" ]; then
-    log "API Gateway URL: $api_url"
-  else
-    warn "Could not find API Gateway URL in terraform outputs."
-    warn "The frontend will build but API calls may fail until API_BASE is set."
-  fi
+  # Use the custom API domain
+  local api_url="https://api.ariito.com"
+  log "API Gateway custom domain: $api_url"
 
   info "Changing to directory: $CLIENT_DIR"
   cd "$CLIENT_DIR"

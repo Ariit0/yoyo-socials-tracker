@@ -52,37 +52,37 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
 }
 
 export function login(username: string, password: string): Promise<{ token: string }> {
-  return fetchJson<{ token: string }>('/auth/login', {
+  return fetchJson<{ token: string }>('/badminton/auth/login', {
     method: 'POST',
     body: JSON.stringify({ username, password }),
   });
 }
 
 export function logout(): Promise<{ loggedOut: boolean }> {
-  return fetchJson<{ loggedOut: boolean }>('/auth/logout', {
+  return fetchJson<{ loggedOut: boolean }>('/badminton/auth/logout', {
     method: 'POST',
     body: JSON.stringify({}),
   });
 }
 
 export function listSocials(): Promise<SocialSummary[]> {
-  return fetchJson<SocialSummary[]>('/socials');
+  return fetchJson<SocialSummary[]>('/badminton/socials');
 }
 
 export function getPublicSocial(socialId: string): Promise<PublicSocialInfo> {
-  return fetchJson<PublicSocialInfo>(`/socials/${socialId}/public`);
+  return fetchJson<PublicSocialInfo>(`/badminton/socials/${socialId}/public`);
 }
 
 export function createSocial(payload: CreateSocialInput): Promise<SocialSummary> {
-  return fetchJson<SocialSummary>('/socials', { method: 'POST', body: JSON.stringify(payload) });
+  return fetchJson<SocialSummary>('/badminton/socials', { method: 'POST', body: JSON.stringify(payload) });
 }
 
 export function updateSocial(id: string, payload: UpdateSocialInput): Promise<SocialSummary> {
-  return fetchJson<SocialSummary>(`/socials/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  return fetchJson<SocialSummary>(`/badminton/socials/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
 export function deleteSocial(id: string): Promise<{ deleted: boolean }> {
-  return fetchJson<{ deleted: boolean }>(`/socials/${id}`, { method: 'DELETE' });
+  return fetchJson<{ deleted: boolean }>(`/badminton/socials/${id}`, { method: 'DELETE' });
 }
 
 export function addPayments(
@@ -90,7 +90,7 @@ export function addPayments(
   payload: { participantName?: string; participantNames?: string[]; amount?: number }
 ): Promise<{ payments: Payment[]; social: SocialSummary }> {
   return fetchJson<{ payments: Payment[]; social: SocialSummary }>(
-    `/socials/${socialId}/payments`,
+    `/badminton/socials/${socialId}/payments`,
     { method: 'POST', body: JSON.stringify(payload) }
   );
 }
@@ -100,7 +100,7 @@ export function selfRegisterForSocial(
   name: string
 ): Promise<{ payment: Payment; social: PublicSocialInfo }> {
   return fetchJson<{ payment: Payment; social: PublicSocialInfo }>(
-    `/socials/${socialId}/register`,
+    `/badminton/socials/${socialId}/register`,
     { method: 'POST', body: JSON.stringify({ name }) }
   );
 }
@@ -109,11 +109,11 @@ export function updatePayment(
   paymentId: string,
   payload: { paid?: boolean; amount?: number; participantName?: string }
 ): Promise<Payment> {
-  return fetchJson<Payment>(`/payments/${paymentId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  return fetchJson<Payment>(`/badminton/payments/${paymentId}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
 export function deletePayment(paymentId: string): Promise<{ deleted: boolean }> {
-  return fetchJson<{ deleted: boolean }>(`/payments/${paymentId}`, { method: 'DELETE' });
+  return fetchJson<{ deleted: boolean }>(`/badminton/payments/${paymentId}`, { method: 'DELETE' });
 }
 
 export function deletePaymentFromSocial(
@@ -121,7 +121,7 @@ export function deletePaymentFromSocial(
   paymentId: string
 ): Promise<{ deleted: boolean; social: PublicSocialInfo }> {
   return fetchJson<{ deleted: boolean; social: PublicSocialInfo }>(
-    `/socials/${socialId}/payments/${paymentId}`,
+    `/badminton/socials/${socialId}/payments/${paymentId}`,
     { method: 'DELETE' }
   );
 }
