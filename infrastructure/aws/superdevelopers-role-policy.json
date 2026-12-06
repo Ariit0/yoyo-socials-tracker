@@ -92,19 +92,7 @@
         "apigateway:DELETE",
         "apigateway:PATCH"
       ],
-      "Resource": [
-        "arn:aws:apigateway:ap-southeast-2::/restapis",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/resources",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/resources/*",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/resources/*/methods",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/resources/*/methods/*",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/resources/*/methods/*/integrations",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/resources/*/methods/*/integrations/*",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/deployments",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/stages",
-        "arn:aws:apigateway:ap-southeast-2::/restapis/*/tags"
-      ]
+      "Resource": "arn:aws:apigateway:ap-southeast-2::*:*"
     },
     {
       "Sid": "LambdaPermissions",
