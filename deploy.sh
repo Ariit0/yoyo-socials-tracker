@@ -51,6 +51,7 @@ check_prerequisites() {
     warn "aws CLI not found — frontend S3 upload will be skipped"
   fi
   [ "$missing" -eq 1 ] && exit 1
+  log "Prerequisites check passed."
 }
 
 # ---------------------------------------------------------------------------
@@ -59,9 +60,11 @@ check_prerequisites() {
 deploy_infra() {
   step "Deploying infrastructure (env=$ENVIRONMENT, region=$AWS_REGION)"
 
+  info "Changing to directory: $TF_DIR"
   cd "$TF_DIR"
+  info "Current directory: $(pwd)"
 
-  info "Initializing Terraform..."
+  info "Initializing Terraform (downloading providers — this may take a minute)..."
   terraform init -input=false
 
   info "Running terraform plan (this may take a minute)..."
@@ -101,7 +104,9 @@ deploy_infra() {
 deploy_backend() {
   step "Building & deploying Lambda (env=$ENVIRONMENT)"
 
+  info "Changing to directory: $SERVER_DIR"
   cd "$SERVER_DIR"
+  info "Current directory: $(pwd)"
 
   # Install deps if node_modules missing
   if [ ! -d node_modules ]; then
@@ -137,6 +142,7 @@ deploy_backend() {
 deploy_frontend() {
   step "Building & deploying frontend (env=$ENVIRONMENT)"
 
+  info "Checking terraform outputs for API URL..."
   # Get the API Gateway URL from terraform outputs
   local api_url=""
   if [ -f "$TF_DIR/tf_outputs.json" ]; then
@@ -150,7 +156,9 @@ deploy_frontend() {
     warn "The frontend will build but API calls may fail until API_BASE is set."
   fi
 
+  info "Changing to directory: $CLIENT_DIR"
   cd "$CLIENT_DIR"
+  info "Current directory: $(pwd)"
 
   # Install deps if node_modules missing
   if [ ! -d node_modules ]; then
@@ -201,6 +209,7 @@ main() {
   info "AWS Profile: $AWS_PROFILE"
 
   check_prerequisites
+  log "Starting deployment..."
 
   case "$target" in
     infra)
