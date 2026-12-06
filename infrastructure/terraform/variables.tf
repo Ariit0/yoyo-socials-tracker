@@ -21,10 +21,10 @@ variable "s3_bucket_name" {
   default     = "yoyo-social-data"
 }
 
-variable "dynamodb_table_name" {
-  description = "Name of the DynamoDB table"
+variable "frontend_bucket_name" {
+  description = "Name of the S3 bucket for frontend static hosting"
   type        = string
-  default     = "yoyo_socials"
+  default     = "yoyo-social-s3-website"
 }
 
 variable "admin_username" {

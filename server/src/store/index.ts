@@ -36,21 +36,10 @@ function ensureLocal() {
   _updatePayments = local.updatePayments;
 }
 
-const TABLE_NAME = process.env.DYNAMODB_TABLE_NAME;
+// Environment-based storage selection: S3 (AWS) > local file (development)
 const USE_S3 = process.env.USE_S3 === 'true';
 
-if (TABLE_NAME) {
-  const dynamodb = require('../store-dynamodb') as {
-    readStore: typeof _readStore;
-    updateStore: typeof _updateStore;
-    readPayments: typeof _readPayments;
-    updatePayments: typeof _updatePayments;
-  };
-  _readStore = dynamodb.readStore;
-  _updateStore = dynamodb.updateStore;
-  _readPayments = dynamodb.readPayments;
-  _updatePayments = dynamodb.updatePayments;
-} else if (USE_S3) {
+if (USE_S3) {
   ensureS3();
 } else {
   ensureLocal();
