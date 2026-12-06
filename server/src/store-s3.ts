@@ -1,4 +1,3 @@
-import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { StoreData } from './types';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
@@ -6,32 +5,49 @@ const REGION = process.env.REGION || 'ap-southeast-2';
 
 if (!BUCKET) throw new Error('S3_BUCKET_NAME environment variable is required for S3 storage');
 
-// Lazy-initialized S3 client to avoid cold-start credential resolution hangs
-let _s3: S3Client | undefined;
+// Lazy-loaded S3 SDK to avoid cold-start credential chain hangs
+let _lazyS3: {
+  S3Client: any;
+  GetObjectCommand: any;
+  PutObjectCommand: any;
+  client: any;
+} | null = null;
 
-function getS3(): S3Client {
-  if (!_s3) {
-    _s3 = new S3Client({ region: REGION });
+async function getS3(): Promise<{
+  S3Client: any;
+  GetObjectCommand: any;
+  PutObjectCommand: any;
+  client: any;
+}> {
+  if (!_lazyS3) {
+    const sdk = require('@aws-sdk/client-s3');
+    const S3Client = sdk.S3Client;
+    const GetObjectCommand = sdk.GetObjectCommand;
+    const PutObjectCommand = sdk.PutObjectCommand;
+    const client = new S3Client({ region: REGION });
+    _lazyS3 = { S3Client, GetObjectCommand, PutObjectCommand, client };
   }
-  return _s3;
+  return _lazyS3;
 }
 
 function objectKey(name: string): string {
   return `${name}.json`;
 }
 
-async function readJson<T>(objectKey: string): Promise<T> {
-  const { Body } = await getS3().send(new GetObjectCommand({ Bucket: BUCKET, Key: objectKey }));
-  if (!Body) throw new Error(`S3 object not found: ${objectKey}`);
+async function readJson<T>(key: string): Promise<T> {
+  const { GetObjectCommand, client } = await getS3();
+  const { Body } = await client.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+  if (!Body) throw new Error(`S3 object not found: ${key}`);
   const raw = await Body.transformToString();
   return JSON.parse(raw) as T;
 }
 
-async function writeJson(objectKey: string, data: unknown): Promise<void> {
-  await getS3().send(
+async function writeJson(key: string, data: unknown): Promise<void> {
+  const { PutObjectCommand, client } = await getS3();
+  await client.send(
     new PutObjectCommand({
       Bucket: BUCKET,
-      Key: objectKey,
+      Key: key,
       ContentType: 'application/json',
       Body: JSON.stringify(data, null, 2),
     })

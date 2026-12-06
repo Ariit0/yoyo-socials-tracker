@@ -45,7 +45,7 @@ resource "aws_cloudfront_distribution" "frontend" {
 
   origin {
     origin_id = "api-gateway"
-    domain_name = aws_api_gateway_rest_api.api.execution_api_domain_name
+    domain_name = "${aws_apigatewayv2_api.api.id}.execute-api.ap-southeast-2.amazonaws.com"
     custom_origin_config {
       http_port              = 80
       https_port             = 443
@@ -76,7 +76,7 @@ resource "aws_cloudfront_distribution" "frontend" {
 
   # Cache behavior for API proxy (pass through to API Gateway)
   ordered_cache_behavior {
-    path_pattern     = "/api/*"
+    path_pattern     = "/badminton/*"
     allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods   = ["GET", "HEAD"]
     target_origin_id = "api-gateway"

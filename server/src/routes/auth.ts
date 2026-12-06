@@ -1,5 +1,5 @@
+import crypto from 'node:crypto';
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 
 const VALID_USERNAME = process.env.AUTH_USERNAME || 'admin';
 const VALID_PASSWORD = process.env.AUTH_PASSWORD || 'admin';
@@ -10,7 +10,7 @@ const activeTokens = new Map<string, { expiresAt: number }>();
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 function generateToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const bytes = crypto.randomBytes(32);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -47,6 +47,9 @@ async function loadCredentials(): Promise<{ username: string; password: string }
       return { username: VALID_USERNAME, password: VALID_PASSWORD };
     }
 
+    // Lazy-load AWS SDK to avoid cold-start credential chain hangs
+    const { SecretsManagerClient } = require('@aws-sdk/client-secrets-manager');
+    const { GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
     const client = new SecretsManagerClient();
     const command = new GetSecretValueCommand({ SecretId: secretName });
 

@@ -35,7 +35,7 @@ output "frontend_domain" {
 
 output "api_gateway_url" {
   description = "API Gateway stage URL"
-  value       = aws_api_gateway_stage.api.invoke_url
+  value       = "${aws_apigatewayv2_api.api.id}.execute-api.ap-southeast-2.amazonaws.com/${aws_apigatewayv2_stage.api.name}"
 }
 
 output "api_gateway_custom_domain" {

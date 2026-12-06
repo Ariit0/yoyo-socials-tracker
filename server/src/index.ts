@@ -5,8 +5,12 @@ import paymentRouter from './routes/payments';
 import authRouter from './routes/auth';
 import pingRouter from './routes/ping';
 
+console.log('[index] module loaded, creating app...', { memory: process.memoryUsage() });
+
 export function createApp() {
+  console.log('[index] fastify() constructor called');
   const app = fastify();
+  console.log('[index] fastify() created');
 
   app.register(cors, { origin: true });
   app.get('/', async () => {
