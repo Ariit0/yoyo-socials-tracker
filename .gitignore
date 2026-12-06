@@ -20,6 +20,6 @@ npm-debug.log*
 # Terraform
 infrastructure/terraform/lambda.zip
 infrastructure/terraform/.terraform/
-infrastructure/terraform/.terraform.lock.hcl
+
 infrastructure/terraform/terraform.tfstate
 infrastructure/terraform/terraform.tfstate.backup
