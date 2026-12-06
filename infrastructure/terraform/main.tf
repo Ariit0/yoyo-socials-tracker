@@ -9,6 +9,10 @@ terraform {
       source  = "hashicorp/archive"
       version = ">= 2.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = ">= 3.0"
+    }
   }
 }
 
@@ -16,12 +20,24 @@ provider "aws" {
   region = var.aws_region
 }
 
-# S3 bucket for JSON data storage
+# ==============================================================================
+# Data Sources
+# ==============================================================================
+
+# Route 53 hosted zone ID for existing ariito.com domain
+locals {
+  hosted_zone_id = "Z077502122J3U3CMQWZ8N"
+}
+
+# ==============================================================================
+# S3 Buckets — Data Storage
+# ==============================================================================
+
 resource "aws_s3_bucket" "data_bucket" {
   bucket = var.s3_bucket_name
 
   tags = {
-    Name = "${var.s3_bucket_name}"
+    Name        = "${var.s3_bucket_name}"
     Environment = var.environment
   }
 }
@@ -39,24 +55,123 @@ resource "aws_s3_bucket_versioning" "data_bucket" {
   }
 }
 
-# DynamoDB table for structured data
-resource "aws_dynamodb_table" "socials" {
-  name           = var.dynamodb_table_name
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "id"
+# ==============================================================================
+# S3 Buckets — Frontend Static Hosting
+# ==============================================================================
 
-  attribute {
-    name = "id"
-    type = "S"
-  }
+resource "aws_s3_bucket" "frontend" {
+  bucket = var.frontend_bucket_name
 
   tags = {
-    Name        = "${var.dynamodb_table_name}"
+    Name        = "${var.frontend_bucket_name}"
     Environment = var.environment
   }
 }
 
-# IAM role for Lambda function
+resource "aws_s3_bucket_public_access_block" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  block_public_acls       = false
+  block_public_policy     = false
+  ignore_public_acls      = false
+  restrict_public_buckets = false
+}
+
+resource "aws_s3_bucket_website_configuration" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  index_document {
+    suffix = "index.html"
+  }
+
+  error_document {
+    key = "index.html"
+  }
+}
+
+resource "aws_s3_bucket_policy" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "PublicReadGetObject"
+        Effect    = "Allow"
+        Principal = "*"
+        Action    = "s3:GetObject"
+        Resource  = "${aws_s3_bucket.frontend.arn}/*"
+      },
+    ]
+  })
+}
+
+resource "aws_s3_bucket_versioning" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_cors_configuration" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  cors_rule {
+    allowed_headers = ["*"]
+    allowed_methods = ["GET"]
+    allowed_origins = ["*"]
+    expose_headers  = ["ETag"]
+    max_age_seconds = 3000
+  }
+}
+
+# ==============================================================================
+# Route 53 Records
+# ==============================================================================
+
+# CNAME record for socials.ariito.com -> S3 website endpoint
+resource "aws_route53_record" "socials" {
+  zone_id = local.hosted_zone_id
+  name    = "socials"
+  type    = "CNAME"
+
+  ttl         = 300
+  records     = [aws_s3_bucket_website_configuration.frontend.website_endpoint]
+}
+
+# ==============================================================================
+# Secrets Manager & Random Password
+# ==============================================================================
+
+resource "random_password" "admin" {
+  length           = 24
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+}
+
+resource "aws_secretsmanager_secret" "admin" {
+  name        = "yoyo-admin-credentials-${var.environment}"
+  description = "Admin username and password for the application"
+
+  tags = {
+    Name        = "yoyo-admin-credentials-${var.environment}"
+    Environment = var.environment
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "admin" {
+  secret_id     = aws_secretsmanager_secret.admin.id
+  secret_string = jsonencode({
+    username = var.admin_username
+    password = random_password.admin.result
+  })
+}
+
+# ==============================================================================
+# IAM Role & Policies
+# ==============================================================================
+
 resource "aws_iam_role" "lambda_role" {
   name = "yoyo-lambda-role-${var.environment}"
 
@@ -84,9 +199,9 @@ resource "aws_iam_role_policy_attachment" "lambda_basic" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-resource "aws_iam_role_policy_attachment" "dynamodb_access" {
+resource "aws_iam_role_policy_attachment" "s3_access" {
   role       = aws_iam_role.lambda_role.name
-  policy_arn = aws_iam_policy.dynamodb_access.arn
+  policy_arn = aws_iam_policy.s3_access.arn
 }
 
 resource "aws_iam_role_policy_attachment" "secretsmanager_access" {
@@ -94,8 +209,8 @@ resource "aws_iam_role_policy_attachment" "secretsmanager_access" {
   policy_arn = aws_iam_policy.secretsmanager_access.arn
 }
 
-resource "aws_iam_policy" "dynamodb_access" {
-  name = "yoyo-dynamodb-access-${var.environment}"
+resource "aws_iam_policy" "s3_access" {
+  name = "yoyo-s3-access-${var.environment}"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -103,17 +218,20 @@ resource "aws_iam_policy" "dynamodb_access" {
       {
         Effect = "Allow"
         Action = [
-          "dynamodb:GetItem",
-          "dynamodb:PutItem",
-          "dynamodb:Query",
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:ListBucket",
         ]
-        Resource = aws_dynamodb_table.socials.arn
+        Resource = [
+          aws_s3_bucket.data_bucket.arn,
+          "${aws_s3_bucket.data_bucket.arn}/*",
+        ]
       },
     ]
   })
 
   tags = {
-    Name        = "yoyo-dynamodb-access-${var.environment}"
+    Name        = "yoyo-s3-access-${var.environment}"
     Environment = var.environment
   }
 }
@@ -138,32 +256,10 @@ resource "aws_iam_policy" "secretsmanager_access" {
   }
 }
 
-# Admin credentials secret
-resource "aws_secretsmanager_secret" "admin" {
-  name        = "yoyo-admin-credentials-${var.environment}"
-  description = "Admin username and password for the application"
+# ==============================================================================
+# Lambda Function
+# ==============================================================================
 
-  tags = {
-    Name        = "yoyo-admin-credentials-${var.environment}"
-    Environment = var.environment
-  }
-}
-
-resource "aws_secretsmanager_secret_version" "admin" {
-  secret_id     = aws_secretsmanager_secret.admin.id
-  secret_string = jsonencode({
-    username = var.admin_username
-    password = random_password.admin.result
-  })
-}
-
-resource "random_password" "admin" {
-  length           = 24
-  special          = true
-  override_special = "!#$%&*()-_=+[]{}<>:?"
-}
-
-# Lambda function
 data "archive_file" "lambda_zip" {
   type        = "zip"
   output_path = "${path.module}/../lambda.zip"
@@ -181,9 +277,9 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      DYNAMODB_TABLE_NAME   = aws_dynamodb_table.socials.name
-      AWS_REGION            = var.aws_region
-      ADMIN_SECRET_NAME     = aws_secretsmanager_secret.admin.name
+      USE_S3            = "true"
+      AWS_REGION        = var.aws_region
+      ADMIN_SECRET_NAME = aws_secretsmanager_secret.admin.name
     }
   }
 
@@ -193,7 +289,10 @@ resource "aws_lambda_function" "api" {
   }
 }
 
-# API Gateway (REST API)
+# ==============================================================================
+# API Gateway
+# ==============================================================================
+
 resource "aws_api_gateway_rest_api" "api" {
   name        = "yoyo-api-${var.environment}"
   description = "Yoyo Badminton Social Tracker API"
@@ -255,7 +354,10 @@ resource "aws_lambda_permission" "api_gateway" {
   source_arn    = "${aws_api_gateway_rest_api.api.execution_arn}/*/*"
 }
 
-# Optional: RDS PostgreSQL instance (uncomment to use)
+# ==============================================================================
+# Commented-out RDS Infrastructure (future use)
+# ==============================================================================
+
 #resource "aws_db_instance" "postgre_sql" {
 #  identifier              = var.rds_identifier
 #  engine                  = "postgres"
@@ -269,13 +371,13 @@ resource "aws_lambda_permission" "api_gateway" {
 #  skip_final_snapshot     = true
 #  vpc_security_group_ids  = [aws_security_group.rds_sg.id]
 #}
-
+#
 #resource "aws_security_group" "rds_sg" {
 #  name        = "rds-sg"
 #  description = "Security group for RDS"
 #  vpc_id      = aws_vpc.main.id
 #}
-
+#
 #resource "aws_vpc" "main" {
 #  cidr_block = "10.0.0.0/16"
 #}
