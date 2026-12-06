@@ -14,8 +14,18 @@ output "frontend_bucket_name" {
 }
 
 output "frontend_bucket_website_endpoint" {
-  description = "Website endpoint URL for the frontend"
+  description = "Website endpoint URL for the frontend (legacy, use CloudFront domain)"
   value       = aws_s3_bucket_website_configuration.frontend.website_endpoint
+}
+
+output "cloudfront_distribution_id" {
+  description = "CloudFront distribution ID for frontend"
+  value       = aws_cloudfront_distribution.frontend.id
+}
+
+output "cloudfront_domain_name" {
+  description = "CloudFront domain name for frontend"
+  value       = aws_cloudfront_distribution.frontend.domain_name
 }
 
 output "frontend_domain" {

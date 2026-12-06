@@ -25,3 +25,4 @@ infrastructure/terraform/terraform.tfstate
 infrastructure/terraform/terraform.tfstate.backup
 infrastructure/terraform/tf_outputs.json
 infrastructure/terraform/tf_plan.out
+infrastructure/terraform/.terraform.tfstate.lock.info

@@ -21,6 +21,7 @@ ENVIRONMENT="${ENVIRONMENT:-dev}"
 AWS_REGION="${AWS_REGION:-ap-southeast-2}"
 AWS_PROFILE="${AWS_PROFILE:-ariito-sdk}"
 export AWS_PROFILE
+PYTHON="/usr/bin/python3"
 
 # Colors for output
 RED='\033[0;31m'
@@ -30,11 +31,16 @@ BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
-log()  { echo -e "${GREEN}[deploy]${NC} $*"; }
-step() { echo -e "\n${CYAN}━━━ $* ━━━${NC}"; }
-warn() { echo -e "${YELLOW}[warn]${NC} $*"; }
-err()  { echo -e "${RED}[error]${NC} $*" >&2; }
-info() { echo -e "${BLUE}[info]${NC} $*"; }
+LOG_FILE="$SCRIPT_DIR/deploy.log"
+
+log()  { echo -e "${GREEN}[deploy]${NC} $*" | tee -a "$LOG_FILE"; }
+step() { echo -e "\n${CYAN}━━━ $* ━━━${NC}" | tee -a "$LOG_FILE"; }
+warn() { echo -e "${YELLOW}[warn]${NC} $*" | tee -a "$LOG_FILE"; }
+err()  { echo -e "${RED}[error]${NC} $*" >&2 | tee -a "$LOG_FILE"; }
+info() { echo -e "${BLUE}[info]${NC} $*" | tee -a "$LOG_FILE"; }
+
+# Trap errors: print context when something fails
+trap 'err "Script failed at line $LINENO (command: $BASH_COMMAND), exit code $?"' ERR
 
 # ---------------------------------------------------------------------------
 # Prerequisites
@@ -122,8 +128,18 @@ deploy_backend() {
   info "Creating Lambda deployment package..."
   cd "$ROOT_DIR"
   rm -f "$TF_DIR/lambda.zip"
-  cd "$SERVER_DIR"
-  zip -r "$TF_DIR/lambda.zip" -q dist/
+  $PYTHON -c "
+import zipfile, os, sys
+zip_path = '$TF_DIR/lambda.zip'
+src_dir = '$SERVER_DIR/dist'
+with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+    for root, dirs, files in os.walk(src_dir):
+        for f in files:
+            full = os.path.join(root, f)
+            arc = os.path.relpath(full, '$SERVER_DIR')
+            zf.write(full, arc)
+print(f'Created {zip_path}')
+"
   local zip_size=$(du -h "$TF_DIR/lambda.zip" | cut -f1)
   log "Lambda artifact created: $zip_size"
 
@@ -146,7 +162,7 @@ deploy_frontend() {
   # Get the API Gateway URL from terraform outputs
   local api_url=""
   if [ -f "$TF_DIR/tf_outputs.json" ]; then
-    api_url=$(python3 -c "import json,sys; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('api_gateway_url',{}).get('value',''))" 2>/dev/null || true)
+    api_url=$($PYTHON -c "import json,sys; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('api_gateway_url',{}).get('value',''))" 2>/dev/null || true)
   fi
 
   if [ -n "$api_url" ]; then
@@ -180,13 +196,36 @@ deploy_frontend() {
   if command -v aws &>/dev/null; then
     local frontend_bucket=""
     if [ -f "$TF_DIR/tf_outputs.json" ]; then
-      frontend_bucket=$(python3 -c "import json; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('frontend_bucket_name',{}).get('value',''))" 2>/dev/null || true)
+      frontend_bucket=$($PYTHON -c "import json; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('frontend_bucket_name',{}).get('value',''))" 2>/dev/null || true)
     fi
 
     if [ -n "$frontend_bucket" ]; then
       info "Uploading to S3 bucket: $frontend_bucket"
       aws s3 sync "$CLIENT_DIR/dist" "s3://$frontend_bucket" --delete
-      log "Frontend deployed to: https://$frontend_bucket.s3-website-$AWS_REGION.amazonaws.com/"
+      log "Frontend uploaded to S3 bucket: $frontend_bucket"
+
+      # Invalidate CloudFront cache so changes propagate quickly
+      info "Invalidating CloudFront cache..."
+      local cloudfront_dist_id=""
+      if [ -f "$TF_DIR/tf_outputs.json" ]; then
+        cloudfront_dist_id=$($PYTHON -c "import json; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('cloudfront_distribution_id',{}).get('value',''))" 2>/dev/null || true)
+      fi
+
+      if [ -n "$cloudfront_dist_id" ]; then
+        aws cloudfront create-invalidation \
+          --distribution-id "$cloudfront_dist_id" \
+          --paths "/*" \
+          --profile "$AWS_PROFILE" \
+          --region "$AWS_REGION" \
+          --no-paginate \
+          --output text 2>/dev/null && \
+          log "CloudFront invalidation submitted (ID: $cloudfront_dist_id)" || \
+          warn "CloudFront invalidation failed or distribution not found."
+      else
+        warn "CloudFront distribution ID not found in outputs — skipping invalidation."
+      fi
+
+      log "Frontend deployed to: https://socials.ariito.com/"
     else
       warn "Could not determine frontend bucket name. Skipping S3 upload."
     fi
