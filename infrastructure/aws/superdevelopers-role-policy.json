@@ -32,6 +32,7 @@
       "Effect": "Allow",
       "Action": [
         "route53:GetChange",
+        "route53:GetHostedZone",
         "route53:ChangeResourceRecordSets",
         "route53:ListHostedZones"
       ],
@@ -68,6 +69,7 @@
         "iam:ListPolicyVersions",
         "iam:ListRolePolicies",
         "iam:ListAttachedRolePolicies",
+        "iam:TagPolicy",
         "iam:TagRole"
       ],
       "Resource": [
