@@ -33,24 +33,4 @@ variable "admin_username" {
   default     = "admin"
 }
 
-# Uncomment and set if using RDS
-#variable "rds_identifier" {
-#  description = "RDS instance identifier"
-#  type        = string
-#  default     = "badminton-social-rds"
-#}
-#variable "rds_db_name" {
-#  description = "Database name"
-#  type        = string
-#  default     = "badminton_socials"
-#}
-#variable "rds_username" {
-#  description = "RDS master username"
-#  type        = string
-#  default     = "postgres"
-#}
-#variable "rds_password" {
-#  description = "RDS master password"
-#  type        = string
-#  sensitive   = true
-#}
+

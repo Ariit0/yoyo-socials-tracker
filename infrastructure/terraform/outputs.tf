@@ -33,8 +33,4 @@ output "lambda_function_arn" {
   value       = aws_lambda_function.api.arn
 }
 
-# Uncomment if using RDS
-#output "rds_endpoint" {
-#  description = "Endpoint address of the RDS instance"
-#  value       = aws_db_instance.postgre_sql.endpoint
-#}
+
