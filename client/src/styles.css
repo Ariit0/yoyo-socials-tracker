@@ -653,8 +653,6 @@ button.danger-outline:hover:not(:disabled) {
   border: 1px solid #e5e7eb;
   border-radius: 12px;
   padding: 1.75rem 2rem;
-  max-width: 400px;
-  width: 90%;
   max-height: 90vh;
   overflow-y: auto;
   align-self: center;
