@@ -75,7 +75,7 @@ Deep docs: `docs/standards/FRONTEND_STANDARDS.md`, `docs/architecture/frontend-a
 - Cost logic: `server/src/utils/costCalculator.ts` — pure functions
 - Types: `server/src/types.ts` (duplicated on client)
 
-Deep docs: `docs/architecture/backend-architecture.md`
+Deep docs: `docs/architecture/backend-architecture.md`, `docs/standards/BACKEND_STANDARDS.md`
 
 ### API
 
@@ -84,6 +84,10 @@ All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 Auth: bearer token (24h TTL, in-memory, cleared on restart). Public routes: `/socials/:id/public`, `/socials/:id/register`.
 
 ## Project-specific gotchas
+
+### Never deploy without explicit permission
+
+**Always ask the user before running any deployment command.** This includes `deploy.sh`, `terraform apply`, `terraform plan` (when it would trigger an apply), or any command that pushes changes to AWS. The user must explicitly say "deploy" or "go ahead" before any infrastructure or code changes reach production or staging.
 
 ### Node version
 
