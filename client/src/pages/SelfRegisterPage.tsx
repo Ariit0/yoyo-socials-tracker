@@ -38,7 +38,13 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     socialId ? loadStoredPaymentIds(socialId) : []
   );
 
-  const isRegistrationClosed = social ? social.date < new Date().toISOString().split('T')[0] : false;
+  const isRegistrationClosed = social
+    ? (() => {
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return social.date < today;
+      })()
+    : false;
 
   const loadSocial = useCallback(async () => {
     if (!socialId) {
