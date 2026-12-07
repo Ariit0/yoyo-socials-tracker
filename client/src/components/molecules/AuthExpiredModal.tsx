@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import LoginForm from './LoginForm';
 import Modal from '../atoms/Modal';
-import Box from '../atoms/Box';
-import Typography from '../atoms/Typography';
 
 interface AuthExpiredModalProps {
   onLogin: (token: string) => void;
@@ -29,14 +27,7 @@ const AuthExpiredModal: React.FC<AuthExpiredModalProps> = ({ onLogin }) => {
   return (
     <Modal title="Session expired">
       <p>Your authentication token has expired. Please log in again.</p>
-
-      <Typography variant="h3" spacing="sm" style={{ textAlign: 'center' }}>
-        Organiser Login
-      </Typography>
-
-      <Box variant="card">
-        <LoginForm onLogin={handleLogin} error={error} loading={loading} />
-      </Box>
+      <LoginForm onLogin={handleLogin} error={error} loading={loading} compact />
     </Modal>
   );
 };
