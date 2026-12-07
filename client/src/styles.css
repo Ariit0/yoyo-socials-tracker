@@ -645,6 +645,17 @@ button.danger-outline:hover:not(:disabled) {
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  overflow-y: auto;
+}
+
+.modal-content .login-container {
+  min-height: auto;
+  display: block;
+  padding: 0;
+}
+
+.modal-content .login-container > div {
+  margin: 0;
 }
 
 .modal-content {
