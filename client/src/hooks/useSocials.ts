@@ -71,8 +71,15 @@ export function useSocialMutations() {
         queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
       }
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    onSettled: (data) => {
+      // Replace optimistic data with the actual server response so recalculated
+      // totals (distributedCost, chargePerPerson, etc.) are correct.
+      // No refetch needed — this is seamless.
+      if (data?.social) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+          (old || []).map((s) => (s.id === data.social!.id ? data.social! : s))
+        );
+      }
     },
   });
 

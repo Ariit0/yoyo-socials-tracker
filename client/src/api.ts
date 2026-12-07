@@ -150,8 +150,8 @@ export function updatePayment(
   return fetchJson<Payment>(`/badminton/payments/${paymentId}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
-export function deletePayment(paymentId: string): Promise<{ deleted: boolean }> {
-  return fetchJson<{ deleted: boolean }>(`/badminton/payments/${paymentId}`, { method: 'DELETE' });
+export function deletePayment(paymentId: string): Promise<{ deleted: boolean; social: SocialSummary }> {
+  return fetchJson<{ deleted: boolean; social: SocialSummary }>(`/badminton/payments/${paymentId}`, { method: 'DELETE' });
 }
 
 export function deletePaymentFromSocial(

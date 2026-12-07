@@ -1,6 +1,10 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readStore, updateStore, updatePayments } from '../store/index';
-import { roundCurrency, syncUnpaidDistributedPayments } from '../utils/costCalculator';
+import {
+  buildSocialSummary,
+  roundCurrency,
+  syncUnpaidDistributedPayments,
+} from '../utils/costCalculator';
 
 interface PaymentsQuery {
   paid?: string;
@@ -117,6 +121,13 @@ export default async function paymentsPlugin(f: FastifyInstance) {
       await updatePayments(updatedSocial.id, () => socialPayments);
     }
 
-    reply.send({ deleted: true });
+    // Return the updated social with recalculated totals for the client.
+    const finalStore = await readStore();
+    const finalSocial = finalStore.socials.find((s) => s.id === social.id);
+    const finalPayments = finalStore.payments.filter((p) => p.socialId === social.id);
+    reply.send({
+      deleted: true,
+      social: buildSocialSummary(finalSocial!, finalPayments),
+    });
   });
 }
