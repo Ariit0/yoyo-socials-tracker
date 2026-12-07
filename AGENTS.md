@@ -93,6 +93,18 @@ Always use Node **v26.14.0** (`~/.nvm/versions/node/v26.14.0/bin/node`). Newer v
 
 The `ariito-sdk` profile hangs during credential chain resolution. Use the **AWS Console** for manual operations. Terraform runs in its own process and works fine.
 
+### SuperDeveloper role permissions
+
+The `SuperDeveloper` role is managed outside Terraform. When Terraform needs permissions that `SuperDeveloper` doesn't have (e.g., new S3/Lambda/CloudFront actions), update the policy file:
+
+```
+infrastructure/aws/superdevelopers-role-policy.json
+```
+
+Then paste the updated JSON into the **SuperDeveloper role's existing inline policy** via the AWS Console (IAM → Roles → SuperDeveloper → Permissions → edit the inline policy). Do **not** create separate `aws_iam_policy` resources in Terraform for SuperDeveloper permissions.
+
+If entirely new policies are needed (not part of the SuperDeveloper role), create new JSON files under `infrastructure/aws/` and attach them manually via the AWS Console.
+
 ### Auth token is in-memory
 
 Server-side tokens live in an in-memory `Map`. A server restart invalidates **all** sessions. The frontend detects this via 401 and shows `AuthExpiredModal`.
