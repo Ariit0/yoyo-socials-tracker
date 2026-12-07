@@ -25,7 +25,7 @@ const AuthExpiredModal: React.FC<AuthExpiredModalProps> = ({ onLogin }) => {
   };
 
   return (
-    <Modal title="Session expired" onClose={() => {}}>
+    <Modal title="Session expired">
       <p>Your authentication token has expired. Please log in again.</p>
 
       {error && <p className="error-message">{error}</p>}
