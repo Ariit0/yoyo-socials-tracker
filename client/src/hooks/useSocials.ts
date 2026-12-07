@@ -99,6 +99,43 @@ export function useSocialMutations() {
 
   const createSocialMutation = useMutation({
     mutationFn: (payload: Parameters<typeof createSocial>[0]) => createSocial(payload),
+    onMutate: async (payload) => {
+      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
+        | SocialSummary[]
+        | undefined;
+      const optimisticSocial = {
+        id: `pending-${Date.now()}`,
+        name: payload.name,
+        date: payload.date,
+        note: payload.note,
+        courtCostPerHour: payload.courtCostPerHour,
+        durationHours: payload.durationHours,
+        tubesCostPerSession: payload.tubesCostPerSession,
+        tubesUsed: payload.tubesUsed,
+        pricingMode: payload.pricingMode,
+        fixedPrice: payload.fixedPrice,
+        participants: 0,
+        totalCourtCost: 0,
+        totalTubesCost: 0,
+        totalCost: 0,
+        distributedCost: 0,
+        chargePerPerson: 0,
+        projectedRevenue: 0,
+        potentialProfit: 0,
+        collectedAmount: 0,
+        outstandingAmount: 0,
+        payments: [],
+      } as SocialSummary;
+      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+        old ? [optimisticSocial, ...old] : [optimisticSocial]
+      );
+      return { previousSocials };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previousSocials) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+      }
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
     },

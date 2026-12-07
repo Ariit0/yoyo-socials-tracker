@@ -71,6 +71,12 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
       });
       setName('');
       setNote('');
+      setCourtCostPerHour(30);
+      setDurationHours(2);
+      setTubesCostPerSession(35);
+      setTubesUsed(1);
+      setPricingMode('distributed');
+      setFixedPrice(10);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add social');
     } finally {
