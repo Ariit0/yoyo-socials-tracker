@@ -138,6 +138,24 @@ Dev server on port 5173 proxies `/socials` and `/payments` to `localhost:4000`. 
 
 One-command deploy via `deploy.sh` (reads `ENVIRONMENT` env var, default `dev`).
 
+```bash
+./deploy.sh all                   # infra + backend + frontend
+./deploy.sh infra
+./deploy.sh backend
+./deploy.sh frontend
+./deploy.sh cleanup               # dry-run: show orphaned file info
+```
+
+### Zero-downtime frontend deployment
+
+Frontend deploys **without `--delete`** so old files stay in S3 during the CloudFront invalidation window. Vite cache-busts all asset filenames (`index-abc123.js`), so only `index.html` needs invalidation:
+
+1. `aws s3 sync dist s3://bucket` — uploads new files (no deletion)
+2. `cloudfront create-invalidation --paths /index.html` — refreshes HTML only
+3. Users get new HTML → new assets already cached → seamless switch
+
+Old assets accumulate in S3 but are auto-cleaned by a **7-day lifecycle policy**.
+
 Infra lives in `infrastructure/terraform/`. Terraform state is local.
 
 Deep docs: `docs/deployment/deployment-guide.md`, `infrastructure/terraform/README.md`

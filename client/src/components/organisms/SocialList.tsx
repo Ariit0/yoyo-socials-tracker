@@ -212,7 +212,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         ) : (
           <div className="note-display">
             <span>
-              <strong>Note:</strong>{' '}
+              <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Note:</Typography>{' '}
               {social.note ? social.note : <em className="social-meta">None</em>}
             </span>
             <Button
@@ -228,7 +228,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         )}
       </Box>
 
-      <div className="cost-breakdown-box">
+      <Box variant="plain" className="cost-breakdown-box">
         {editingCostBreakdown ? (
           <form onSubmit={handleSaveCostBreakdown} className="cost-breakdown-edit-form">
             <div className="cost-breakdown-grid">
@@ -297,7 +297,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         ) : (
           <div className="cost-breakdown-display">
             <span>
-              <strong>Cost breakdown:</strong>{' '}
+              <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Cost breakdown:</Typography>{' '}
               {formatCurrency(social.courtCostPerHour)}/hr × {social.durationHours}h +{' '}
               {formatCurrency(social.tubesCostPerSession)} × {social.tubesUsed} tubes
             </span>
@@ -312,23 +312,28 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
             </Button>
           </div>
         )}
-      </div>
+      </Box>
 
-      <div className="share-link-bar">
-        <strong>Self-register link:</strong>
+      <Box variant="preview" className="share-link-bar">
+        <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Self-register link:</Typography>
         <span className="share-link-url" title={registrationUrl}>
           {registrationUrl}
         </span>
         <Button variant="secondary" onClick={handleCopyLink}>
           {copied ? 'Copied!' : 'Copy Link'}
         </Button>
-        <a href={`/register/${social.id}`} target="_blank" rel="noopener noreferrer">
+        <a
+          className="share-link-open"
+          href={`/register/${social.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           Open
         </a>
-      </div>
+      </Box>
 
-      <div className="pricing-bar">
-        <strong>Pricing:</strong>
+      <Box variant="plain" className="pricing-bar">
+        <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Pricing:</Typography>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
           <input
             type="radio"
@@ -373,7 +378,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         >
           Apply
         </Button>
-      </div>
+      </Box>
 
       <div className="payments-section">
         <form className="add-payment-form" onSubmit={handleAddAttendee}>

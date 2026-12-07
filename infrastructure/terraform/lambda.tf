@@ -13,7 +13,7 @@ resource "aws_lambda_function" "api" {
   function_name    = "yoyo-api-${var.environment}"
   role             = aws_iam_role.lambda_role.arn
   handler          = "dist/lambda.default"
-  runtime          = "nodejs22.x"
+  runtime          = "nodejs24.x"
   memory_size      = 512
   filename         = data.archive_file.lambda_zip.output_path
   source_code_hash = data.archive_file.lambda_zip.output_base64sha256
@@ -21,10 +21,10 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      USE_S3            = "true"
-      S3_BUCKET_NAME    = var.s3_bucket_name
-      REGION            = var.aws_region
-      ADMIN_SECRET_NAME = aws_secretsmanager_secret.admin.name
+      USE_S3               = "true"
+      S3_BUCKET_NAME       = var.s3_bucket_name
+      REGION               = var.aws_region
+      ADMIN_SECRET_NAME    = aws_secretsmanager_secret.admin.name
       AWS_LAMBDA_LOG_LEVEL = "DEBUG"
     }
   }

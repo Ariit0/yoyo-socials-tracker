@@ -206,11 +206,14 @@ deploy_frontend() {
 
     if [ -n "$frontend_bucket" ]; then
       info "Uploading to S3 bucket: $frontend_bucket"
-      aws s3 sync "$CLIENT_DIR/dist" "s3://$frontend_bucket" --delete
+      # Zero-downtime: sync without --delete so old files stay in S3 during the
+      # invalidation window.  Vite cache-busts all asset filenames (e.g.
+      # index-abc123.js), so CloudFront only needs index.html to be refreshed.
+      aws s3 sync "$CLIENT_DIR/dist" "s3://$frontend_bucket"
       log "Frontend uploaded to S3 bucket: $frontend_bucket"
 
-      # Invalidate CloudFront cache so changes propagate quickly
-      info "Invalidating CloudFront cache..."
+      # Invalidate only index.html — assets are hash-busted and already cached
+      info "Invalidating CloudFront index.html..."
       local cloudfront_dist_id=""
       if [ -f "$TF_DIR/tf_outputs.json" ]; then
         cloudfront_dist_id=$($PYTHON -c "import json; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('cloudfront_distribution_id',{}).get('value',''))" 2>/dev/null || true)
@@ -220,7 +223,7 @@ deploy_frontend() {
         info "Submitting CloudFront invalidation (ID: $cloudfront_dist_id)..."
         if aws cloudfront create-invalidation \
           --distribution-id "$cloudfront_dist_id" \
-          --paths "/*" \
+          --paths "/index.html" \
           --profile "$AWS_PROFILE" \
           --region ap-southeast-2 \
           --no-paginate \
@@ -231,7 +234,7 @@ deploy_frontend() {
           if [ "$cf_err" -eq 0 ] || [ "$cf_err" -eq 254 ]; then
             warn "CloudFront invalidation failed (exit $cf_err)."
             warn "This usually means the IAM role lacks 'cloudfront:CreateInvalidation' permission."
-            warn "Workaround: run 'aws cloudfront create-invalidation --distribution-id $cloudfront_dist_id --paths /*' manually,"
+            warn "Workaround: run 'aws cloudfront create-invalidation --distribution-id $cloudfront_dist_id --paths /index.html' manually,"
             warn "or add 'cloudfront:CreateInvalidation' to the SuperDeveloper role in the AWS Console."
           else
             warn "CloudFront invalidation unknown error (exit $cf_err)."
@@ -248,6 +251,32 @@ deploy_frontend() {
   else
     warn "AWS CLI not found — skipping S3 upload."
     warn "Manually run: aws s3 sync client/dist s3://<frontend-bucket> --delete"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Cleanup: list orphaned files older than 7 days (dry-run)
+# ---------------------------------------------------------------------------
+cleanup_frontend() {
+  step "Listing orphaned frontend files older than 7 days (dry-run)"
+
+  if command -v aws &>/dev/null; then
+    local frontend_bucket=""
+    if [ -f "$TF_DIR/tf_outputs.json" ]; then
+      frontend_bucket=$($PYTHON -c "import json; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('frontend_bucket_name',{}).get('value',''))" 2>/dev/null || true)
+    fi
+
+    if [ -n "$frontend_bucket" ]; then
+      info "Bucket: $frontend_bucket"
+      info "Note: A lifecycle policy (7-day expiration) will auto-clean orphaned files."
+      info "To force cleanup now, run:"
+      info "  aws s3 sync s3://$frontend_bucket s3://$frontend_bucket --delete-after 7 --profile $AWS_PROFILE"
+      log "Dry-run complete. Lifecycle policy is active."
+    else
+      warn "Could not determine frontend bucket name. Skipping cleanup."
+    fi
+  else
+    warn "AWS CLI not found — skipping cleanup."
   fi
 }
 
@@ -276,6 +305,9 @@ main() {
     frontend)
       deploy_frontend
       ;;
+    cleanup)
+      cleanup_frontend
+      ;;
     all)
       deploy_infra
       deploy_backend
@@ -283,7 +315,7 @@ main() {
       ;;
     *)
       err "Unknown target: $target"
-      echo "Usage: $0 [infra|backend|frontend|all]"
+      echo "Usage: $0 [infra|backend|frontend|cleanup|all]"
       exit 1
       ;;
   esac

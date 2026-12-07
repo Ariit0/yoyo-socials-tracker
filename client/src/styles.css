@@ -526,6 +526,13 @@ button.danger-outline:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+.share-link-open {
+  color: #2563eb;
+  text-decoration: underline;
+  font-size: 0.84rem;
+  line-height: 1;
+}
+
 .register-container {
   max-width: 560px;
   margin: 2rem auto;
@@ -1052,6 +1059,6 @@ button.danger-outline:hover:not(:disabled) {
 
 .typography--span {
   font-size: 0.9375rem;
-  line-height: 1.5;
+  line-height: 1;
   color: #374151;
 }
