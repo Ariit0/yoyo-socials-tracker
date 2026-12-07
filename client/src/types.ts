@@ -51,6 +51,10 @@ export interface UpdateSocialInput {
   pricingMode?: PricingMode;
   fixedPrice?: number;
   syncUnpaidAmounts?: boolean;
+  courtCostPerHour?: number;
+  durationHours?: number;
+  tubesCostPerSession?: number;
+  tubesUsed?: number;
 }
 
 export interface PublicSocialInfo {

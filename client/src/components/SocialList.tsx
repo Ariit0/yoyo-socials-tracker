@@ -29,6 +29,16 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const [syncUnpaid, setSyncUnpaid] = useState(true);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(social.note ?? '');
+  const [editingCostBreakdown, setEditingCostBreakdown] = useState(false);
+  const [courtCostPerHourDraft, setCourtCostPerHourDraft] = useState(
+    String(social.courtCostPerHour)
+  );
+  const [durationHoursDraft, setDurationHoursDraft] = useState(String(social.durationHours));
+  const [tubesCostPerSessionDraft, setTubesCostPerSessionDraft] = useState(
+    String(social.tubesCostPerSession)
+  );
+  const [tubesUsedDraft, setTubesUsedDraft] = useState(String(social.tubesUsed));
+  const [syncUnpaidBreakdown, setSyncUnpaidBreakdown] = useState(true);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [panelError, setPanelError] = useState<string | null>(null);
@@ -99,6 +109,39 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     }
   };
 
+  const handleSaveCostBreakdown = async () => {
+    setBusy(true);
+    setPanelError(null);
+    try {
+      await updateSocial(social.id, {
+        courtCostPerHour: Number(courtCostPerHourDraft) || 0,
+        durationHours: Number(durationHoursDraft) || 0,
+        tubesCostPerSession: Number(tubesCostPerSessionDraft) || 0,
+        tubesUsed: Number(tubesUsedDraft) || 0,
+        syncUnpaidAmounts: syncUnpaidBreakdown,
+      });
+      setEditingCostBreakdown(false);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Failed to update cost breakdown');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetCostBreakdown = () => {
+    setCourtCostPerHourDraft(String(social.courtCostPerHour));
+    setDurationHoursDraft(String(social.durationHours));
+    setTubesCostPerSessionDraft(String(social.tubesCostPerSession));
+    setTubesUsedDraft(String(social.tubesUsed));
+    setSyncUnpaidBreakdown(true);
+  };
+
+  const costBreakdownDirty =
+    Number(courtCostPerHourDraft) !== social.courtCostPerHour ||
+    Number(durationHoursDraft) !== social.durationHours ||
+    Number(tubesCostPerSessionDraft) !== social.tubesCostPerSession ||
+    Number(tubesUsedDraft) !== social.tubesUsed;
+
   const pricingDirty =
     modeDraft !== social.pricingMode ||
     (modeDraft === 'fixed' && Number(fixedPriceDraft) !== (social.fixedPrice ?? 0));
@@ -154,6 +197,92 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               }}
             >
               {social.note ? 'Edit Note' : 'Add Note'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="cost-breakdown-box">
+        {editingCostBreakdown ? (
+          <form onSubmit={handleSaveCostBreakdown} className="cost-breakdown-edit-form">
+            <div className="cost-breakdown-grid">
+              <div className="cost-field">
+                <label htmlFor="cbd-court">Court ($/hr)</label>
+                <input
+                  id="cbd-court"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={courtCostPerHourDraft}
+                  onChange={(e) => setCourtCostPerHourDraft(e.target.value)}
+                />
+              </div>
+              <div className="cost-field">
+                <label htmlFor="cbd-hours">Hours</label>
+                <input
+                  id="cbd-hours"
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={durationHoursDraft}
+                  onChange={(e) => setDurationHoursDraft(e.target.value)}
+                />
+              </div>
+              <div className="cost-field">
+                <label htmlFor="cbd-tube-cost">Tube cost ($)</label>
+                <input
+                  id="cbd-tube-cost"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={tubesCostPerSessionDraft}
+                  onChange={(e) => setTubesCostPerSessionDraft(e.target.value)}
+                />
+              </div>
+              <div className="cost-field">
+                <label htmlFor="cbd-tubes">Tubes used</label>
+                <input
+                  id="cbd-tubes"
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={tubesUsedDraft}
+                  onChange={(e) => setTubesUsedDraft(e.target.value)}
+                />
+              </div>
+            </div>
+            <label className="sync-checkbox">
+              <input
+                type="checkbox"
+                checked={syncUnpaidBreakdown}
+                onChange={(e) => setSyncUnpaidBreakdown(e.target.checked)}
+              />
+              Sync unpaid amounts
+            </label>
+            <div className="form-actions">
+              <button type="submit" className="primary" disabled={busy || !costBreakdownDirty}>
+                Save
+              </button>
+              <button type="button" onClick={handleResetCostBreakdown} disabled={busy}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="cost-breakdown-display">
+            <span>
+              <strong>Cost breakdown:</strong>{' '}
+              {formatCurrency(social.courtCostPerHour)}/hr × {social.durationHours}h +{' '}
+              {formatCurrency(social.tubesCostPerSession)} × {social.tubesUsed} tubes
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                handleResetCostBreakdown();
+                setEditingCostBreakdown(true);
+              }}
+            >
+              Edit
             </button>
           </div>
         )}

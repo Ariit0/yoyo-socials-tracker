@@ -720,3 +720,82 @@ button.danger-outline:hover:not(:disabled) {
   font-size: 0.85rem;
   margin: 0.5rem 0;
 }
+
+/* ---------------------------------------------------------------------------
+   Cost breakdown edit box
+   --------------------------------------------------------------------------- */
+.cost-breakdown-box {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.cost-breakdown-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+.cost-breakdown-display button {
+  flex-shrink: 0;
+}
+
+.cost-breakdown-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cost-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.cost-field label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 0.2rem;
+}
+
+.cost-field input {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-family: inherit;
+}
+
+.cost-field input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.sync-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: #4b5563;
+}
+
+.sync-checkbox input[type='checkbox'] {
+  width: auto;
+}
+
+.cost-breakdown-edit-form .form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cost-breakdown-edit-form .form-actions button {
+  flex: 1;
+}
