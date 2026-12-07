@@ -435,6 +435,16 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
   };
 
   const handleDeleteSocial = async (id: string) => {
+    const social = socials.find((s) => s.id === id);
+    const hasAttendees = social && social.payments.length > 0;
+
+    if (hasAttendees) {
+      const confirmed = window.confirm(
+        `This session has ${social.payments.length} attendee(s). Deleting will remove all attendees and payments. Continue?`
+      );
+      if (!confirmed) return;
+    }
+
     setDeletingId(id);
     setTableError(null);
     try {
