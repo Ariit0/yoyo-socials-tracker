@@ -121,6 +121,8 @@ export function useSocialMutations() {
         tubesUsed: payload.tubesUsed,
         pricingMode: payload.pricingMode,
         fixedPrice: payload.fixedPrice,
+        createdUTC: new Date().toISOString(),
+        updatedUTC: new Date().toISOString(),
         participants: 0,
         totalCourtCost: 0,
         totalTubesCost: 0,

@@ -22,6 +22,8 @@ export interface SocialSummary {
   durationHours: number;
   pricingMode: PricingMode;
   fixedPrice?: number;
+  createdUTC: string;
+  updatedUTC: string;
   totalCourtCost: number;
   totalTubesCost: number;
   totalCost: number;
