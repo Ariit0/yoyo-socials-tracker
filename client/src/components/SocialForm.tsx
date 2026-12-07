@@ -202,7 +202,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         </div>
 
         {pricingMode === 'fixed' && (
-          <div className="form-field full">
+          <div className="form-field">
             <label htmlFor="fixed-price">Fixed Price per Person ($)</label>
             <input
               id="fixed-price"
@@ -217,7 +217,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         )}
 
         {pricingMode === 'fixed' && (
-          <div className="form-field full">
+          <div className="form-field">
             <label htmlFor="expected-headcount">Expected Headcount</label>
             <input
               id="expected-headcount"
