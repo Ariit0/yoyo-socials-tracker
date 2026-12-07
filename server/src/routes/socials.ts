@@ -125,8 +125,11 @@ export default async function socialsPlugin(f: FastifyInstance) {
       const social = store.socials.find((s) => s.id === request.params.id);
       if (!social) return reply.code(404).send({ error: 'Social not found' });
 
-      const today = new Date().toISOString().split('T')[0];
-      if (social.date <= today) {
+      const today = (() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      })();
+      if (social.date < today) {
         return reply.code(403).send({
           error: `Registration is closed for this session. The event date (${social.date}) has passed.`,
         });
