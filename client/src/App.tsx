@@ -176,14 +176,19 @@ const App: React.FC = () => {
     return () => clearInterval(interval);
   }, [authExpired]);
 
-  const handleLogin = useCallback((token: string) => {
-    setAuthToken(token);
-    clearAuthExpired();
-    setAuthExpired(false);
-    setIsAuthenticated(true);
-    setCurrentRoute('dashboard');
-    window.history.pushState({}, '', '/');
-  }, []);
+  const handleLogin = useCallback(
+    (token: string) => {
+      setAuthToken(token);
+      clearAuthExpired();
+      setAuthExpired(false);
+      setIsAuthenticated(true);
+      setCurrentRoute('dashboard');
+      window.history.pushState({}, '', '/');
+      // Refetch all queries with the fresh token so the UI shows up-to-date data.
+      void queryClient.invalidateQueries();
+    },
+    []
+  );
 
   const handleLogout = useCallback(async () => {
     try {
