@@ -3,7 +3,8 @@ export type PricingMode = 'distributed' | 'fixed';
 export interface Social {
   id: string;
   name: string;
-  date: string; // ISO string or YYYY-MM-DD
+  date: string; // YYYY-MM-DD — always the LOCAL date of the event
+  timezone?: string; // IANA timezone (e.g. "Australia/Sydney"). Used for registration cutoffs.
   note?: string;
   courtCostPerHour: number;
   tubesCostPerSession: number; // cost per tube

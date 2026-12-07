@@ -14,6 +14,7 @@ import { verifyAuth } from './auth';
 interface CreateSocialBody {
   name?: string;
   date?: string;
+  timezone?: string;
   note?: string;
   courtCostPerHour?: number;
   tubesCostPerSession?: number;
@@ -43,6 +44,7 @@ export interface PublicSocialInfo {
   id: string;
   name: string;
   date: string;
+  timezone?: string;
   note?: string;
   durationHours: number;
   participants: number;
@@ -75,11 +77,20 @@ function cleanUniqueNames(names?: string[]): string[] {
   return result;
 }
 
+/** Get today's YYYY-MM-DD in the given timezone, or local timezone if omitted. */
+function getTodayInTimezone(timezone?: string): string {
+  const d = new Date(
+    new Date().toLocaleString('en-US', { timeZone: timezone ?? undefined })
+  );
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
   return {
     id: summary.id,
     name: summary.name,
     date: summary.date,
+    timezone: summary.timezone,
     note: summary.note,
     durationHours: summary.durationHours,
     participants: summary.participants,
@@ -125,10 +136,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
       const social = store.socials.find((s) => s.id === request.params.id);
       if (!social) return reply.code(404).send({ error: 'Social not found' });
 
-      const today = (() => {
-        const d = new Date();
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      })();
+      const today = getTodayInTimezone(social.timezone);
       if (social.date < today) {
         return reply.code(403).send({
           error: `Registration is closed for this session. The event date (${social.date}) has passed.`,
@@ -213,6 +221,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
       id: uuidv4(),
       name: (data.name ?? '').trim() || 'Unnamed Social',
       date: (data.date ?? '').trim() || new Date().toISOString().slice(0, 10),
+      timezone: data.timezone?.trim() || undefined,
       note: normalizeOptionalNote(data.note),
       courtCostPerHour: toNonNegativeNumber(data.courtCostPerHour, 0),
       tubesCostPerSession: toNonNegativeNumber(data.tubesCostPerSession, 0),
@@ -270,6 +279,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
           ...existing,
           name: data.name !== undefined ? data.name.trim() || existing.name : existing.name,
           date: data.date !== undefined ? data.date.trim() || existing.date : existing.date,
+          timezone: data.timezone !== undefined ? data.timezone.trim() || undefined : existing.timezone,
           note: data.note !== undefined ? normalizeOptionalNote(data.note) : existing.note,
           courtCostPerHour:
             data.courtCostPerHour !== undefined
