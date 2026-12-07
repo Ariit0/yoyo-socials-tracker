@@ -829,38 +829,71 @@ button.danger-outline:hover:not(:disabled) {
   left: 1.25rem;
   z-index: 9999;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: stretch;
   max-width: 420px;
-  padding: 0.75rem 1rem;
-  background: #b91c1c;
-  color: #fff;
+  background: #fef2f2;
   border-radius: 8px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
   font-size: 0.875rem;
   font-family: system-ui, sans-serif;
   line-height: 1.4;
   animation: slide-up 0.25s ease-out;
+  overflow: hidden;
+}
+
+.error-banner-snackbar__accent {
+  flex-shrink: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  background: #ef4444;
+}
+
+.error-banner-snackbar__accent .material-symbols-outlined {
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
 }
 
 .error-banner-snackbar__message {
   flex: 1;
   word-break: break-word;
+  margin: 0;
+  padding: 0.75rem 0.75rem 0.75rem 0.5rem;
+}
+
+.error-banner-snackbar__message.typography--p {
+  color: #991b1b;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  margin: 0;
 }
 
 .error-banner-snackbar__close {
   flex-shrink: 0;
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.7);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 0.75rem !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #991b1b;
   font-size: 1.1rem;
   cursor: pointer;
-  padding: 0 0.25rem;
   line-height: 1;
 }
 
 .error-banner-snackbar__close:hover {
-  color: #fff;
+  color: #b91c1c;
+}
+
+.error-banner-snackbar__close .btn__text {
+  display: none;
 }
 
 @keyframes slide-up {
@@ -1061,4 +1094,53 @@ button.danger-outline:hover:not(:disabled) {
   font-size: 0.9375rem;
   line-height: 1;
   color: #374151;
+}
+
+/* ---------------------------------------------------------------------------
+   RadioSelect atom
+   --------------------------------------------------------------------------- */
+.radio-select {
+  display: inline-flex;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.radio-select-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #374151;
+  background: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  position: relative;
+  user-select: none;
+}
+
+.radio-select-option + .radio-select-option {
+  border-left: 1px solid #d1d5db;
+}
+
+.radio-select-option input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.radio-select-option input[type='radio']:checked ~ .radio-select-label {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.radio-select-option:hover {
+  background: #f9fafb;
+}
+
+.radio-select-option:has(input[type='radio']:checked) {
+  background: #eff6ff;
 }

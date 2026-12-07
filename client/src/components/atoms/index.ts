@@ -17,3 +17,6 @@ export { default as TextArea } from './TextArea';
 
 export { default as Typography } from './Typography';
 export type { TypographyProps, TypographyVariant, TypographySpacing } from './Typography';
+
+export { default as RadioSelect } from './RadioSelect';
+export type { RadioOption, RadioSelectProps } from './RadioSelect';

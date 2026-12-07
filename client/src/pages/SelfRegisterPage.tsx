@@ -109,31 +109,44 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       return;
     }
 
-    const finalName = findUniqueName(trimmed, social.attendees);
-    const wasSuffixed = finalName !== trimmed;
+    const registerWithRetry = async (
+      regName: string,
+      attempt: number,
+    ): Promise<void> => {
+      try {
+        const result = await selfRegisterForSocial(socialId, regName);
+        setSocial(result.social);
+        setName('');
+        setRegisteredMessage(`You're registered, ${result.payment.participantName}!`);
+
+        const newIds = [...myPaymentIds, result.payment.id];
+        setMyPaymentIds(newIds);
+        localStorage.setItem(getStorageKey(socialId), JSON.stringify(newIds));
+
+        if (regName !== trimmed) {
+          setError(`"${trimmed}" was already registered — added as "${regName}"`);
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : '';
+        const isConflict = message.includes('already registered');
+        if (isConflict && attempt < 10) {
+          const nextName = findUniqueName(regName, social.attendees);
+          await registerWithRetry(nextName, attempt + 1);
+        } else {
+          if (message.toLowerCase().includes('not found')) {
+            setSocial(null);
+          }
+          setError(err instanceof Error ? err.message : 'Registration failed');
+        }
+      }
+    };
 
     setSubmitting(true);
     setError(null);
     setRegisteredMessage(null);
     try {
-      const result = await selfRegisterForSocial(socialId, finalName);
-      setSocial(result.social);
-      setName('');
-      setRegisteredMessage(`You're registered, ${result.payment.participantName}!`);
-
-      const newIds = [...myPaymentIds, result.payment.id];
-      setMyPaymentIds(newIds);
-      localStorage.setItem(getStorageKey(socialId), JSON.stringify(newIds));
-
-      if (wasSuffixed) {
-        setError(`"${trimmed}" was already registered — added as "${finalName}"`);
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Registration failed';
-      if (message.toLowerCase().includes('not found')) {
-        setSocial(null);
-      }
-      setError(message);
+      const finalName = findUniqueName(trimmed, social.attendees);
+      await registerWithRetry(finalName, 0);
     } finally {
       setSubmitting(false);
     }

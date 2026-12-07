@@ -4,6 +4,7 @@ import Button from '../atoms/Button';
 import Badge from '../atoms/Badge';
 import TextArea from '../atoms/TextArea';
 import Typography from '../atoms/Typography';
+import RadioSelect from '../atoms/RadioSelect';
 import { updateSocial } from '../../api';
 import { setError } from '../../contexts/ErrorStore';
 import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../../types';
@@ -92,16 +93,11 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       return;
     }
 
-    const finalName = findUniqueName(trimmed, social.payments);
-    const wasSuffixed = finalName !== trimmed;
-
     setBusy(true);
     try {
+      const finalName = findUniqueName(trimmed, social.payments);
       await onAddAttendee(social.id, finalName);
       setAttendeeName('');
-      if (wasSuffixed) {
-        notify(`"${trimmed}" already registered — added as "${finalName}"`);
-      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to add attendee');
     } finally {
@@ -141,7 +137,8 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     }
   };
 
-  const handleSaveCostBreakdown = async () => {
+  const handleSaveCostBreakdown = async (e: React.FormEvent) => {
+    e.preventDefault();
     setBusy(true);
     try {
       await onUpdateSocial(social.id, {
@@ -165,6 +162,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setTubesCostPerSessionDraft(String(social.tubesCostPerSession));
     setTubesUsedDraft(String(social.tubesUsed));
     setSyncUnpaidBreakdown(true);
+    setEditingCostBreakdown(false);
   };
 
   const costBreakdownDirty =
@@ -289,7 +287,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               <Button variant="primary" disabled={busy || !costBreakdownDirty}>
                 Save
               </Button>
-              <Button variant="secondary" onClick={handleResetCostBreakdown} disabled={busy}>
+              <Button variant="secondary" type="button" onClick={handleResetCostBreakdown} disabled={busy}>
                 Cancel
               </Button>
             </div>
@@ -334,24 +332,14 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 
       <Box variant="plain" className="pricing-bar">
         <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Pricing:</Typography>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-          <input
-            type="radio"
-            checked={modeDraft === 'distributed'}
-            onChange={() => setModeDraft('distributed')}
-            style={{ width: 'auto' }}
-          />
-          Distributed ({social.participants > 0 ? formatCurrency(social.distributedCost) : '—'})
-        </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-          <input
-            type="radio"
-            checked={modeDraft === 'fixed'}
-            onChange={() => setModeDraft('fixed')}
-            style={{ width: 'auto' }}
-          />
-          Fixed ($)
-        </label>
+        <RadioSelect
+          options={[
+            { label: 'Distributed', value: 'distributed' },
+            { label: 'Fixed ($)', value: 'fixed' },
+          ]}
+          value={modeDraft}
+          onChange={(value) => setModeDraft(value as PricingMode)}
+        />
         {modeDraft === 'fixed' && (
           <input
             type="number"
@@ -367,17 +355,20 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
             type="checkbox"
             checked={syncUnpaid}
             onChange={(e) => setSyncUnpaid(e.target.checked)}
+            disabled={modeDraft === 'distributed'}
             style={{ width: 'auto' }}
           />
           Sync unpaid
         </label>
-        <Button
-          variant="primary"
-          disabled={busy || !pricingDirty}
-          onClick={handleUpdatePricing}
-        >
-          Apply
-        </Button>
+        {modeDraft === 'fixed' && (
+          <Button
+            variant="primary"
+            disabled={busy || !pricingDirty}
+            onClick={handleUpdatePricing}
+          >
+            Apply
+          </Button>
+        )}
       </Box>
 
       <div className="payments-section">
