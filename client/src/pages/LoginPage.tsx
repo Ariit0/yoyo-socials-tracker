@@ -17,7 +17,11 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
     [onLogin]
   );
 
-  return <LoginForm onLogin={handleLogin} />;
+  return (
+    <div className="login-page">
+      <LoginForm onLogin={handleLogin} />
+    </div>
+  );
 };
 
 export default LoginPage;

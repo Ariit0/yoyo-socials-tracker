@@ -569,6 +569,15 @@ button.danger-outline:hover:not(:disabled) {
   font-family: inherit;
 }
 
+.login-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 2rem 1rem;
+}
+
 .auth-form {
   display: flex;
   flex-direction: column;
