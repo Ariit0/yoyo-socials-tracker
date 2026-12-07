@@ -64,7 +64,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
 
         {isRegistrationClosed ? (
           <div className="error-banner" style={{ marginBottom: '1rem', textAlign: 'center' }}>
-            Registration is closed for this session. The event date ({social.date}) has passed.
+            Registration is closed for this session. The event date ({social.date}) has already passed.
           </div>
         ) : (
           <form onSubmit={onSubmit}>
