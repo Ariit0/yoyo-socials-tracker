@@ -1,9 +1,9 @@
 import fastify from 'fastify';
 import cors from '@fastify/cors';
-import socialRouter from './routes/socials';
-import paymentRouter from './routes/payments';
-import authRouter from './routes/auth';
-import pingRouter from './routes/ping';
+import socialRouter from './routes/socials.js';
+import paymentRouter from './routes/payments.js';
+import authRouter from './routes/auth.js';
+import pingRouter from './routes/ping.js';
 
 console.log('[index] module loaded, creating app...', { memory: process.memoryUsage() });
 
@@ -27,7 +27,9 @@ export function createApp() {
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
 
-if (require.main === module) {
+const isEntry = import.meta.url === `file://${process.argv[1]}`;
+
+if (isEntry) {
   const app = createApp();
   app.listen({ port: PORT }, (err, address) => {
     if (err) {

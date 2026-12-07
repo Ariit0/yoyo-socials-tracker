@@ -1,4 +1,4 @@
-import { Payment, PricingMode, Social, SocialSummary } from '../types';
+import { Payment, PricingMode, Social, SocialSummary } from '../types.js';
 
 /** Round a numeric value to 2 decimal places for currency display and calculations. */
 export function roundCurrency(value: number): number {

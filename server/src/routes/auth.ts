@@ -48,8 +48,8 @@ async function loadCredentials(): Promise<{ username: string; password: string }
     }
 
     // Lazy-load AWS SDK to avoid cold-start credential chain hangs
-    const { SecretsManagerClient } = require('@aws-sdk/client-secrets-manager');
-    const { GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
+    const sdk = await import('@aws-sdk/client-secrets-manager');
+    const { SecretsManagerClient, GetSecretValueCommand } = sdk;
     const client = new SecretsManagerClient();
     const command = new GetSecretValueCommand({ SecretId: secretName });
 
