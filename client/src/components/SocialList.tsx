@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import TextArea from './TextArea';
 import { updateSocial } from '../api';
 import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../types';
 import { formatCurrency } from '../utils/format';
@@ -169,11 +170,11 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       <div className="note-box">
         {editingNote ? (
           <div className="note-edit-form">
-            <textarea
+            <TextArea
               className="note-textarea"
               placeholder="Optional note (e.g. Court 3 & 4, PayID...)"
               value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
+              onChange={setNoteDraft}
               rows={3}
             />
             <div className="note-edit-actions">

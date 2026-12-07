@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import TextArea from './TextArea';
 import { PricingMode } from '../types';
 import { formatCurrency, roundCurrency } from '../utils/format';
 
@@ -124,12 +125,12 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
 
         <div className="form-field full">
           <label htmlFor="social-note">Note (optional)</label>
-          <textarea
+          <TextArea
             id="social-note"
             rows={2}
             placeholder="e.g. Court 3 & 4, PayID 04xx xxx xxx"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={setNote}
           />
         </div>
 
