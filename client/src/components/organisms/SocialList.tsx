@@ -5,6 +5,7 @@ import Badge from '../atoms/Badge';
 import TextArea from '../atoms/TextArea';
 import Typography from '../atoms/Typography';
 import { updateSocial } from '../../api';
+import { setError } from '../../contexts/ErrorStore';
 import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../../types';
 import { formatCurrency } from '../../utils/format';
 
@@ -52,9 +53,12 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const [syncUnpaidBreakdown, setSyncUnpaidBreakdown] = useState(true);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [panelError, setPanelError] = useState<string | null>(null);
 
   const registrationUrl = `${window.location.origin}/register/${social.id}`;
+
+  const notify = (message: string) => {
+    setError(message);
+  };
 
   const handleCopyLink = async () => {
     try {
@@ -62,7 +66,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setPanelError(`Copy failed — share this URL: ${registrationUrl}`);
+      notify(`Copy failed — share this URL: ${registrationUrl}`);
     }
   };
 
@@ -70,17 +74,16 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     e.preventDefault();
     const trimmed = attendeeName.trim();
     if (!trimmed) {
-      setPanelError('Please enter an attendee name');
+      notify('Please enter an attendee name');
       return;
     }
 
     setBusy(true);
-    setPanelError(null);
     try {
       await onAddAttendee(social.id, trimmed);
       setAttendeeName('');
     } catch (err) {
-      setPanelError(err instanceof Error ? err.message : 'Failed to add attendee');
+      notify(err instanceof Error ? err.message : 'Failed to add attendee');
     } finally {
       setBusy(false);
     }
@@ -89,12 +92,11 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setPanelError(null);
     try {
       await onUpdateSocial(social.id, { note: noteDraft });
       setEditingNote(false);
     } catch (err) {
-      setPanelError(err instanceof Error ? err.message : 'Failed to save note');
+      notify(err instanceof Error ? err.message : 'Failed to save note');
     } finally {
       setBusy(false);
     }
@@ -102,7 +104,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 
   const handleUpdatePricing = async () => {
     setBusy(true);
-    setPanelError(null);
     try {
       const parsedFixed = Number(fixedPriceDraft);
       await onUpdateSocial(social.id, {
@@ -114,7 +115,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         syncUnpaidAmounts: syncUnpaid,
       });
     } catch (err) {
-      setPanelError(err instanceof Error ? err.message : 'Failed to update pricing');
+      notify(err instanceof Error ? err.message : 'Failed to update pricing');
     } finally {
       setBusy(false);
     }
@@ -122,7 +123,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 
   const handleSaveCostBreakdown = async () => {
     setBusy(true);
-    setPanelError(null);
     try {
       await onUpdateSocial(social.id, {
         courtCostPerHour: Number(courtCostPerHourDraft) || 0,
@@ -133,7 +133,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       });
       setEditingCostBreakdown(false);
     } catch (err) {
-      setPanelError(err instanceof Error ? err.message : 'Failed to update cost breakdown');
+      notify(err instanceof Error ? err.message : 'Failed to update cost breakdown');
     } finally {
       setBusy(false);
     }
@@ -159,7 +159,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 
   return (
     <div className="social-detail-panel">
-      {panelError && <div className="error-banner">{panelError}</div>}
 
       <div className="social-meta" style={{ marginBottom: '0.75rem' }}>
         Breakdown: {social.durationHours}h @ {formatCurrency(social.courtCostPerHour)}/hr (
@@ -416,7 +415,10 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [tableError, setTableError] = useState<string | null>(null);
+
+  const notify = (message: string) => {
+    setError(message);
+  };
 
   if (socials.length === 0) {
     return (
@@ -446,12 +448,11 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
     }
 
     setDeletingId(id);
-    setTableError(null);
     try {
       await onDeleteSocial(id);
       if (expandedId === id) setExpandedId(null);
     } catch (err) {
-      setTableError(err instanceof Error ? err.message : 'Failed to delete social');
+      notify(err instanceof Error ? err.message : 'Failed to delete social');
     } finally {
       setDeletingId(null);
     }
@@ -465,8 +466,6 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
           <div className="social-meta">Click a row to drill into attendees and mark payments.</div>
         </div>
       </div>
-
-      {tableError && <div className="error-banner">{tableError}</div>}
 
       <div className="table-wrapper">
         <table className="socials-table">

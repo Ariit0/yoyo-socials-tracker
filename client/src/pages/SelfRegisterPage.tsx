@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial } from '../api';
+import { setError } from '../contexts/ErrorStore';
 import { PublicSocialInfo } from '../types';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
 import Typography from '../components/atoms/Typography';
@@ -31,12 +32,16 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [loading, setLoading] = useState(Boolean(socialId));
   const [name, setName] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [registeredMessage, setRegisteredMessage] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [myPaymentIds, setMyPaymentIds] = useState<string[]>(() =>
     socialId ? loadStoredPaymentIds(socialId) : []
   );
+
+  const notify = (message: string) => {
+    setError(message);
+  };
 
   const isRegistrationClosed = social
     ? (() => {
@@ -58,6 +63,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       setSocial(data);
     } catch (err) {
       setSocial(null);
+      setLoadError(err instanceof Error ? err.message : 'Unable to load social session');
       setError(err instanceof Error ? err.message : 'Unable to load social session');
     } finally {
       setLoading(false);
@@ -138,7 +144,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       <Box variant="card">
         <Typography variant="h2">Registration Unavailable</Typography>
         <Typography>
-          {error ||
+          {loadError ||
             'Registration is only available for an existing badminton social session. Ask the organiser for a valid session link.'}
         </Typography>
         <a href="/">Go to Badminton Social Tracker</a>
@@ -152,7 +158,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       loading={loading}
       name={name}
       submitting={submitting}
-      error={error}
       registeredMessage={registeredMessage}
       removingId={removingId}
       myPaymentIds={myPaymentIds}

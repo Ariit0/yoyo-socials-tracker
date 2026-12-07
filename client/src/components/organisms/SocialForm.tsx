@@ -3,6 +3,7 @@ import Box from '../atoms/Box';
 import Button from '../atoms/Button';
 import TextArea from '../atoms/TextArea';
 import Typography from '../atoms/Typography';
+import { setError } from '../../contexts/ErrorStore';
 import { PricingMode } from '../../types';
 import { formatCurrency, roundCurrency } from '../../utils/format';
 
@@ -36,7 +37,10 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [fixedPrice, setFixedPrice] = useState<number | ''>(15);
   const [expectedHeadcount, setExpectedHeadcount] = useState<number | ''>(10);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  const notify = (message: string) => {
+    setError(message);
+  };
 
   const preview = useMemo(() => {
     const courtCost = roundCurrency((courtCostPerHour || 0) * (durationHours || 0));
@@ -67,7 +71,6 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    setError(null);
 
     try {
       await onCreateSocial({
@@ -91,7 +94,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
       setFixedPrice(10);
       setExpectedHeadcount(10);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add social');
+      notify(err instanceof Error ? err.message : 'Failed to add social');
     } finally {
       setSubmitting(false);
     }
@@ -101,9 +104,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
     <form onSubmit={handleSubmit}>
       <Box variant="card">
         <Typography variant="h2">New Badminton Social</Typography>
-      {error && <div className="error-banner">{error}</div>}
 
-      <div className="form-grid">
+        <div className="form-grid">
         <div className="form-field">
           <label htmlFor="social-name">Session Name</label>
           <input

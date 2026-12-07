@@ -9,7 +9,6 @@ interface SelfRegisterViewProps {
   loading: boolean;
   name: string;
   submitting: boolean;
-  error: string | null;
   registeredMessage: string | null;
   removingId: string | null;
   myPaymentIds: string[];
@@ -24,7 +23,6 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   loading,
   name,
   submitting,
-  error,
   registeredMessage,
   removingId,
   myPaymentIds,
@@ -59,7 +57,6 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
           </Box>
         )}
 
-        {error && <div className="error-banner">{error}</div>}
         {registeredMessage && <div className="success-banner">{registeredMessage}</div>}
 
         {isRegistrationClosed ? (
