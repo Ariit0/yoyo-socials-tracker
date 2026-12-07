@@ -3,6 +3,7 @@ import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial } from 
 import { PublicSocialInfo } from '../types';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
 import Typography from '../components/atoms/Typography';
+import Box from '../components/atoms/Box';
 
 interface SelfRegisterPageProps {
   socialId: string | null;
@@ -128,16 +129,14 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   // Handle the case where social is null (not found / no socialId)
   if (!socialId || !social) {
     return (
-      <div className="register-container">
-        <div className="box box-card">
-          <Typography variant="h2">Registration Unavailable</Typography>
-          <p className="social-meta">
-            {error ||
-              'Registration is only available for an existing badminton social session. Ask the organiser for a valid session link.'}
-          </p>
-          <a href="/">Go to Badminton Social Tracker</a>
-        </div>
-      </div>
+      <Box variant="card">
+        <Typography variant="h2">Registration Unavailable</Typography>
+        <Typography>
+          {error ||
+            'Registration is only available for an existing badminton social session. Ask the organiser for a valid session link.'}
+        </Typography>
+        <a href="/">Go to Badminton Social Tracker</a>
+      </Box>
     );
   }
 
