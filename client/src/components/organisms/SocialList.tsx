@@ -485,7 +485,6 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                       <strong>{social.name}</strong>
                       <div className="social-meta">
                         {social.date}
-                        {social.note ? ` • ${social.note}` : ''}
                       </div>
                     </td>
                     <td>
