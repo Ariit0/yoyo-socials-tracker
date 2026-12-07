@@ -7,6 +7,9 @@ export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
 export { default as Badge } from './Badge';
 export type { BadgeProps } from './Badge';
 
+export { default as Modal } from './Modal';
+export type { ModalProps } from './Modal';
+
 export { default as TextArea } from './TextArea';
 
 export { default as Typography } from './Typography';
