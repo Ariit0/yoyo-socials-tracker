@@ -30,6 +30,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [tubesUsed, setTubesUsed] = useState<number | ''>(1);
   const [pricingMode, setPricingMode] = useState<PricingMode>('distributed');
   const [fixedPrice, setFixedPrice] = useState(15);
+  const [expectedHeadcount, setExpectedHeadcount] = useState<number | ''>(10);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,15 +39,22 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
     const tubesCost = roundCurrency((tubesCostPerSession || 0) * (tubesUsed || 0));
     const totalCost = roundCurrency(courtCost + tubesCost);
 
+    const headcount = expectedHeadcount || 0;
+    const revenue = roundCurrency((fixedPrice || 0) * headcount);
+    const expectedProfit = roundCurrency(revenue - totalCost);
+
     return {
       courtCost,
       tubesCost,
       totalCost,
+      revenue,
+      expectedProfit,
     };
   }, [
     courtCostPerHour,
     durationHours,
     fixedPrice,
+    expectedHeadcount,
     pricingMode,
     tubesCostPerSession,
     tubesUsed,
@@ -77,6 +85,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
       setTubesUsed(1);
       setPricingMode('distributed');
       setFixedPrice(10);
+      setExpectedHeadcount(10);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add social');
     } finally {
@@ -199,10 +208,24 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
               id="fixed-price"
               type="number"
               value={fixedPrice}
-              onChange={(e) => setFixedPrice(Math.max(0, Number(e.target.value)))}
+              onChange={(e) => setFixedPrice(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
               required
               min={0}
               step="0.01"
+            />
+          </div>
+        )}
+
+        {pricingMode === 'fixed' && (
+          <div className="form-field full">
+            <label htmlFor="expected-headcount">Expected Headcount</label>
+            <input
+              id="expected-headcount"
+              type="number"
+              value={expectedHeadcount}
+              onChange={(e) => setExpectedHeadcount(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+              min={0}
+              step={1}
             />
           </div>
         )}
@@ -228,6 +251,25 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
               : 'Add attendees after creating'}
           </strong>
         </div>
+
+        {pricingMode === 'fixed' && (
+          <>
+            <div className="preview-row">
+              <span>Expected Revenue ({expectedHeadcount || 0} × {formatCurrency(fixedPrice)})</span>
+              <strong>{formatCurrency(preview.revenue)}</strong>
+            </div>
+            <div className="preview-row">
+              <span>Expected Profit</span>
+              <strong
+                style={{
+                  color: preview.expectedProfit >= 0 ? '#059669' : '#dc2626',
+                }}
+              >
+                {formatCurrency(preview.expectedProfit)}
+              </strong>
+            </div>
+          </>
+        )}
       </div>
 
       <button type="submit" className="primary" style={{ width: '100%' }} disabled={submitting}>
