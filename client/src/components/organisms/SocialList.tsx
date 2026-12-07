@@ -173,7 +173,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 
       <Box variant="note">
         {editingNote ? (
-          <div className="note-edit-form">
+          <form className="note-edit-form" onSubmit={handleSaveNote}>
             <TextArea
               className="note-textarea"
               placeholder="Optional note (e.g. Court 3 & 4, PayID...)"
@@ -182,14 +182,14 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               rows={3}
             />
             <div className="note-edit-actions">
-              <Button variant="secondary" disabled={busy}>
+              <Button variant="secondary" type="button" disabled={busy} onClick={() => setEditingNote(false)}>
                 Cancel
               </Button>
               <Button variant="primary" disabled={busy} type="submit">
                 Save Note
               </Button>
             </div>
-          </div>
+          </form>
         ) : (
           <div className="note-display">
             <span>
