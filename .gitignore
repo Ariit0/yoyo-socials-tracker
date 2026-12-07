@@ -6,12 +6,14 @@ dist/
 build/
 
 # Local data store
+data/
 server/data/
 
 # TypeScript cache
 *.tsbuildinfo
 
 # Logs
+deploy.log
 npm-debug.log*
 
 # Environment files
