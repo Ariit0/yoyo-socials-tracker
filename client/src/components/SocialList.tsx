@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { updateSocial } from '../api';
-import { Payment, PricingMode, SocialSummary } from '../types';
+import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../types';
 import { formatCurrency } from '../utils/format';
 
 interface SocialListProps {
@@ -9,6 +9,7 @@ interface SocialListProps {
   onDeletePayment: (paymentId: string) => Promise<void>;
   onDeleteSocial: (socialId: string) => Promise<void>;
   onAddAttendee: (socialId: string, name: string) => Promise<void>;
+  onUpdateSocial: (socialId: string, payload: UpdateSocialInput) => Promise<void>;
 }
 
 interface SocialDetailPanelProps {
@@ -16,6 +17,7 @@ interface SocialDetailPanelProps {
   onTogglePaid: (payment: Payment) => Promise<void>;
   onDeletePayment: (paymentId: string) => Promise<void>;
   onAddAttendee: (socialId: string, name: string) => Promise<void>;
+  onUpdateSocial: (socialId: string, payload: UpdateSocialInput) => Promise<void>;
 }
 
 const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
@@ -23,6 +25,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   onTogglePaid,
   onDeletePayment,
   onAddAttendee,
+  onUpdateSocial,
 }) => {
   const [attendeeName, setAttendeeName] = useState('');
   const [modeDraft, setModeDraft] = useState<PricingMode>(social.pricingMode);
@@ -83,7 +86,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setBusy(true);
     setPanelError(null);
     try {
-      await updateSocial(social.id, { note: noteDraft });
+      await onUpdateSocial(social.id, { note: noteDraft });
       setEditingNote(false);
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Failed to save note');
@@ -97,7 +100,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setPanelError(null);
     try {
       const parsedFixed = Number(fixedPriceDraft);
-      await updateSocial(social.id, {
+      await onUpdateSocial(social.id, {
         pricingMode: modeDraft,
         fixedPrice:
           modeDraft === 'fixed' && Number.isFinite(parsedFixed) && parsedFixed >= 0
@@ -116,7 +119,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setBusy(true);
     setPanelError(null);
     try {
-      await updateSocial(social.id, {
+      await onUpdateSocial(social.id, {
         courtCostPerHour: Number(courtCostPerHourDraft) || 0,
         durationHours: Number(durationHoursDraft) || 0,
         tubesCostPerSession: Number(tubesCostPerSessionDraft) || 0,
@@ -410,7 +413,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
 };
 
-const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee }) => {
+const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [tableError, setTableError] = useState<string | null>(null);
@@ -563,6 +566,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           onTogglePaid={onTogglePaid}
                           onDeletePayment={onDeletePayment}
                           onAddAttendee={onAddAttendee}
+                          onUpdateSocial={onUpdateSocial}
                         />
                       </td>
                     </tr>

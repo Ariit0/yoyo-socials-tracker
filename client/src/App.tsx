@@ -139,6 +139,7 @@ const DashboardView: React.FC<{
                 onDeletePayment={dashboard.deletePayment}
                 onDeleteSocial={dashboard.deleteSocial}
                 onAddAttendee={dashboard.addAttendee}
+                onUpdateSocial={dashboard.updateSocial}
               />
             </div>
           </div>

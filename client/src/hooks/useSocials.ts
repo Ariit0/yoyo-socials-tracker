@@ -6,6 +6,7 @@ import {
   deleteSocial,
   createSocial,
   addPayments,
+  updateSocial,
 } from '../api';
 import { SocialSummary, Payment } from '../types';
 
@@ -136,6 +137,31 @@ export function useSocialMutations() {
     },
   });
 
+  const updateSocialMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof updateSocial>[1] }) =>
+      updateSocial(id, payload),
+    onMutate: async ({ id, payload }) => {
+      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
+        | SocialSummary[]
+        | undefined;
+      const previousSocial = previousSocials?.find((s) => s.id === id);
+      if (previousSocial && payload.note !== undefined) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+          old?.map((s) => (s.id === id ? { ...s, note: payload.note } : s))
+        );
+      }
+      return { previousSocials };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previousSocials) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    },
+  });
+
   return {
     togglePaid: async (payment: Payment) => {
       await togglePaidMutation.mutateAsync({ id: payment.id, paid: !payment.paid });
@@ -152,11 +178,15 @@ export function useSocialMutations() {
     addAttendee: async (socialId: string, participantName: string) => {
       await addPaymentMutation.mutateAsync({ socialId, participantName });
     },
+    updateSocial: async (socialId: string, payload: Parameters<typeof updateSocial>[1]) => {
+      await updateSocialMutation.mutateAsync({ id: socialId, payload });
+    },
     togglePaidMutation,
     deletePaymentMutation,
     deleteSocialMutation,
     createSocialMutation,
     addPaymentMutation,
+    updateSocialMutation,
   };
 }
 
