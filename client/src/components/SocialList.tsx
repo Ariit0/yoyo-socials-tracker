@@ -302,7 +302,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         <button type="button" onClick={handleCopyLink}>
           {copied ? 'Copied!' : 'Copy Link'}
         </button>
-        <a href={`/register/${social.id}`}>Open</a>
+        <a href={`/register/${social.id}`} target="_blank" rel="noopener noreferrer">
+          Open
+        </a>
       </div>
 
       <div className="pricing-bar">
