@@ -35,7 +35,10 @@ const LoginForm: React.FC<LoginFormProps> = ({
           Organiser Login
         </Typography>
       )}
-      <div className={compact ? 'auth-form' : 'auth-form auth-form--page'}>
+      <form
+        className={compact ? 'auth-form' : 'auth-form auth-form--page'}
+        onSubmit={handleSubmit}
+      >
         {error && <p className="auth-form__error">{error}</p>}
         <div className="auth-form__field">
           <Input
@@ -62,7 +65,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
             Sign in
           </Button>
         </div>
-      </div>
+      </form>
     </>
   );
 };
