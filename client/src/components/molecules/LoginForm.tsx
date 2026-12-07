@@ -1,68 +1,52 @@
 import React, { useState } from 'react';
 import Button from '../atoms/Button';
-import Typography from '../atoms/Typography';
+import Input from '../atoms/Input';
 
 interface LoginFormProps {
   onLogin: (username: string, password: string) => Promise<void>;
-  compact?: boolean;
+  error?: string;
+  loading?: boolean;
 }
 
-const LoginForm: React.FC<LoginFormProps> = ({ onLogin, compact = false }) => {
+const LoginForm: React.FC<LoginFormProps> = ({ onLogin, error, loading = false }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      await onLogin(username, password);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
-      setLoading(false);
-    }
+    await onLogin(username, password);
   };
 
-  const inner = (
-    <div className="box box-card" style={{ maxWidth: '400px', margin: compact ? '0' : '4rem auto' }}>
-      <Typography variant="h2" spacing="xl" style={{ textAlign: 'center' }}>
-        Organiser Login
-      </Typography>
-      <form onSubmit={handleSubmit}>
-        {error && <div className="error-banner">{error}</div>}
-        <div className="form-field" style={{ marginBottom: '1rem' }}>
-          <label htmlFor="login-username">Username</label>
-          <input
-            id="login-username"
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            autoComplete="username"
-          />
-        </div>
-        <div className="form-field" style={{ marginBottom: '1rem' }}>
-          <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-          />
-        </div>
-        <Button variant="primary" fullWidth loading={loading} type="submit">
-          {loading ? 'Signing in...' : 'Sign in'}
+  return (
+    <form className="auth-form" onSubmit={handleSubmit}>
+      {error && <p className="auth-form__error">{error}</p>}
+      <div className="auth-form__field">
+        <Input
+          type="text"
+          placeholder="Username"
+          value={username}
+          onChange={setUsername}
+          required
+          autoComplete="username"
+        />
+      </div>
+      <div className="auth-form__field">
+        <Input
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={setPassword}
+          required
+          autoComplete="current-password"
+        />
+      </div>
+      <div className="auth-form__actions">
+        <Button variant="primary" type="submit" loading={loading}>
+          Sign in
         </Button>
-      </form>
-    </div>
+      </div>
+    </form>
   );
-
-  return compact ? inner : <div className="login-container">{inner}</div>;
 };
 
 export default LoginForm;

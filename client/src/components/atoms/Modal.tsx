@@ -1,5 +1,4 @@
 import React from 'react';
-import Typography from './Typography';
 
 export interface ModalProps {
   title?: string;
@@ -14,7 +13,7 @@ const Modal: React.FC<ModalProps> = ({ title, onClose, children, className = '' 
       <div className={`modal-content ${className}`.trim()} onClick={(e) => e.stopPropagation()}>
         {title && (
           <div className="modal-header">
-            <Typography variant="h2">{title}</Typography>
+            <h2 className="modal-title">{title}</h2>
             {onClose && (
               <button className="modal-close" onClick={onClose} aria-label="Close">
                 &times;

@@ -560,6 +560,36 @@ button.danger-outline:hover:not(:disabled) {
   min-height: 44px;
 }
 
+.text-input {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.auth-form__field input {
+  width: 100%;
+}
+
+.auth-form__error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 0.875rem;
+}
+
+.auth-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .note-textarea {
   width: 100%;
   padding: 0.5rem 0.625rem;
@@ -667,6 +697,13 @@ button.danger-outline:hover:not(:disabled) {
   margin-bottom: 0.35rem;
 }
 
+.modal-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #111827;
+}
+
 .modal-close {
   flex-shrink: 0;
   border: none;
@@ -690,29 +727,12 @@ button.danger-outline:hover:not(:disabled) {
   font-size: 0.9rem;
 }
 
-.modal-content .error-message {
-  color: #b91c1c;
-  font-size: 0.85rem;
-  margin: 0 0 0.75rem;
+.modal-content .auth-form__error {
+  margin: 0 0 0.25rem;
 }
 
-.modal-content .box-card {
-  margin: 0;
-  padding: 1rem;
-}
-
-.modal-content .box-card h2 {
-  font-size: 1.1rem;
-  margin-bottom: 0.75rem;
-}
-
-.modal-content .form-field {
-  margin-bottom: 0.75rem;
-}
-
-.modal-content button[type='submit'] {
+.modal-content .auth-form__actions button {
   width: 100%;
-  margin-top: 0.25rem;
 }
 
 /* ---------------------------------------------------------------------------
