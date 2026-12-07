@@ -70,6 +70,20 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     }
   };
 
+  const findUniqueName = (baseName: string, payments: { participantName: string }[]): string => {
+    const lower = baseName.toLowerCase();
+    const exists = payments.some((p) => p.participantName.toLowerCase() === lower);
+    if (!exists) return baseName;
+
+    let suffix = 2;
+    let candidate = `${baseName} (${suffix})`;
+    while (payments.some((p) => p.participantName.toLowerCase() === candidate.toLowerCase())) {
+      suffix += 1;
+      candidate = `${baseName} (${suffix})`;
+    }
+    return candidate;
+  };
+
   const handleAddAttendee = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = attendeeName.trim();
@@ -78,10 +92,16 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       return;
     }
 
+    const finalName = findUniqueName(trimmed, social.payments);
+    const wasSuffixed = finalName !== trimmed;
+
     setBusy(true);
     try {
-      await onAddAttendee(social.id, trimmed);
+      await onAddAttendee(social.id, finalName);
       setAttendeeName('');
+      if (wasSuffixed) {
+        notify(`"${trimmed}" already registered — added as "${finalName}"`);
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to add attendee');
     } finally {
@@ -379,9 +399,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               <li className="payment-row" key={payment.id}>
                 <div>
                   <strong>{payment.participantName}</strong> — {formatCurrency(payment.amount)}{' '}
-                  <span className={`badge ${payment.paid ? 'badge-green' : 'badge-red'}`}>
+                  <Badge variant={payment.paid ? 'success' : 'danger'}>
                     {payment.paid ? 'Paid' : 'Owes'}
-                  </span>
+                  </Badge>
                 </div>
                 <div className="payment-actions">
                   <Button

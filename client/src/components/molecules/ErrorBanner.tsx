@@ -1,4 +1,6 @@
 import React from 'react';
+import Button from '../atoms/Button';
+import Typography from '../atoms/Typography';
 
 interface ErrorBannerProps {
   message: string | null;
@@ -13,15 +15,19 @@ const ErrorBanner: React.FC<ErrorBannerProps> = ({ message, onClose }) => {
       className="error-banner-snackbar"
       role="alert"
     >
-      <span className="error-banner-snackbar__message">{message}</span>
-      <button
+      <Typography>{message}</Typography>
+      <Button
+        variant="icon"
         type="button"
         className="error-banner-snackbar__close"
         onClick={onClose}
         aria-label="Dismiss"
+        title="Dismiss"
       >
-        ✕
-      </button>
+        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+          close
+        </span>
+      </Button>
     </div>
   );
 };

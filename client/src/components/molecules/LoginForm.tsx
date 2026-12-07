@@ -39,7 +39,11 @@ const LoginForm: React.FC<LoginFormProps> = ({
         className={compact ? 'auth-form' : 'auth-form auth-form--page'}
         onSubmit={handleSubmit}
       >
-        {error && <p className="auth-form__error">{error}</p>}
+        {error && (
+          <Typography variant="span" style={{ color: '#dc2626', marginBottom: '0.75rem' }}>
+            {error}
+          </Typography>
+        )}
         <div className="auth-form__field">
           <Input
             type="text"

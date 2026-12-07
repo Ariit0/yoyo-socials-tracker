@@ -1,10 +1,82 @@
 [
   {
-    "id": "0783f44b-f631-4a8e-82fe-3a82f2e1aafc",
+    "id": "7b765048-2aea-40e7-a13e-3d65f6cc1ddb",
     "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
-    "participantName": "adas",
-    "amount": 95,
+    "participantName": "asjhdkasj",
+    "amount": 47.5,
     "paid": false,
-    "createdAt": "2026-12-07T05:42:29.513Z"
+    "createdAt": "2026-12-07T08:12:23.131Z"
+  },
+  {
+    "id": "d7e3602b-9784-4606-9072-e3ba42b0610f",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "qwiue",
+    "amount": 31.67,
+    "paid": false,
+    "createdAt": "2026-12-07T08:12:24.245Z"
+  },
+  {
+    "id": "40e50d8f-7fdb-4630-81d9-c34da1473d4c",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "qqwe",
+    "amount": 23.75,
+    "paid": false,
+    "createdAt": "2026-12-07T08:12:25.731Z"
+  },
+  {
+    "id": "f5969942-2ad9-4308-a173-04cfe42a9fe7",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "qwe",
+    "amount": 19,
+    "paid": false,
+    "createdAt": "2026-12-07T08:12:26.714Z"
+  },
+  {
+    "id": "3b851277-e0e8-47b3-80dc-41b3db9d6a7c",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "adas (2)",
+    "amount": 15.83,
+    "paid": false,
+    "createdAt": "2026-12-07T08:19:15.221Z"
+  },
+  {
+    "id": "fc6a1c44-0fc5-4963-9669-a0cc6c980b8c",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "adas (3)",
+    "amount": 13.57,
+    "paid": false,
+    "createdAt": "2026-12-07T08:19:18.713Z"
+  },
+  {
+    "id": "cd8d2414-9657-4a9f-9987-55cadbf5e282",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "asdsa",
+    "amount": 11.88,
+    "paid": false,
+    "createdAt": "2026-12-07T08:22:27.430Z"
+  },
+  {
+    "id": "63c26685-d993-42b7-8bcb-93d81d93d00e",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "asdas",
+    "amount": 10.56,
+    "paid": false,
+    "createdAt": "2026-12-07T08:22:30.765Z"
+  },
+  {
+    "id": "d499dac1-23a3-43e1-a474-89cf2cb155e2",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "qwe (2)",
+    "amount": 9.5,
+    "paid": false,
+    "createdAt": "2026-12-07T08:22:34.702Z"
+  },
+  {
+    "id": "522e8b60-2541-4dbc-bb5e-f190c2ee238c",
+    "socialId": "abdb0cf0-90c8-4ed0-9807-4a76210dc4a7",
+    "participantName": "qqwe (2)",
+    "amount": 8.64,
+    "paid": false,
+    "createdAt": "2026-12-07T08:22:45.477Z"
   }
 ]

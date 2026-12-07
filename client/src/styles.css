@@ -309,6 +309,11 @@ button.danger-outline:hover:not(:disabled) {
   color: #991b1b;
 }
 
+.badge-blue {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
 .badge-green {
   background: #dcfce7;
   color: #166534;

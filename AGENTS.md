@@ -1,0 +1,154 @@
+# AGENTS.md — Yoyo Badminton Social Tracker
+
+## Project overview
+
+Full-stack app for tracking badminton social costs, splitting expenses, and managing attendee payments.
+
+| Layer | Tech |
+|-------|------|
+| Frontend | React 19 + TypeScript + Vite, S3 + CloudFront |
+| Backend | Node.js + TypeScript + Fastify, Lambda + API Gateway V2 |
+| Storage | S3 (prod) / JSON files (local dev) |
+| Infra | Terraform |
+
+**URLs:** `socials.ariito.com` (frontend) · `api.ariito.com` (API)
+
+## Quick commands
+
+All commands assume Node **v26.14.0** via nvm (`~/.nvm/versions/node/v26.14.0/bin/node`).
+
+```bash
+# Type-check both sides (zero errors expected)
+export PATH="/home/ariito/.nvm/versions/node/v26.14.0/bin:$PATH"
+cd client && npx tsc --noEmit
+cd ../server && npx tsc --noEmit
+
+# Local dev (two terminals)
+cd server && npm run dev          # → http://localhost:4000
+cd client && npm run dev          # → http://localhost:5173 (proxies /socials, /payments to :4000)
+
+# Production builds
+cd client && npm run build        # → client/dist/
+cd server && npm run build        # → server/dist/
+
+# Deploy
+./deploy.sh all                   # infra + backend + frontend
+./deploy.sh infra
+./deploy.sh backend
+./deploy.sh frontend
+```
+
+## Architecture
+
+### Frontend — Atomic Design
+
+```
+atoms ← molecules ← organisms ← templates ← pages ← App.tsx
+```
+
+| Level | Location | Responsibility |
+|-------|----------|----------------|
+| Atoms | `components/atoms/` | Single-purpose dumb UI (Box, Button, Badge, Input, TextArea, Typography, Modal) |
+| Molecules | `components/molecules/` | Small atom compositions with callbacks only (LoginForm, AuthExpiredModal, ErrorBanner) |
+| Organisms | `components/organisms/` | Domain-aware UI combining atoms + molecules (SocialForm, SocialList, OwedSummary) |
+| Templates | `components/templates/` | Presentational full-screen views, zero business logic (DebtSummary, SelfRegisterView) |
+| Pages | `pages/` | Thin wrappers: data fetching, state, composing templates/organisms (LoginPage, DebtPage, SelfRegisterPage) |
+
+**Dependency rules:**
+- Atoms never import from `components/`
+- Molecules only import from `atoms/`
+- Organisms import from `atoms/` + `molecules/`
+- Templates import from `atoms/` + `molecules/` + `organisms/`
+- Pages may import from `templates/`, `organisms/`, `molecules/`, `api/`, `hooks/`, `types/`, `contexts/`, `utils/`
+- **No top-level** `components/index.ts` barrel — always import from the specific subfolder
+- Every subfolder has its own `index.ts` barrel
+
+**All UI elements must use atoms** — no raw `<div>`, `<button>`, `<span>` etc. in molecules, organisms, or templates.
+
+Deep docs: `docs/standards/FRONTEND_STANDARDS.md`, `docs/architecture/frontend-architecture.md`
+
+### Backend — Fastify + JSON store
+
+- Entry: `server/src/index.ts` (app factory)
+- Storage: `server/src/store/` — dispatches to S3 (prod) or local JSON (dev)
+- Routes: `server/src/routes/` — socials, payments
+- Cost logic: `server/src/utils/costCalculator.ts` — pure functions
+- Types: `server/src/types.ts` (duplicated on client)
+
+Deep docs: `docs/architecture/backend-architecture.md`
+
+### API
+
+All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
+
+Auth: bearer token (24h TTL, in-memory, cleared on restart). Public routes: `/socials/:id/public`, `/socials/:id/register`.
+
+## Project-specific gotchas
+
+### Node version
+
+Always use Node **v26.14.0** (`~/.nvm/versions/node/v26.14.0/bin/node`). Newer versions will fail type-checks.
+
+### AWS CLI hangs
+
+The `ariito-sdk` profile hangs during credential chain resolution. Use the **AWS Console** for manual operations. Terraform runs in its own process and works fine.
+
+### Auth token is in-memory
+
+Server-side tokens live in an in-memory `Map`. A server restart invalidates **all** sessions. The frontend detects this via 401 and shows `AuthExpiredModal`.
+
+### Date handling
+
+Dates are stored as `YYYY-MM-DD` strings with **no timezone info**. Registration cutoff uses `<` (strictly less than) on **both** frontend and backend — same-day registration is allowed.
+
+### Duplicate attendee names
+
+Backend returns HTTP 409 on exact duplicate names (case-insensitive, trimmed). Frontend auto-suffixes with `(2)`, `(3)`, etc. and shows a snackbar notification. Both self-register and admin add-attendee flows use this pattern.
+
+### Error routing
+
+All network errors route to the snackbar via `ErrorStore` (`contexts/ErrorStore.ts`). Atoms, molecules, and templates **never** call `setError` directly — only pages do. Templates must never call API functions.
+
+### Auth modal is non-dismissable
+
+No close button, no overlay click-to-close. Scales to content with `max-height: 90vh` and `align-self: center`.
+
+### Barrel exports
+
+Every `components/` subfolder has its own `index.ts`. **No** top-level `components/index.ts`. Always import from the subfolder, e.g.:
+
+```ts
+import { Box, Badge } from './components/atoms';
+import { LoginForm } from './components/molecules';
+```
+
+### React Query usage
+
+State lives in React Query (`hooks/useSocials.ts`). All mutations use optimistic updates with rollback on error. The query key is `SOCIALS_QUERY_KEY` (`['socials']`). Pages consume `useDashboard()` which returns `socials` + all mutation helpers.
+
+### Data files
+
+Local dev stores data as JSON files in the project-root `data/` directory (`socials.json` + `{socialId}.json`). Prod uses S3 bucket `yoyo-social-data-dev` (or `...-prod`).
+
+### Vite proxy
+
+Dev server on port 5173 proxies `/socials` and `/payments` to `localhost:4000`. No `/badminton/` prefix needed in the browser during development.
+
+## Deployment
+
+One-command deploy via `deploy.sh` (reads `ENVIRONMENT` env var, default `dev`).
+
+Infra lives in `infrastructure/terraform/`. Terraform state is local.
+
+Deep docs: `docs/deployment/deployment-guide.md`, `infrastructure/terraform/README.md`
+
+## Security
+
+Deep docs: `docs/architecture/security.md`, `docs/aws-security.md`
+
+Key points:
+- Organiser auth: username/password → bearer token (24h sliding window)
+- Public registration: URL obscurity only (social ID in URL)
+- No rate limiting on login endpoint
+- CORS allows all origins (`origin: true`) — restrict in production
+- `GET /payments` is currently unprotected

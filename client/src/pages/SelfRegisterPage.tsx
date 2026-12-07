@@ -82,6 +82,23 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     }
   }, [socialId]);
 
+  const findUniqueName = useCallback(
+    (baseName: string, attendees: { name: string }[]): string => {
+      const lower = baseName.toLowerCase();
+      const exists = attendees.some((a) => a.name.toLowerCase() === lower);
+      if (!exists) return baseName;
+
+      let suffix = 2;
+      let candidate = `${baseName} (${suffix})`;
+      while (attendees.some((a) => a.name.toLowerCase() === candidate.toLowerCase())) {
+        suffix += 1;
+        candidate = `${baseName} (${suffix})`;
+      }
+      return candidate;
+    },
+    [],
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!socialId || !social) return;
@@ -92,11 +109,14 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       return;
     }
 
+    const finalName = findUniqueName(trimmed, social.attendees);
+    const wasSuffixed = finalName !== trimmed;
+
     setSubmitting(true);
     setError(null);
     setRegisteredMessage(null);
     try {
-      const result = await selfRegisterForSocial(socialId, trimmed);
+      const result = await selfRegisterForSocial(socialId, finalName);
       setSocial(result.social);
       setName('');
       setRegisteredMessage(`You're registered, ${result.payment.participantName}!`);
@@ -104,6 +124,10 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       const newIds = [...myPaymentIds, result.payment.id];
       setMyPaymentIds(newIds);
       localStorage.setItem(getStorageKey(socialId), JSON.stringify(newIds));
+
+      if (wasSuffixed) {
+        setError(`"${trimmed}" was already registered — added as "${finalName}"`);
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Registration failed';
       if (message.toLowerCase().includes('not found')) {

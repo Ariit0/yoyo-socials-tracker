@@ -1,6 +1,7 @@
 import React from 'react';
 import Box from '../atoms/Box';
 import Button from '../atoms/Button';
+import Badge from '../atoms/Badge';
 import Typography from '../atoms/Typography';
 import { PublicSocialInfo } from '../../types';
 
@@ -99,9 +100,9 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
                 return (
                   <li className="payment-row" key={attendee.id}>
                     <strong>{attendee.name}</strong>
-                    <span className={`badge ${attendee.paid ? 'badge-green' : 'badge-red'}`}>
+                    <Badge variant={attendee.paid ? 'success' : 'info'}>
                       {attendee.paid ? 'Paid' : 'Registered'}
-                    </span>
+                    </Badge>
                     {isMe && (
                       <button
                         className="remove-btn"
