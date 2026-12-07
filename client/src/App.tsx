@@ -4,6 +4,7 @@ import { clearAuthExpired, getAuthToken, isAuthExpired, logout as apiLogout, set
 import { Payment } from './types';
 import AuthExpiredModal from './components/AuthExpiredModal';
 import DebtPage from './components/DebtPage';
+import ErrorBanner from './components/ErrorBanner';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoginPage from './components/LoginPage';
 import OwedSummary from './components/OwedSummary';
@@ -11,6 +12,7 @@ import SelfRegisterPage from './components/SelfRegisterPage';
 import SocialForm from './components/SocialForm';
 import SocialList from './components/SocialList';
 import { useDashboard } from './hooks/useSocials';
+import { setError, useErrorBanner } from './contexts/ErrorStore';
 
 type Route = 'dashboard' | 'debt' | 'register' | 'login';
 
@@ -66,6 +68,27 @@ const DashboardView: React.FC<{
     window.history.pushState({}, '', '/');
   }, [dashboard.socialsQuery.isError, dashboard.socialsQuery.error, onLogout]);
 
+  // Push mutation/query errors into the shared error store.
+  useEffect(() => {
+    if (dashboard.socialsQuery.isError) {
+      setError(dashboard.socialsQuery.error instanceof Error ? dashboard.socialsQuery.error.message : 'Failed to load socials');
+    } else if (dashboard.togglePaidMutation.isError) {
+      setError(dashboard.togglePaidMutation.error instanceof Error ? dashboard.togglePaidMutation.error.message : 'Failed to update payment');
+    } else if (dashboard.deletePaymentMutation.isError) {
+      setError(dashboard.deletePaymentMutation.error instanceof Error ? dashboard.deletePaymentMutation.error.message : 'Failed to delete payment');
+    } else if (dashboard.deleteSocialMutation.isError) {
+      setError(dashboard.deleteSocialMutation.error instanceof Error ? dashboard.deleteSocialMutation.error.message : 'Failed to delete social');
+    } else if (dashboard.createSocialMutation.isError) {
+      setError(dashboard.createSocialMutation.error instanceof Error ? dashboard.createSocialMutation.error.message : 'Failed to create social');
+    }
+  }, [
+    dashboard.socialsQuery.isError, dashboard.socialsQuery.error,
+    dashboard.togglePaidMutation.isError, dashboard.togglePaidMutation.error,
+    dashboard.deletePaymentMutation.isError, dashboard.deletePaymentMutation.error,
+    dashboard.deleteSocialMutation.isError, dashboard.deleteSocialMutation.error,
+    dashboard.createSocialMutation.isError, dashboard.createSocialMutation.error,
+  ]);
+
   const navLink = (route: Route, label: string, path: string) => (
     <button
       type="button"
@@ -75,27 +98,6 @@ const DashboardView: React.FC<{
       {label}
     </button>
   );
-
-  const hasError =
-    dashboard.togglePaidMutation.isError ||
-    dashboard.deletePaymentMutation.isError ||
-    dashboard.deleteSocialMutation.isError ||
-    dashboard.createSocialMutation.isError ||
-    dashboard.socialsQuery.isError;
-
-  const getErrorMessage = () => {
-    if (dashboard.socialsQuery.error instanceof Error && dashboard.socialsQuery.error.message)
-      return dashboard.socialsQuery.error.message;
-    if (dashboard.togglePaidMutation.error instanceof Error && dashboard.togglePaidMutation.error.message)
-      return dashboard.togglePaidMutation.error.message;
-    if (dashboard.deletePaymentMutation.error instanceof Error && dashboard.deletePaymentMutation.error.message)
-      return dashboard.deletePaymentMutation.error.message;
-    if (dashboard.deleteSocialMutation.error instanceof Error && dashboard.deleteSocialMutation.error.message)
-      return dashboard.deleteSocialMutation.error.message;
-    if (dashboard.createSocialMutation.error instanceof Error && dashboard.createSocialMutation.error.message)
-      return dashboard.createSocialMutation.error.message;
-    return 'An error occurred';
-  };
 
   return (
     <div className="app-container">
@@ -117,12 +119,6 @@ const DashboardView: React.FC<{
           </nav>
         </div>
       </header>
-
-      {hasError && (
-        <div className="error-banner">
-          {getErrorMessage()}
-        </div>
-      )}
 
       {currentRoute === 'debt' ? (
         <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
@@ -157,6 +153,7 @@ const App: React.FC = () => {
   const { socialId } = parseRegisterRoute(window.location.pathname);
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
   const [authExpired, setAuthExpired] = useState(isAuthExpired());
+  const { error, dismiss } = useErrorBanner();
 
   useEffect(() => {
     const onPopState = () => {
@@ -223,6 +220,7 @@ const App: React.FC = () => {
         onNavigate={navigate}
       />
       {authExpired && <AuthExpiredModal onLogin={handleLogin} />}
+      <ErrorBanner message={error} onClose={dismiss} />
     </>
   );
 };

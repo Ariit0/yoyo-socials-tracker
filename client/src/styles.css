@@ -799,3 +799,57 @@ button.danger-outline:hover:not(:disabled) {
 .cost-breakdown-edit-form .form-actions button {
   flex: 1;
 }
+
+/* ---------------------------------------------------------------------------
+ * Error snackbar — bottom-left toast
+ * --------------------------------------------------------------------------- */
+.error-banner-snackbar {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 420px;
+  padding: 0.75rem 1rem;
+  background: #b91c1c;
+  color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  font-size: 0.875rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.4;
+  animation: slide-up 0.25s ease-out;
+}
+
+.error-banner-snackbar__message {
+  flex: 1;
+  word-break: break-word;
+}
+
+.error-banner-snackbar__close {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0 0.25rem;
+  line-height: 1;
+}
+
+.error-banner-snackbar__close:hover {
+  color: #fff;
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
