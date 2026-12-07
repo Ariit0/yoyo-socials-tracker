@@ -55,7 +55,10 @@ export function setAuthToken(token: string | null): void {
 
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {};
+  if (init?.body !== undefined && init?.body !== '') {
+    headers['Content-Type'] = 'application/json';
+  }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
