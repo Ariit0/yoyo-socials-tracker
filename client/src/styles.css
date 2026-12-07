@@ -70,13 +70,13 @@ body {
   background: #f3f4f6;
 }
 
-.app-nav button.primary {
+.app-nav .btn--primary {
   background: #2563eb;
   border-color: #2563eb;
   color: #ffffff;
 }
 
-.app-nav button.primary:hover:not(:disabled) {
+.app-nav .btn--primary:hover:not(:disabled) {
   background: #1d4ed8;
 }
 
@@ -265,16 +265,6 @@ button:hover:not(:disabled) {
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-button.primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
-}
-
-button.primary:hover:not(:disabled) {
-  background: #1d4ed8;
 }
 
 button.success {
@@ -643,38 +633,6 @@ button.danger-outline:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #374151;
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled) {
-  background: #f3f4f6;
-}
-
-.icon-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.icon-btn-danger {
-  color: #b91c1c;
-  border-color: #fecaca;
-}
-
-.icon-btn-danger:hover:not(:disabled) {
-  background: #fef2f2;
-}
-
 /* ---------------------------------------------------------------------------
    Auth-expired modal
    --------------------------------------------------------------------------- */
@@ -872,4 +830,193 @@ button.danger-outline:hover:not(:disabled) {
     transform: translateY(0);
     opacity: 1;
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * Button atom — shared button component
+ * --------------------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* --- Variants --- */
+
+/* Primary */
+.btn--primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+/* Secondary — ghost outline */
+.btn--secondary {
+  background: #ffffff;
+  border-color: #d1d5db;
+  color: #374151;
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+/* Danger */
+.btn--danger {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+/* Icon */
+.btn--icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: #ffffff;
+  color: #374151;
+}
+
+.btn--icon:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+/* Icon Danger */
+.btn--iconDanger {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: #ffffff;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.btn--iconDanger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+/* --- Sizes --- */
+
+.btn--sm {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.btn--md {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+.btn--lg {
+  padding: 0.65rem 1.25rem;
+  font-size: 1rem;
+}
+
+/* --- Full width --- */
+
+.btn--full {
+  width: 100%;
+}
+
+/* --- Loading spinner --- */
+
+.btn__spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.5s linear infinite;
+}
+
+.btn--loading .btn__text {
+  opacity: 0.85;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Typography atom
+   --------------------------------------------------------------------------- */
+.typography--h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #111827;
+}
+
+.typography--h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #111827;
+}
+
+.typography--h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #111827;
+}
+
+.typography--h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #111827;
+}
+
+.typography--h5 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #111827;
+}
+
+.typography--h6 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #111827;
+}
+
+.typography--p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #374151;
+}
+
+.typography--span {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #374151;
 }

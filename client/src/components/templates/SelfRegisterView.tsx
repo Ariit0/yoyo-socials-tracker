@@ -1,5 +1,7 @@
 import React from 'react';
 import Box from '../atoms/Box';
+import Button from '../atoms/Button';
+import Typography from '../atoms/Typography';
 import { PublicSocialInfo } from '../../types';
 
 interface SelfRegisterViewProps {
@@ -44,7 +46,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
       <Box variant="card">
         <div className="social-header">
           <div>
-            <h1 style={{ margin: '0 0 0.25rem', fontSize: '1.5rem' }}>{social.name}</h1>
+            <Typography variant="h1" spacing="xs" style={{ fontSize: '1.5rem' }}>{social.name}</Typography>
             <div className="social-meta">
               {social.date} • {social.durationHours}h • {social.attendees.length} registered
             </div>
@@ -77,18 +79,18 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
                   onChange={(e) => onNameChange(e.target.value)}
                   required
                 />
-                <button type="submit" className="primary" disabled={submitting || !name.trim()}>
+                <Button variant="primary" disabled={submitting || !name.trim()} type="submit">
                   {submitting ? 'Registering...' : 'Register'}
-                </button>
+                </Button>
               </div>
             </div>
           </form>
         )}
 
         <div className="payments-section">
-          <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
+          <Typography variant="h3" spacing="sm" style={{ fontSize: '1rem' }}>
             Current Attendees ({social.attendees.length})
-          </h3>
+          </Typography>
           {social.attendees.length === 0 ? (
             <p className="social-meta" style={{ margin: 0 }}>
               Be the first to register!

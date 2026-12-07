@@ -27,7 +27,6 @@ client/src/
 │   ├── organisms/      # Domain-specific UI combining atoms + molecules
 │   ├── templates/      # Presentational full-screen views (pure, zero business logic)
 │   ├── shared/         # Cross-cutting utilities (ErrorBoundary)
-│   └── README.md       # Component-level documentation
 ├── pages/              # Thin wrappers with business logic (data fetching, state)
 ├── api.ts              # API client functions
 ├── types.ts            # Shared type definitions
@@ -55,6 +54,8 @@ Single-purpose, dumb UI elements. The smallest building blocks.
 **Examples:**
 - `Box` — Styled container with variants (`card`, `note`, `preview`, `stat`, `plain`)
 - `TextArea` — Controlled textarea with `onChange` callback
+- `Typography` — Semantic text element with consistent heading styles and spacing control
+- `Badge` — Pricing mode indicator with `white-space: nowrap` to prevent line breaks
 
 ### Molecules (`components/molecules/`)
 
@@ -230,7 +231,7 @@ Each subfolder has an `index.ts` for clean imports:
 
 ```tsx
 // Import from barrel, not direct file paths
-import { Box, TextArea } from './components/atoms';
+import { Box, Badge, TextArea } from './components/atoms';
 import { LoginForm, AuthExpiredModal } from './components/molecules';
 import { SocialForm, SocialList, OwedSummary } from './components/organisms';
 import { DebtSummary, SelfRegisterView } from './components/templates';

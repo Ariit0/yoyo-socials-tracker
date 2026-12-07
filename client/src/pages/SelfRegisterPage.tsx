@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial } from '../api';
 import { PublicSocialInfo } from '../types';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
+import Typography from '../components/atoms/Typography';
 
 interface SelfRegisterPageProps {
   socialId: string | null;
@@ -129,7 +130,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     return (
       <div className="register-container">
         <div className="box box-card">
-          <h2>Registration Unavailable</h2>
+          <Typography variant="h2">Registration Unavailable</Typography>
           <p className="social-meta">
             {error ||
               'Registration is only available for an existing badminton social session. Ask the organiser for a valid session link.'}

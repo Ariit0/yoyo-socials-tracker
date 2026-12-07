@@ -1,5 +1,7 @@
 import React from 'react';
 import Box from '../atoms/Box';
+import Button from '../atoms/Button';
+import Typography from '../atoms/Typography';
 import { Payment, SocialSummary } from '../../types';
 import { formatCurrency, roundCurrency } from '../../utils/format';
 
@@ -92,7 +94,7 @@ const OwedSummary: React.FC<OwedSummaryProps> = ({ socials, onTogglePaid, showDe
 
       {showDebtList && (
         <Box variant="card">
-          <h3>People Who Owe Me</h3>
+          <Typography variant="h3">People Who Owe Me</Typography>
           {debtors.length === 0 ? (
             <p className="social-meta" style={{ margin: 0 }}>
               Everyone is settled up. Add participants to a social to track payments owed.
@@ -110,14 +112,13 @@ const OwedSummary: React.FC<OwedSummaryProps> = ({ socials, onTogglePaid, showDe
                       <span className="social-meta">
                         {socialName} ({socialDate}) — {formatCurrency(payment.amount)}
                       </span>
-                      <button
-                        type="button"
-                        className="icon-btn"
+                      <Button
+                        variant="icon"
                         title="Mark paid"
                         onClick={() => onTogglePaid(payment)}
                       >
                         <span className="material-symbols-outlined">check_circle</span>
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>

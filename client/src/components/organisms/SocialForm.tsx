@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import Box from '../atoms/Box';
+import Button from '../atoms/Button';
 import TextArea from '../atoms/TextArea';
+import Typography from '../atoms/Typography';
 import { PricingMode } from '../../types';
 import { formatCurrency, roundCurrency } from '../../utils/format';
 
@@ -98,7 +100,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   return (
     <form onSubmit={handleSubmit}>
       <Box variant="card">
-        <h2>New Badminton Social</h2>
+        <Typography variant="h2">New Badminton Social</Typography>
       {error && <div className="error-banner">{error}</div>}
 
       <div className="form-grid">
@@ -274,9 +276,9 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         )}
       </Box>
 
-      <button type="submit" className="primary" style={{ width: '100%' }} disabled={submitting}>
+      <Button variant="primary" fullWidth loading={submitting} type="submit">
         {submitting ? 'Creating...' : 'Create Social'}
-      </button>
+      </Button>
       </Box>
     </form>
   );

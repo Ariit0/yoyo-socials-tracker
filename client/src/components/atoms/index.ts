@@ -1,4 +1,13 @@
 export { default as Box } from './Box';
 export type { BoxVariant } from './Box';
 
+export { default as Button } from './Button';
+export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
+
+export { default as Badge } from './Badge';
+export type { BadgeProps } from './Badge';
+
 export { default as TextArea } from './TextArea';
+
+export { default as Typography } from './Typography';
+export type { TypographyProps, TypographyVariant, TypographySpacing } from './Typography';

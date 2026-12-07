@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import Button from '../atoms/Button';
+import Typography from '../atoms/Typography';
 
 interface LoginFormProps {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -26,7 +28,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
   return (
     <div className="login-container">
       <div className="box box-card" style={{ maxWidth: '400px', margin: '4rem auto' }}>
-        <h2 style={{ margin: '0 0 1.5rem', textAlign: 'center' }}>Organiser Login</h2>
+        <Typography variant="h2" spacing="xl" style={{ textAlign: 'center' }}>
+          Organiser Login
+        </Typography>
         <form onSubmit={handleSubmit}>
           {error && <div className="error-banner">{error}</div>}
           <div className="form-field" style={{ marginBottom: '1rem' }}>
@@ -51,9 +55,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
               autoComplete="current-password"
             />
           </div>
-          <button type="submit" className="primary" disabled={loading} style={{ width: '100%' }}>
+          <Button variant="primary" fullWidth loading={loading} type="submit">
             {loading ? 'Signing in...' : 'Sign in'}
-          </button>
+          </Button>
         </form>
       </div>
     </div>

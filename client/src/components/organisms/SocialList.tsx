@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import Box from '../atoms/Box';
+import Button from '../atoms/Button';
+import Badge from '../atoms/Badge';
 import TextArea from '../atoms/TextArea';
+import Typography from '../atoms/Typography';
 import { updateSocial } from '../../api';
 import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../../types';
 import { formatCurrency } from '../../utils/format';
@@ -179,12 +182,12 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               rows={3}
             />
             <div className="note-edit-actions">
-              <button type="button" className="secondary" disabled={busy}>
+              <Button variant="secondary" disabled={busy}>
                 Cancel
-              </button>
-              <button type="submit" className="primary" disabled={busy}>
+              </Button>
+              <Button variant="primary" disabled={busy} type="submit">
                 Save Note
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -193,15 +196,15 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               <strong>Note:</strong>{' '}
               {social.note ? social.note : <em className="social-meta">None</em>}
             </span>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => {
                 setNoteDraft(social.note ?? '');
                 setEditingNote(true);
               }}
             >
               {social.note ? 'Edit Note' : 'Add Note'}
-            </button>
+            </Button>
           </div>
         )}
       </Box>
@@ -264,12 +267,12 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               Sync unpaid amounts
             </label>
             <div className="form-actions">
-              <button type="submit" className="primary" disabled={busy || !costBreakdownDirty}>
+              <Button variant="primary" disabled={busy || !costBreakdownDirty}>
                 Save
-              </button>
-              <button type="button" onClick={handleResetCostBreakdown} disabled={busy}>
+              </Button>
+              <Button variant="secondary" onClick={handleResetCostBreakdown} disabled={busy}>
                 Cancel
-              </button>
+              </Button>
             </div>
           </form>
         ) : (
@@ -279,15 +282,15 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               {formatCurrency(social.courtCostPerHour)}/hr × {social.durationHours}h +{' '}
               {formatCurrency(social.tubesCostPerSession)} × {social.tubesUsed} tubes
             </span>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => {
                 handleResetCostBreakdown();
                 setEditingCostBreakdown(true);
               }}
             >
               Edit
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -297,9 +300,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         <span className="share-link-url" title={registrationUrl}>
           {registrationUrl}
         </span>
-        <button type="button" onClick={handleCopyLink}>
+        <Button variant="secondary" onClick={handleCopyLink}>
           {copied ? 'Copied!' : 'Copy Link'}
-        </button>
+        </Button>
         <a href={`/register/${social.id}`} target="_blank" rel="noopener noreferrer">
           Open
         </a>
@@ -344,14 +347,13 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
           />
           Sync unpaid
         </label>
-        <button
-          type="button"
-          className="primary"
+        <Button
+          variant="primary"
           disabled={busy || !pricingDirty}
           onClick={handleUpdatePricing}
         >
           Apply
-        </button>
+        </Button>
       </div>
 
       <div className="payments-section">
@@ -363,9 +365,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
             onChange={(e) => setAttendeeName(e.target.value)}
             required
           />
-          <button type="submit" className="primary" disabled={busy || !attendeeName.trim()}>
+          <Button variant="primary" disabled={busy || !attendeeName.trim()}>
             Add Attendee
-          </button>
+          </Button>
         </form>
 
         {social.payments.length === 0 ? (
@@ -383,9 +385,8 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                   </span>
                 </div>
                 <div className="payment-actions">
-                  <button
-                    type="button"
-                    className="icon-btn"
+                  <Button
+                    variant="icon"
                     title={payment.paid ? 'Mark unpaid' : 'Mark paid'}
                     onClick={() => onTogglePaid(payment)}
                     disabled={busy}
@@ -393,16 +394,15 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     <span className="material-symbols-outlined">
                       {payment.paid ? 'check_circle' : 'radio_button_unchecked'}
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn icon-btn-danger"
+                  </Button>
+                  <Button
+                    variant="iconDanger"
                     title="Remove attendee"
                     onClick={() => onDeletePayment(payment.id)}
                     disabled={busy}
                   >
                     <span className="material-symbols-outlined">close</span>
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -421,7 +421,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
   if (socials.length === 0) {
     return (
       <Box variant="card">
-        <h3>Social Sessions</h3>
+        <Typography variant="h3">Social Sessions</Typography>
         <p className="social-meta" style={{ margin: 0 }}>
           No badminton socials recorded yet. Create one on the left to calculate costs and track who
           owes you.
@@ -451,7 +451,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
     <Box variant="card">
       <div className="social-header" style={{ marginBottom: '0.5rem' }}>
         <div>
-          <h3 style={{ marginBottom: '0.15rem' }}>Social Sessions</h3>
+          <Typography variant="h3" spacing="xs">Social Sessions</Typography>
           <div className="social-meta">Click a row to drill into attendees and mark payments.</div>
         </div>
       </div>
@@ -503,15 +503,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                       </div>
                     </td>
                     <td>
-                      <span
-                        className={`badge ${
-                          social.pricingMode === 'fixed' ? 'badge-purple' : 'badge-blue'
-                        }`}
-                      >
-                        {social.pricingMode === 'fixed'
-                          ? `Fixed ${formatCurrency(social.chargePerPerson)}`
-                          : 'Distributed'}
-                      </span>
+                      <Badge mode={social.pricingMode} price={social.chargePerPerson} />
                     </td>
                     <td>
                       <strong
@@ -536,25 +528,23 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row-actions">
-                        <button
-                          type="button"
-                          className="icon-btn"
+                        <Button
+                          variant="icon"
                           title={isExpanded ? 'Hide details' : 'Manage details'}
                           onClick={() => toggleExpand(social.id)}
                         >
                           <span className="material-symbols-outlined">
                             {isExpanded ? 'expand_less' : 'expand_more'}
                           </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn icon-btn-danger"
+                        </Button>
+                        <Button
+                          variant="iconDanger"
                           title="Delete session"
                           onClick={() => handleDeleteSocial(social.id)}
                           disabled={deletingId === social.id}
                         >
                           <span className="material-symbols-outlined">delete</span>
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>

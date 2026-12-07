@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { clearAuthExpired, getAuthToken, isAuthExpired, logout as apiLogout, setAuthToken } from './api';
 import { Payment, SocialSummary } from './types';
 import AuthExpiredModal from './components/molecules/AuthExpiredModal';
+import Button from './components/atoms/Button';
 import DebtPage from './pages/DebtPage';
 import ErrorBanner from './components/molecules/ErrorBanner';
 import ErrorBoundary from './components/shared/ErrorBoundary';
@@ -11,6 +12,7 @@ import OwedSummary from './components/organisms/OwedSummary';
 import SelfRegisterPage from './pages/SelfRegisterPage';
 import SocialForm from './components/organisms/SocialForm';
 import SocialList from './components/organisms/SocialList';
+import Typography from './components/atoms/Typography';
 import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 
@@ -90,13 +92,12 @@ const DashboardView: React.FC<{
   ]);
 
   const navLink = (route: Route, label: string, path: string) => (
-    <button
-      type="button"
+    <Button
+      variant={currentRoute === route ? 'primary' : 'secondary'}
       onClick={() => onNavigate(route, path)}
-      className={currentRoute === route ? 'primary' : ''}
     >
       {label}
-    </button>
+    </Button>
   );
 
   return (
@@ -104,7 +105,7 @@ const DashboardView: React.FC<{
       <header className="app-header">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
           <div>
-            <h1>Badminton Social Tracker</h1>
+            <Typography variant="h1">Badminton Social Tracker</Typography>
             <p className="app-subtitle">
               Track who owes you for sessions, split costs by formula, or set a fixed price to see
               potential profit.
@@ -113,9 +114,9 @@ const DashboardView: React.FC<{
           <nav className="app-nav">
             {navLink('dashboard', 'Dashboard', '/')}
             {navLink('debt', 'Debts', '/debt')}
-            <button type="button" onClick={onLogout} style={{ marginLeft: '0.5rem' }}>
+            <Button variant="secondary" onClick={onLogout}>
               Logout
-            </button>
+            </Button>
           </nav>
         </div>
       </header>

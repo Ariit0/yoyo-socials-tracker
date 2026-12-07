@@ -1,5 +1,7 @@
 import React from 'react';
 import Box from '../atoms/Box';
+import Button from '../atoms/Button';
+import Typography from '../atoms/Typography';
 import { Payment, SocialSummary } from '../../types';
 import { formatCurrency, roundCurrency } from '../../utils/format';
 
@@ -37,12 +39,9 @@ const DebtSummary: React.FC<DebtSummaryProps> = ({
   return (
     <div className="app-container">
       <div style={{ marginBottom: '1.5rem' }}>
-        <button
-          type="button"
-          onClick={onBack}
-        >
+        <Button variant="secondary" onClick={onBack}>
           ← Back to Dashboard
-        </button>
+        </Button>
       </div>
 
       <div className="summary-grid">
@@ -64,7 +63,7 @@ const DebtSummary: React.FC<DebtSummaryProps> = ({
       </div>
 
       <Box variant="card">
-        <h3 style={{ marginBottom: '0.75rem' }}>People Who Owe Me</h3>
+        <Typography variant="h3" spacing="md">People Who Owe Me</Typography>
         {debtors.length === 0 ? (
           <p className="social-meta" style={{ margin: 0 }}>
             Everyone is settled up. Add participants to a social to track payments owed.
@@ -92,15 +91,13 @@ const DebtSummary: React.FC<DebtSummaryProps> = ({
                       <td>{socialDate}</td>
                       <td className="text-danger">{formatCurrency(payment.amount)}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="icon-btn"
+                        <Button
+                          variant="icon"
                           title="Mark paid"
-                          style={{ padding: 0, width: '32px', height: '32px' }}
                           onClick={() => onTogglePaid(payment)}
                         >
                           <span className="material-symbols-outlined">check_circle</span>
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))
