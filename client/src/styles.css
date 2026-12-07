@@ -697,30 +697,6 @@ button.danger-outline:hover:not(:disabled) {
   margin-bottom: 0.35rem;
 }
 
-.modal-title {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #111827;
-}
-
-.modal-close {
-  flex-shrink: 0;
-  border: none;
-  background: transparent;
-  font-size: 1.5rem;
-  line-height: 1;
-  cursor: pointer;
-  color: #6b7280;
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-}
-
-.modal-close:hover {
-  background: #f3f4f6;
-  color: #111827;
-}
-
 .modal-content > p {
   margin: 0 0 1rem;
   color: #4b5563;

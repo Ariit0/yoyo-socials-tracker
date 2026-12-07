@@ -1,4 +1,6 @@
 import React from 'react';
+import Button from './Button';
+import Typography from './Typography';
 
 export interface ModalProps {
   title?: string;
@@ -13,11 +15,11 @@ const Modal: React.FC<ModalProps> = ({ title, onClose, children, className = '' 
       <div className={`modal-content ${className}`.trim()} onClick={(e) => e.stopPropagation()}>
         {title && (
           <div className="modal-header">
-            <h2 className="modal-title">{title}</h2>
+            <Typography variant="h3">{title}</Typography>
             {onClose && (
-              <button className="modal-close" onClick={onClose} aria-label="Close">
+              <Button variant="icon" onClick={onClose} aria-label="Close">
                 &times;
-              </button>
+              </Button>
             )}
           </div>
         )}
