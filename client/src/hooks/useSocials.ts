@@ -33,7 +33,7 @@ export function useSocialMutations() {
         | SocialSummary[]
         | undefined;
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-        old?.map((s) => ({
+        (old || []).map((s) => ({
           ...s,
           payments: s.payments.map((p) =>
             p.id === id ? { ...p, paid, paidAt: paid ? new Date().toISOString() : undefined } : p
@@ -59,7 +59,7 @@ export function useSocialMutations() {
         | SocialSummary[]
         | undefined;
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-        old?.map((s) => ({
+        (old || []).map((s) => ({
           ...s,
           payments: s.payments.filter((p) => p.id !== paymentId),
         }))
@@ -83,7 +83,7 @@ export function useSocialMutations() {
         | SocialSummary[]
         | undefined;
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-        old?.filter((s) => s.id !== socialId)
+        (old || []).filter((s) => s.id !== socialId)
       );
       return { previousSocials };
     },
@@ -158,7 +158,7 @@ export function useSocialMutations() {
         createdAt: new Date().toISOString(),
       };
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-        old?.map((s) =>
+        (old || []).map((s) =>
           s.id === socialId ? { ...s, payments: [...s.payments, newPayment] } : s
         )
       );
@@ -182,9 +182,11 @@ export function useSocialMutations() {
         | SocialSummary[]
         | undefined;
       const previousSocial = previousSocials?.find((s) => s.id === id);
-      if (previousSocial && payload.note !== undefined) {
+      if (previousSocial) {
         queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-          old?.map((s) => (s.id === id ? { ...s, note: payload.note } : s))
+          (old || []).map((s) =>
+            s.id === id ? { ...s, ...payload } satisfies SocialSummary : s
+          )
         );
       }
       return { previousSocials };
