@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import LoginForm from './LoginForm';
 import Modal from '../atoms/Modal';
 import Typography from '../atoms/Typography';
+import { login } from '../../api';
 
 interface AuthExpiredModalProps {
   onLogin: (token: string) => void;
@@ -15,7 +16,6 @@ const AuthExpiredModal: React.FC<AuthExpiredModalProps> = ({ onLogin }) => {
     setLoading(true);
     setError('');
     try {
-      const { login } = await import('../../api');
       const { token } = await login(username, password);
       onLogin(token);
     } catch (err) {
