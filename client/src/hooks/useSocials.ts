@@ -8,7 +8,7 @@ import {
   addPayments,
   updateSocial,
 } from '../api';
-import { SocialSummary, Payment } from '../types';
+import { SocialSummary, Payment, UpdateSocialInput } from '../types';
 
 export const SOCIALS_QUERY_KEY = ['socials'] as const;
 

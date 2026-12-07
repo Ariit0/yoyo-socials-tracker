@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import TextArea from './TextArea';
-import { PricingMode } from '../types';
-import { formatCurrency, roundCurrency } from '../utils/format';
+import Box from '../atoms/Box';
+import TextArea from '../atoms/TextArea';
+import { PricingMode } from '../../types';
+import { formatCurrency, roundCurrency } from '../../utils/format';
 
 interface SocialFormProps {
   onCreateSocial: (payload: {
@@ -30,7 +31,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [tubesCostPerSession, setTubesCostPerSession] = useState<number | ''>(35);
   const [tubesUsed, setTubesUsed] = useState<number | ''>(1);
   const [pricingMode, setPricingMode] = useState<PricingMode>('distributed');
-  const [fixedPrice, setFixedPrice] = useState(15);
+  const [fixedPrice, setFixedPrice] = useState<number | ''>(15);
   const [expectedHeadcount, setExpectedHeadcount] = useState<number | ''>(10);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +77,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         tubesUsed: tubesUsed || 0,
         durationHours: durationHours || 0,
         pricingMode,
-        fixedPrice: pricingMode === 'fixed' ? fixedPrice : undefined,
+        fixedPrice: pricingMode === 'fixed' ? (fixedPrice || 0) : undefined,
       });
       setName('');
       setNote('');
@@ -95,8 +96,9 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   };
 
   return (
-    <form className="card" onSubmit={handleSubmit}>
-      <h2>New Badminton Social</h2>
+    <form onSubmit={handleSubmit}>
+      <Box variant="card">
+        <h2>New Badminton Social</h2>
       {error && <div className="error-banner">{error}</div>}
 
       <div className="form-grid">
@@ -209,9 +211,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
               id="fixed-price"
               type="number"
               value={fixedPrice}
-              onChange={(e) => setFixedPrice(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+              onChange={(e) => setFixedPrice(e.target.value === '' ? '' : Number(e.target.value))}
               required
-              min={0}
               step="0.01"
             />
           </div>
@@ -232,7 +233,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         )}
       </div>
 
-      <div className="preview-box">
+      <Box variant="preview">
         <div className="preview-formula">
           Formula: {formatCurrency(courtCostPerHour || 0)} × {durationHours || 0}h +{' '}
           {formatCurrency(tubesCostPerSession || 0)} × {tubesUsed || 0}
@@ -248,7 +249,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
           <span>Cost per Person</span>
           <strong>
             {pricingMode === 'fixed'
-              ? formatCurrency(fixedPrice)
+              ? formatCurrency(fixedPrice || 0)
               : 'Add attendees after creating'}
           </strong>
         </div>
@@ -256,7 +257,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         {pricingMode === 'fixed' && (
           <>
             <div className="preview-row">
-              <span>Expected Revenue ({expectedHeadcount || 0} × {formatCurrency(fixedPrice)})</span>
+              <span>Expected Revenue ({expectedHeadcount || 0} × {formatCurrency(fixedPrice || 0)})</span>
               <strong>{formatCurrency(preview.revenue)}</strong>
             </div>
             <div className="preview-row">
@@ -271,11 +272,12 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
             </div>
           </>
         )}
-      </div>
+      </Box>
 
       <button type="submit" className="primary" style={{ width: '100%' }} disabled={submitting}>
         {submitting ? 'Creating...' : 'Create Social'}
       </button>
+      </Box>
     </form>
   );
 };

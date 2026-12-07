@@ -1,16 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { clearAuthExpired, getAuthToken, isAuthExpired, logout as apiLogout, setAuthToken } from './api';
-import { Payment } from './types';
-import AuthExpiredModal from './components/AuthExpiredModal';
-import DebtPage from './components/DebtPage';
-import ErrorBanner from './components/ErrorBanner';
-import ErrorBoundary from './components/ErrorBoundary';
-import LoginPage from './components/LoginPage';
-import OwedSummary from './components/OwedSummary';
-import SelfRegisterPage from './components/SelfRegisterPage';
-import SocialForm from './components/SocialForm';
-import SocialList from './components/SocialList';
+import { Payment, SocialSummary } from './types';
+import AuthExpiredModal from './components/molecules/AuthExpiredModal';
+import DebtPage from './pages/DebtPage';
+import ErrorBanner from './components/molecules/ErrorBanner';
+import ErrorBoundary from './components/shared/ErrorBoundary';
+import LoginPage from './pages/LoginPage';
+import OwedSummary from './components/organisms/OwedSummary';
+import SelfRegisterPage from './pages/SelfRegisterPage';
+import SocialForm from './components/organisms/SocialForm';
+import SocialList from './components/organisms/SocialList';
 import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 
@@ -121,7 +121,14 @@ const DashboardView: React.FC<{
       </header>
 
       {currentRoute === 'debt' ? (
-        <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
+        <DebtPage
+          socials={dashboard.socials}
+          onTogglePaid={dashboard.togglePaid}
+          onBack={() => {
+            window.history.pushState({}, '', '/');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          }}
+        />
       ) : (
         <>
           <OwedSummary socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />

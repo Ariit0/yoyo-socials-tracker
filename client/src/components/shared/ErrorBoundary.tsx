@@ -1,5 +1,5 @@
 import React, { Component, ErrorInfo, PropsWithChildren } from 'react';
-import { setError } from '../contexts/ErrorStore';
+import { setError } from '../../contexts/ErrorStore';
 
 interface ErrorBoundaryState {
   hasError: boolean;

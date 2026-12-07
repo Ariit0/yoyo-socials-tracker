@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { login } from '../api';
 
-const LoginPage: React.FC<{ onLogin: (token: string) => void }> = ({ onLogin }) => {
+interface LoginFormProps {
+  onLogin: (username: string, password: string) => Promise<void>;
+}
+
+const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -12,8 +15,7 @@ const LoginPage: React.FC<{ onLogin: (token: string) => void }> = ({ onLogin }) 
     setError(null);
     setLoading(true);
     try {
-      const { token } = await login(username, password);
-      onLogin(token);
+      await onLogin(username, password);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -23,7 +25,7 @@ const LoginPage: React.FC<{ onLogin: (token: string) => void }> = ({ onLogin }) 
 
   return (
     <div className="login-container">
-      <div className="card" style={{ maxWidth: '400px', margin: '4rem auto' }}>
+      <div className="box box-card" style={{ maxWidth: '400px', margin: '4rem auto' }}>
         <h2 style={{ margin: '0 0 1.5rem', textAlign: 'center' }}>Organiser Login</h2>
         <form onSubmit={handleSubmit}>
           {error && <div className="error-banner">{error}</div>}
@@ -58,4 +60,4 @@ const LoginPage: React.FC<{ onLogin: (token: string) => void }> = ({ onLogin }) 
   );
 };
 
-export default LoginPage;
+export default LoginForm;

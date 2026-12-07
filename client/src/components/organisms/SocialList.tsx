@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import TextArea from './TextArea';
-import { updateSocial } from '../api';
-import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../types';
-import { formatCurrency } from '../utils/format';
+import Box from '../atoms/Box';
+import TextArea from '../atoms/TextArea';
+import { updateSocial } from '../../api';
+import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../../types';
+import { formatCurrency } from '../../utils/format';
 
 interface SocialListProps {
   socials: SocialSummary[];
@@ -167,7 +168,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         </strong>
       </div>
 
-      <div className="note-box">
+      <Box variant="note">
         {editingNote ? (
           <div className="note-edit-form">
             <TextArea
@@ -203,7 +204,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
             </button>
           </div>
         )}
-      </div>
+      </Box>
 
       <div className="cost-breakdown-box">
         {editingCostBreakdown ? (
@@ -419,13 +420,13 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
 
   if (socials.length === 0) {
     return (
-      <div className="card">
+      <Box variant="card">
         <h3>Social Sessions</h3>
         <p className="social-meta" style={{ margin: 0 }}>
           No badminton socials recorded yet. Create one on the left to calculate costs and track who
           owes you.
         </p>
-      </div>
+      </Box>
     );
   }
 
@@ -447,7 +448,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
   };
 
   return (
-    <div className="card">
+    <Box variant="card">
       <div className="social-header" style={{ marginBottom: '0.5rem' }}>
         <div>
           <h3 style={{ marginBottom: '0.15rem' }}>Social Sessions</h3>
@@ -576,7 +577,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
           </tbody>
         </table>
       </div>
-    </div>
+    </Box>
   );
 };
 

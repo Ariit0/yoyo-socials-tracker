@@ -1,6 +1,7 @@
 import React from 'react';
-import { Payment, SocialSummary } from '../types';
-import { formatCurrency, roundCurrency } from '../utils/format';
+import Box from '../atoms/Box';
+import { Payment, SocialSummary } from '../../types';
+import { formatCurrency, roundCurrency } from '../../utils/format';
 
 interface OwedSummaryProps {
   socials: SocialSummary[];
@@ -63,7 +64,7 @@ const OwedSummary: React.FC<OwedSummaryProps> = ({ socials, onTogglePaid, showDe
   return (
     <>
       <div className="summary-grid">
-        <div className="stat-card">
+        <Box variant="stat">
           <div className="stat-label">Total Still Owed to You</div>
           <div className={`stat-value ${totalOwed > 0 ? 'text-danger' : 'text-success'}`}>
             {formatCurrency(roundCurrency(totalOwed))}
@@ -71,26 +72,26 @@ const OwedSummary: React.FC<OwedSummaryProps> = ({ socials, onTogglePaid, showDe
           <div className="stat-meta">
             {debtors.length} {debtors.length === 1 ? 'person' : 'people'} ({unpaidCount} unpaid)
           </div>
-        </div>
+        </Box>
 
-        <div className="stat-card">
+        <Box variant="stat">
           <div className="stat-label">Total Collected</div>
           <div className="stat-value text-success">{formatCurrency(roundCurrency(totalCollected))}</div>
           <div className="stat-meta">Across {socials.length} socials</div>
-        </div>
+        </Box>
 
-        <div className="stat-card">
+        <Box variant="stat">
           <div className="stat-label">Potential Profit (Fixed-Price)</div>
           <div className={`stat-value ${totalPotentialProfit >= 0 ? 'text-success' : 'text-danger'}`}>
             {totalPotentialProfit >= 0 ? '+' : ''}
             {formatCurrency(roundCurrency(totalPotentialProfit))}
           </div>
           <div className="stat-meta">Projected revenue minus session costs</div>
-        </div>
+        </Box>
       </div>
 
       {showDebtList && (
-        <div className="card">
+        <Box variant="card">
           <h3>People Who Owe Me</h3>
           {debtors.length === 0 ? (
             <p className="social-meta" style={{ margin: 0 }}>
@@ -123,7 +124,7 @@ const OwedSummary: React.FC<OwedSummaryProps> = ({ socials, onTogglePaid, showDe
               </div>
             ))
           )}
-        </div>
+        </Box>
       )}
     </>
   );
