@@ -169,11 +169,11 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       <div className="note-box">
         {editingNote ? (
           <form onSubmit={handleSaveNote} className="note-edit-form">
-            <input
-              type="text"
+            <textarea
               placeholder="Optional note (e.g. Court 3 & 4, PayID...)"
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
+              rows={3}
             />
             <button type="submit" className="primary" disabled={busy}>
               Save Note
