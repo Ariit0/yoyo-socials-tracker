@@ -554,16 +554,25 @@ button.danger-outline:hover:not(:disabled) {
 
 .note-edit-form {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.note-edit-form input {
-  flex: 1;
-  min-width: 180px;
-  padding: 0.35rem 0.55rem;
+.note-textarea {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
   border: 1px solid #d1d5db;
   border-radius: 6px;
+  font-size: 0.92rem;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 60px;
+}
+
+.note-edit-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
 }
 
 .table-wrapper {
