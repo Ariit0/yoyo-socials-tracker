@@ -24,18 +24,18 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [name, setName] = useState('');
   const [date, setDate] = useState(todayDateString);
   const [note, setNote] = useState('');
-  const [courtCostPerHour, setCourtCostPerHour] = useState(30);
-  const [durationHours, setDurationHours] = useState(2);
-  const [tubesCostPerSession, setTubesCostPerSession] = useState(35);
-  const [tubesUsed, setTubesUsed] = useState(1);
+  const [courtCostPerHour, setCourtCostPerHour] = useState<number | ''>(30);
+  const [durationHours, setDurationHours] = useState<number | ''>(2);
+  const [tubesCostPerSession, setTubesCostPerSession] = useState<number | ''>(35);
+  const [tubesUsed, setTubesUsed] = useState<number | ''>(1);
   const [pricingMode, setPricingMode] = useState<PricingMode>('distributed');
   const [fixedPrice, setFixedPrice] = useState(15);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const preview = useMemo(() => {
-    const courtCost = roundCurrency(courtCostPerHour * durationHours);
-    const tubesCost = roundCurrency(tubesCostPerSession * tubesUsed);
+    const courtCost = roundCurrency((courtCostPerHour || 0) * (durationHours || 0));
+    const tubesCost = roundCurrency((tubesCostPerSession || 0) * (tubesUsed || 0));
     const totalCost = roundCurrency(courtCost + tubesCost);
 
     return {
@@ -62,10 +62,10 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         name: name.trim() || 'Badminton Social',
         date,
         note: note.trim() || undefined,
-        courtCostPerHour,
-        tubesCostPerSession,
-        tubesUsed,
-        durationHours,
+        courtCostPerHour: courtCostPerHour || 0,
+        tubesCostPerSession: tubesCostPerSession || 0,
+        tubesUsed: tubesUsed || 0,
+        durationHours: durationHours || 0,
         pricingMode,
         fixedPrice: pricingMode === 'fixed' ? fixedPrice : undefined,
       });
@@ -124,9 +124,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
             id="court-rate"
             type="number"
             value={courtCostPerHour}
-            onChange={(e) => setCourtCostPerHour(Math.max(0, Number(e.target.value)))}
+            onChange={(e) => setCourtCostPerHour(e.target.value === '' ? '' : Number(e.target.value))}
             required
-            min={0}
             step="0.01"
           />
         </div>
@@ -136,13 +135,9 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
           <input
             id="duration-hours"
             type="number"
-            value={durationHours || ''}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setDurationHours(raw === '' ? 0 : Math.max(0, Number(raw)));
-            }}
+            value={durationHours}
+            onChange={(e) => setDurationHours(e.target.value === '' ? '' : Number(e.target.value))}
             required
-            min={0}
             step="0.5"
           />
         </div>
@@ -153,9 +148,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
             id="tube-cost"
             type="number"
             value={tubesCostPerSession}
-            onChange={(e) => setTubesCostPerSession(Math.max(0, Number(e.target.value)))}
+            onChange={(e) => setTubesCostPerSession(e.target.value === '' ? '' : Number(e.target.value))}
             required
-            min={0}
             step="0.01"
           />
         </div>
@@ -166,9 +160,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
             id="tubes-used"
             type="number"
             value={tubesUsed}
-            onChange={(e) => setTubesUsed(Math.max(0, Number(e.target.value)))}
+            onChange={(e) => setTubesUsed(e.target.value === '' ? '' : Number(e.target.value))}
             required
-            min={0}
             step="0.5"
           />
         </div>
@@ -211,8 +204,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
 
       <div className="preview-box">
         <div className="preview-formula">
-          Formula: {formatCurrency(courtCostPerHour)} × {durationHours}h +{' '}
-          {formatCurrency(tubesCostPerSession)} × {tubesUsed}
+          Formula: {formatCurrency(courtCostPerHour || 0)} × {durationHours || 0}h +{' '}
+          {formatCurrency(tubesCostPerSession || 0)} × {tubesUsed || 0}
         </div>
         <div className="preview-row">
           <span>Total Session Cost</span>
