@@ -10,6 +10,33 @@ export const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const TOKEN_KEY = 'auth_token';
 
+// ---------------------------------------------------------------------------
+// Auth-expired flag — set by fetchJson on 401, cleared on re-login
+// ---------------------------------------------------------------------------
+let _authExpired = false;
+
+/** Whether the last API call returned 401 (token expired or invalid). */
+export function isAuthExpired(): boolean {
+  return _authExpired;
+}
+
+/** Clear the auth-expired flag after the user re-authenticates. */
+export function clearAuthExpired(): void {
+  _authExpired = false;
+}
+
+// Public endpoints that should not trigger auth-expired on 401
+const PUBLIC_PATHS = [
+  '/badminton/auth/login',
+  '/badminton/auth/verify',
+  '/badminton/ping',
+  '/',
+];
+
+function isPublicPath(url: string): boolean {
+  return PUBLIC_PATHS.some((p) => url === p || url.startsWith(p + '/'));
+}
+
 export function getAuthToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY);
@@ -36,8 +63,15 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     ...init,
     headers: { ...headers, ...(init?.headers as Record<string, string> || {}) },
   });
+
   if (!res.ok) {
     const text = await res.text().catch(() => '');
+
+    // Detect 401 on non-public endpoints → set auth-expired flag
+    if (res.status === 401 && !isPublicPath(url)) {
+      _authExpired = true;
+    }
+
     if (text) {
       try {
         const parsed = JSON.parse(text) as { error?: string };
@@ -48,6 +82,7 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     }
     throw new Error(text || `HTTP ${res.status}`);
   }
+
   return res.json();
 }
 

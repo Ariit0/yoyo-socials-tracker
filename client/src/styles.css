@@ -654,3 +654,69 @@ button.danger-outline:hover:not(:disabled) {
 .icon-btn-danger:hover:not(:disabled) {
   background: #fef2f2;
 }
+
+/* ---------------------------------------------------------------------------
+   Auth-expired modal
+   --------------------------------------------------------------------------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 2rem;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+.modal-content h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.modal-content p {
+  margin: 0 0 1.25rem;
+  color: #4b5563;
+  font-size: 0.92rem;
+}
+
+.modal-content .form-group {
+  margin-bottom: 1rem;
+}
+
+.modal-content .form-group label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 0.25rem;
+}
+
+.modal-content .form-group input {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+.modal-content button[type='submit'] {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.error-message {
+  color: #b91c1c;
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}

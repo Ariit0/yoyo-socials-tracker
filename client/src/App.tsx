@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
-import { getAuthToken, logout as apiLogout, setAuthToken } from './api';
+import { clearAuthExpired, getAuthToken, isAuthExpired, logout as apiLogout, setAuthToken } from './api';
 import { Payment } from './types';
+import AuthExpiredModal from './components/AuthExpiredModal';
 import DebtPage from './components/DebtPage';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoginPage from './components/LoginPage';
@@ -37,25 +38,19 @@ const queryClient = new QueryClient({
   },
 });
 
-const App: React.FC = () => {
-  const [currentRoute, setCurrentRoute] = useState<Route>(parseRoute(window.location.pathname));
-  const { socialId } = parseRegisterRoute(window.location.pathname);
-  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
-
+// ---------------------------------------------------------------------------
+// DashboardView — only rendered when authenticated; owns useDashboard() hook
+// ---------------------------------------------------------------------------
+const DashboardView: React.FC<{
+  currentRoute: Route;
+  onLogout: () => void;
+  onNavigate: (route: Route, path: string) => void;
+}> = ({ currentRoute, onLogout, onNavigate }) => {
   const dashboard = useDashboard();
-
-  useEffect(() => {
-    const onPopState = () => {
-      setCurrentRoute(parseRoute(window.location.pathname));
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
 
   // Clear stale token on mount — if the server was restarted, in-memory tokens
   // are wiped but the browser still has the old token, causing 401 errors.
   useEffect(() => {
-    if (!isAuthenticated) return;
     if (!dashboard.socialsQuery.isError) return;
     const err = dashboard.socialsQuery.error;
     const isAuthError =
@@ -67,12 +62,122 @@ const App: React.FC = () => {
 
     console.warn('Stale token detected — clearing and redirecting to login');
     setAuthToken(null);
-    setIsAuthenticated(false);
+    onLogout();
     window.history.pushState({}, '', '/');
-  }, [isAuthenticated, dashboard.socialsQuery.isError, dashboard.socialsQuery.error]);
+  }, [dashboard.socialsQuery.isError, dashboard.socialsQuery.error, onLogout]);
+
+  const navLink = (route: Route, label: string, path: string) => (
+    <button
+      type="button"
+      onClick={() => onNavigate(route, path)}
+      className={currentRoute === route ? 'primary' : ''}
+    >
+      {label}
+    </button>
+  );
+
+  const hasError =
+    dashboard.togglePaidMutation.isError ||
+    dashboard.deletePaymentMutation.isError ||
+    dashboard.deleteSocialMutation.isError ||
+    dashboard.createSocialMutation.isError ||
+    dashboard.socialsQuery.isError;
+
+  const getErrorMessage = () => {
+    if (dashboard.socialsQuery.error instanceof Error && dashboard.socialsQuery.error.message)
+      return dashboard.socialsQuery.error.message;
+    if (dashboard.togglePaidMutation.error instanceof Error && dashboard.togglePaidMutation.error.message)
+      return dashboard.togglePaidMutation.error.message;
+    if (dashboard.deletePaymentMutation.error instanceof Error && dashboard.deletePaymentMutation.error.message)
+      return dashboard.deletePaymentMutation.error.message;
+    if (dashboard.deleteSocialMutation.error instanceof Error && dashboard.deleteSocialMutation.error.message)
+      return dashboard.deleteSocialMutation.error.message;
+    if (dashboard.createSocialMutation.error instanceof Error && dashboard.createSocialMutation.error.message)
+      return dashboard.createSocialMutation.error.message;
+    return 'An error occurred';
+  };
+
+  return (
+    <div className="app-container">
+      <header className="app-header">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+          <div>
+            <h1>Badminton Social Tracker</h1>
+            <p className="app-subtitle">
+              Track who owes you for sessions, split costs by formula, or set a fixed price to see
+              potential profit.
+            </p>
+          </div>
+          <nav className="app-nav">
+            {navLink('dashboard', 'Dashboard', '/')}
+            {navLink('debt', 'Debts', '/debt')}
+            <button type="button" onClick={onLogout} style={{ marginLeft: '0.5rem' }}>
+              Logout
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      {hasError && (
+        <div className="error-banner">
+          {getErrorMessage()}
+        </div>
+      )}
+
+      {currentRoute === 'debt' ? (
+        <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
+      ) : (
+        <>
+          <OwedSummary socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
+
+          <div className="main-grid">
+            <SocialForm onCreateSocial={dashboard.createSocial} />
+            <div>
+              <SocialList
+                socials={dashboard.socials}
+                onTogglePaid={dashboard.togglePaid}
+                onDeletePayment={dashboard.deletePayment}
+                onDeleteSocial={dashboard.deleteSocial}
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// App — top-level component; no hooks called unconditionally
+// ---------------------------------------------------------------------------
+const App: React.FC = () => {
+  const [currentRoute, setCurrentRoute] = useState<Route>(parseRoute(window.location.pathname));
+  const { socialId } = parseRegisterRoute(window.location.pathname);
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
+  const [authExpired, setAuthExpired] = useState(isAuthExpired());
+
+  useEffect(() => {
+    const onPopState = () => {
+      setCurrentRoute(parseRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Watch for auth-expired flag set by the API client
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (isAuthExpired() && !authExpired) {
+        setAuthExpired(true);
+      }
+    }, 500);
+    return () => clearInterval(interval);
+  }, [authExpired]);
 
   const handleLogin = useCallback((token: string) => {
     setAuthToken(token);
+    clearAuthExpired();
+    setAuthExpired(false);
     setIsAuthenticated(true);
     setCurrentRoute('dashboard');
     window.history.pushState({}, '', '/');
@@ -103,81 +208,15 @@ const App: React.FC = () => {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  const navLink = (route: Route, label: string, path: string) => (
-    <button
-      type="button"
-      onClick={() => navigate(route, path)}
-      className={currentRoute === route ? 'primary' : ''}
-    >
-      {label}
-    </button>
-  );
-
   return (
-    <div className="app-container">
-      <header className="app-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-          <div>
-            <h1>Badminton Social Tracker</h1>
-            <p className="app-subtitle">
-              Track who owes you for sessions, split costs by formula, or set a fixed price to see
-              potential profit.
-            </p>
-          </div>
-          <nav className="app-nav">
-            {navLink('dashboard', 'Dashboard', '/')}
-            {navLink('debt', 'Debts', '/debt')}
-            <button type="button" onClick={handleLogout} style={{ marginLeft: '0.5rem' }}>
-              Logout
-            </button>
-          </nav>
-        </div>
-      </header>
-
-      {dashboard.togglePaidMutation.isError ||
-        dashboard.deletePaymentMutation.isError ||
-        dashboard.deleteSocialMutation.isError ||
-        dashboard.createSocialMutation.isError ||
-        dashboard.socialsQuery.isError ? (
-        <div className="error-banner">
-          {dashboard.socialsQuery.error instanceof Error && dashboard.socialsQuery.error.message
-            ? dashboard.socialsQuery.error.message
-            : dashboard.togglePaidMutation.error instanceof Error &&
-                dashboard.togglePaidMutation.error.message
-              ? dashboard.togglePaidMutation.error.message
-              : dashboard.deletePaymentMutation.error instanceof Error &&
-                  dashboard.deletePaymentMutation.error.message
-                ? dashboard.deletePaymentMutation.error.message
-                : dashboard.deleteSocialMutation.error instanceof Error &&
-                    dashboard.deleteSocialMutation.error.message
-                  ? dashboard.deleteSocialMutation.error.message
-                  : dashboard.createSocialMutation.error instanceof Error &&
-                      dashboard.createSocialMutation.error.message
-                    ? dashboard.createSocialMutation.error.message
-                    : 'An error occurred'}
-        </div>
-      ) : null}
-
-      {currentRoute === 'debt' ? (
-        <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
-      ) : (
-        <>
-          <OwedSummary socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
-
-          <div className="main-grid">
-            <SocialForm onCreateSocial={dashboard.createSocial} />
-            <div>
-              <SocialList
-                socials={dashboard.socials}
-                onTogglePaid={dashboard.togglePaid}
-                onDeletePayment={dashboard.deletePayment}
-                onDeleteSocial={dashboard.deleteSocial}
-              />
-            </div>
-          </div>
-        </>
-      )}
-    </div>
+    <>
+      <DashboardView
+        currentRoute={currentRoute}
+        onLogout={handleLogout}
+        onNavigate={navigate}
+      />
+      {authExpired && <AuthExpiredModal onLogin={handleLogin} />}
+    </>
   );
 };
 
