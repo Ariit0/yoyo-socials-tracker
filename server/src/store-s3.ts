@@ -1,4 +1,5 @@
-import { StoreData } from './types';
+import { StoreData } from './types.js';
+import { migrateTimestamps } from './store/store-migrate.js';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
 const REGION = process.env.REGION || 'ap-southeast-2';
@@ -20,7 +21,7 @@ async function getS3(): Promise<{
   client: any;
 }> {
   if (!_lazyS3) {
-    const sdk = require('@aws-sdk/client-s3');
+    const sdk = await import('@aws-sdk/client-s3');
     const S3Client = sdk.S3Client;
     const GetObjectCommand = sdk.GetObjectCommand;
     const PutObjectCommand = sdk.PutObjectCommand;
@@ -85,6 +86,9 @@ export async function readStore(): Promise<StoreData> {
     }
   }
 
+  /** Migrate legacy entities that lack createdUTC/updatedUTC. */
+  migrateTimestamps(socials, payments);
+
   return { socials, payments };
 }
 
@@ -102,6 +106,9 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
   const run = async (): Promise<T> => {
     const data = await readStore();
     const before = new Map(data.payments.map((p) => [p.id, p.amount]));
+
+    // Migrate legacy entities that lack createdUTC/updatedUTC (writes back on this call).
+    migrateTimestamps(data.socials, data.payments);
 
     const result = await mutator(data);
 
@@ -134,6 +141,8 @@ export async function updatePayments<T>(
 ): Promise<T> {
   const run = async (): Promise<T> => {
     const payments = await readPayments(socialId);
+    // Migrate legacy payments that lack createdUTC/updatedUTC (writes back on this call).
+    migrateTimestamps([], payments);
     const result = await mutator(payments);
     await writeJson(objectKey(socialId), payments);
     return result;

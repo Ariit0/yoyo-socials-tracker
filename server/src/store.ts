@@ -1,7 +1,11 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { Payment, Social, StoreData } from './types';
+import { fileURLToPath } from 'node:url';
+import { Payment, Social, StoreData } from './types.js';
+import { migrateTimestamps } from './store/store-migrate.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, '../../data');
 
 function socialsPath(): string {
@@ -51,6 +55,9 @@ export async function readStore(): Promise<StoreData> {
     }
   }
 
+  /** Migrate legacy entities that lack createdUTC/updatedUTC. */
+  migrateTimestamps(socials, payments);
+
   return { socials, payments };
 }
 
@@ -81,6 +88,9 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
 
     // Snapshot payment amounts before mutation for change detection.
     const before = new Map(data.payments.map((p) => [p.id, p.amount]));
+
+    // Migrate legacy entities that lack createdUTC/updatedUTC (writes back on this call).
+    migrateTimestamps(data.socials, data.payments);
 
     const result = await mutator(data);
 
@@ -116,6 +126,8 @@ export async function updatePayments<T>(
 ): Promise<T> {
   const run = async (): Promise<T> => {
     const payments = await readPayments(socialId);
+    // Migrate legacy payments that lack createdUTC/updatedUTC (writes back on this call).
+    migrateTimestamps([], payments);
     const result = await mutator(payments);
     await writeJson(paymentsPath(socialId), payments);
     return result;

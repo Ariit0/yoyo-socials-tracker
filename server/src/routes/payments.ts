@@ -1,10 +1,10 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { readStore, updateStore, updatePayments } from '../store/index';
+import { readStore, updateStore, updatePayments } from '../store/index.js';
 import {
   buildSocialSummary,
   roundCurrency,
   syncUnpaidDistributedPayments,
-} from '../utils/costCalculator';
+} from '../utils/costCalculator.js';
 
 interface PaymentsQuery {
   paid?: string;
@@ -86,6 +86,8 @@ export default async function paymentsPlugin(f: FastifyInstance) {
           target.paid = data.paid;
           target.paidAt = data.paid ? new Date().toISOString() : undefined;
         }
+
+        target.updatedUTC = new Date().toISOString();
 
         return target;
       });

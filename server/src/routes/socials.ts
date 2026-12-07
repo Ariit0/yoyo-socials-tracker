@@ -1,15 +1,15 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { readStore, updateStore, updatePayments } from '../store/index';
-import { Payment, PricingMode, Social, SocialSummary } from '../types';
+import { readStore, updateStore, updatePayments } from '../store/index.js';
+import { Payment, PricingMode, Social, SocialSummary } from '../types.js';
 import {
   buildSocialSummary,
   calculateChargePerPerson,
   resolvePricingMode,
   roundCurrency,
   syncUnpaidDistributedPayments,
-} from '../utils/costCalculator';
-import { verifyAuth } from './auth';
+} from '../utils/costCalculator.js';
+import { verifyAuth } from './auth.js';
 
 interface CreateSocialBody {
   name?: string;
@@ -162,10 +162,12 @@ export default async function socialsPlugin(f: FastifyInstance) {
           amount: defaultAmount,
           paid: false,
           createdAt: now,
+          createdUTC: now,
+          updatedUTC: now,
         }));
 
         socialPayments.push(...created);
-        syncUnpaidDistributedPayments(store.payments, social);
+        syncUnpaidDistributedPayments(socialPayments, social);
 
         return {
           status: 'ok' as const,
@@ -197,7 +199,18 @@ export default async function socialsPlugin(f: FastifyInstance) {
           store.payments.filter((p) => p.socialId === social.id)
         )
       )
-      .sort((a, b) => b.date.localeCompare(a.date));
+      .sort((a, b) => {
+        // Future-dated sessions first, past-dated sessions last
+        const today = new Date().toISOString().slice(0, 10);
+        const aIsFuture = a.date >= today;
+        const bIsFuture = b.date >= today;
+        if (aIsFuture !== bIsFuture) return bIsFuture ? 1 : -1;
+        // Within the same group: date descending (newest first)
+        const dateCmp = b.date.localeCompare(a.date);
+        if (dateCmp !== 0) return dateCmp;
+        // Same date: createdUTC descending (most recently created first)
+        return b.createdUTC.localeCompare(a.createdUTC);
+      });
     reply.send(summaries);
   });
 
@@ -217,6 +230,8 @@ export default async function socialsPlugin(f: FastifyInstance) {
     const fixedPrice =
       pricingMode === 'fixed' ? toNonNegativeNumber(data.fixedPrice, 0) : undefined;
 
+    const now = new Date().toISOString();
+
     const newSocial: Social = {
       id: uuidv4(),
       name: (data.name ?? '').trim() || 'Unnamed Social',
@@ -229,10 +244,11 @@ export default async function socialsPlugin(f: FastifyInstance) {
       durationHours: Math.max(0.5, toNonNegativeNumber(data.durationHours, 1)),
       pricingMode,
       fixedPrice,
+      createdUTC: now,
+      updatedUTC: now,
     };
 
     const chargePerPerson = calculateChargePerPerson(newSocial, names.length);
-    const now = new Date().toISOString();
     const createdPayments: Payment[] = names.map((participantName) => ({
       id: uuidv4(),
       socialId: newSocial.id,
@@ -240,6 +256,8 @@ export default async function socialsPlugin(f: FastifyInstance) {
       amount: chargePerPerson,
       paid: false,
       createdAt: now,
+      createdUTC: now,
+      updatedUTC: now,
     }));
 
     const summary = await updateStore((store) => {
@@ -299,6 +317,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
               : existing.durationHours,
           pricingMode: nextPricingMode,
           fixedPrice: nextFixedPrice,
+          updatedUTC: new Date().toISOString(),
         };
 
         store.socials[idx] = nextSocial;
@@ -377,12 +396,14 @@ export default async function socialsPlugin(f: FastifyInstance) {
           paid,
           paidAt: paid ? now : undefined,
           createdAt: now,
+          createdUTC: now,
+          updatedUTC: now,
         }));
 
         socialPayments.push(...created);
 
         if (data.amount === undefined) {
-          syncUnpaidDistributedPayments(store.payments, social);
+          syncUnpaidDistributedPayments(socialPayments, social);
         }
 
         return {
@@ -419,7 +440,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
         const idx = socialPayments.findIndex((p) => p.id === request.params.paymentId);
         if (idx === -1) return null;
         socialPayments.splice(idx, 1);
-        syncUnpaidDistributedPayments(store.payments, social);
+        syncUnpaidDistributedPayments(socialPayments, social);
         return buildSocialSummary(social, socialPayments);
       });
 

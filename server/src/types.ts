@@ -12,6 +12,8 @@ export interface Social {
   durationHours: number;
   pricingMode: PricingMode;
   fixedPrice?: number;
+  createdUTC: string; // ISO 8601 — set once at creation
+  updatedUTC: string; // ISO 8601 — updated on every mutation
 }
 
 export interface Payment {
@@ -22,6 +24,8 @@ export interface Payment {
   paid: boolean;
   paidAt?: string;
   createdAt: string;
+  createdUTC: string; // ISO 8601 — set once at creation
+  updatedUTC: string; // ISO 8601 — updated on every mutation
 }
 
 export interface SocialSummary extends Social {
