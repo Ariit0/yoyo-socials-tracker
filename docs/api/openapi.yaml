@@ -1,0 +1,679 @@
+openapi: 3.1.0
+info:
+  title: Yoyo Badminton Social Tracker API
+  description: |
+    Track badminton session costs, split expenses by distributed formula or fixed price,
+    manage attendee registrations, and record payments.
+  version: 0.1.0
+  contact:
+    name: Ariito
+    url: https://ariito.com
+
+servers:
+  - url: https://api.ariito.com/badminton
+    description: Production
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: token
+      description: In-memory token issued by /auth/login. Cleared on server restart.
+
+  schemas:
+    # ── Core types ──────────────────────────────────────────────
+
+    Social:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique session identifier
+        name:
+          type: string
+          description: Session name
+        date:
+          type: string
+          format: date
+          description: Session date in YYYY-MM-DD
+        note:
+          type: string
+          nullable: true
+        courtCostPerHour:
+          type: number
+          description: Court hire rate per hour
+        tubesCostPerSession:
+          type: number
+          description: Cost per tube
+        tubesUsed:
+          type: integer
+          minimum: 0
+          description: Number of tubes used
+        durationHours:
+          type: number
+          minimum: 0.5
+          description: Session duration in hours
+        pricingMode:
+          type: string
+          enum: [distributed, fixed]
+        fixedPrice:
+          type: number
+          nullable: true
+          description: Per-person fixed price (when pricingMode is "fixed")
+
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        socialId:
+          type: string
+          format: uuid
+        participantName:
+          type: string
+        amount:
+          type: number
+        paid:
+          type: boolean
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PricingMode:
+      type: string
+      enum: [distributed, fixed]
+
+    # ── Derived / summary types ─────────────────────────────────
+
+    SocialSummary:
+      allOf:
+        - $ref: '#/components/schemas/Social'
+        - type: object
+          properties:
+            participants:
+              type: integer
+            totalCourtCost:
+              type: number
+            totalTubesCost:
+              type: number
+            totalCost:
+              type: number
+            distributedCost:
+              type: number
+              description: Cost per person under distributed pricing
+            chargePerPerson:
+              type: number
+            projectedRevenue:
+              type: number
+            potentialProfit:
+              type: number
+            collectedAmount:
+              type: number
+            outstandingAmount:
+              type: number
+            payments:
+              type: array
+              items:
+                $ref: '#/components/schemas/Payment'
+
+    PublicSocialInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+          nullable: true
+        durationHours:
+          type: number
+        participants:
+          type: integer
+        attendees:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              paid:
+                type: boolean
+
+    # ── Request bodies ──────────────────────────────────────────
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    CreateSocialRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+        courtCostPerHour:
+          type: number
+        tubesCostPerSession:
+          type: number
+        tubesUsed:
+          type: integer
+        durationHours:
+          type: number
+        pricingMode:
+          $ref: '#/components/schemas/PricingMode'
+        fixedPrice:
+          type: number
+        participantNames:
+          type: array
+          items:
+            type: string
+
+    UpdateSocialRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+        courtCostPerHour:
+          type: number
+        tubesCostPerSession:
+          type: number
+        tubesUsed:
+          type: integer
+        durationHours:
+          type: number
+        pricingMode:
+          $ref: '#/components/schemas/PricingMode'
+        fixedPrice:
+          type: number
+        syncUnpaidAmounts:
+          type: boolean
+          description: |
+            When true, recalculates unpaid payment amounts based on updated costs
+            (only applies to distributed pricing mode).
+
+    RegisterRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+
+    AddPaymentRequest:
+      type: object
+      properties:
+        participantName:
+          type: string
+        participantNames:
+          type: array
+          items:
+            type: string
+        amount:
+          type: number
+        paid:
+          type: boolean
+
+    UpdatePaymentRequest:
+      type: object
+      properties:
+        paid:
+          type: boolean
+        amount:
+          type: number
+        participantName:
+          type: string
+
+    # ── Responses ───────────────────────────────────────────────
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+
+    PaginatedPayments:
+      type: object
+      properties:
+        totalOwed:
+          type: number
+        totalPaid:
+          type: number
+        payments:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Payment'
+              - properties:
+                  socialName:
+                    type: string
+                  socialDate:
+                    type: string
+                    format: date
+
+paths:
+  # ── Health ────────────────────────────────────────────────────
+
+  /ping:
+    get:
+      summary: Health check
+      tags: [Health]
+      responses:
+        '200':
+          description: Service is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  # ── Authentication ────────────────────────────────────────────
+
+  /auth/login:
+    post:
+      summary: Authenticate and receive a bearer token
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    description: Bearer token (24h TTL, cleared on server restart)
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      summary: Invalidate the current bearer token
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  loggedOut:
+                    type: boolean
+
+  # ── Socials ───────────────────────────────────────────────────
+
+  /socials:
+    get:
+      summary: List all social sessions (ordered by date descending)
+      tags: [Socials]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of social summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SocialSummary'
+    post:
+      summary: Create a new social session
+      tags: [Socials]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSocialRequest'
+      responses:
+        '201':
+          description: Social created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialSummary'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /socials/{id}:
+    get:
+      summary: Get a single social session with full details
+      tags: [Socials]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Social details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialSummary'
+        '404':
+          description: Social not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      summary: Update a social session
+      tags: [Socials]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSocialRequest'
+      responses:
+        '200':
+          description: Social updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialSummary'
+        '404':
+          description: Social not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Delete a social session and its payments
+      tags: [Socials]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Social deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+        '404':
+          description: Social not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /socials/{id}/public:
+    get:
+      summary: Get public social info (no auth required)
+      tags: [Socials]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Public social information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSocialInfo'
+        '404':
+          description: Social not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /socials/{id}/register:
+    post:
+      summary: Register a name for an upcoming social session
+      tags: [Socials]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Registration successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment:
+                    $ref: '#/components/schemas/Payment'
+                  social:
+                    $ref: '#/components/schemas/PublicSocialInfo'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Registration closed (event date has passed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Duplicate name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /socials/{id}/payments:
+    post:
+      summary: Add payment(s) to a social session
+      tags: [Socials]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPaymentRequest'
+      responses:
+        '201':
+          description: Payment(s) added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payment'
+                  social:
+                    $ref: '#/components/schemas/PublicSocialInfo'
+        '400':
+          description: Attendee name is required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Duplicate attendee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Payments ──────────────────────────────────────────────────
+
+  /payments:
+    get:
+      summary: List all payments with optional filters
+      tags: [Payments]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by social session ID
+        - name: paid
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Filter by payment status
+      responses:
+        '200':
+          description: Paginated payments list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPayments'
+
+  /payments/{id}:
+    patch:
+      summary: Update a payment
+      tags: [Payments]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePaymentRequest'
+      responses:
+        '200':
+          description: Payment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Delete a payment
+      tags: [Payments]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+        '404':
+          description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'

@@ -20,7 +20,9 @@ The `SuperDeveloper` role (assumed by IAM user `ariito-sdk`) has permissions to:
 - **IAM**: Create/modify roles, policies, and attach them
 - **Lambda**: Create, update, and delete Lambda functions
 - **API Gateway**: Manage API resources
+- **CloudFront**: Create/update distributions, origin access identities, and invalidations
 - **CloudWatch Logs**: Create log groups and streams
+- **ACM**: Request and manage certificates
 - **Tagging**: Tag resources across services
 
 ### Known Security Trade-offs

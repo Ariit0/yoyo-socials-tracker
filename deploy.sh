@@ -217,15 +217,26 @@ deploy_frontend() {
       fi
 
       if [ -n "$cloudfront_dist_id" ]; then
-        aws cloudfront create-invalidation \
+        info "Submitting CloudFront invalidation (ID: $cloudfront_dist_id)..."
+        if aws cloudfront create-invalidation \
           --distribution-id "$cloudfront_dist_id" \
           --paths "/*" \
           --profile "$AWS_PROFILE" \
-          --region "$AWS_REGION" \
+          --region ap-southeast-2 \
           --no-paginate \
-          --output text 2>/dev/null && \
-          log "CloudFront invalidation submitted (ID: $cloudfront_dist_id)" || \
-          warn "CloudFront invalidation failed or distribution not found."
+          --output text 2>&1 | tee /dev/stderr | grep -q "Invalidation"; then
+          log "CloudFront invalidation submitted successfully."
+        else
+          local cf_err=$?
+          if [ "$cf_err" -eq 0 ] || [ "$cf_err" -eq 254 ]; then
+            warn "CloudFront invalidation failed (exit $cf_err)."
+            warn "This usually means the IAM role lacks 'cloudfront:CreateInvalidation' permission."
+            warn "Workaround: run 'aws cloudfront create-invalidation --distribution-id $cloudfront_dist_id --paths /*' manually,"
+            warn "or add 'cloudfront:CreateInvalidation' to the SuperDeveloper role in the AWS Console."
+          else
+            warn "CloudFront invalidation unknown error (exit $cf_err)."
+          fi
+        fi
       else
         warn "CloudFront distribution ID not found in outputs — skipping invalidation."
       fi

@@ -140,6 +140,7 @@
       "Action": [
         "cloudfront:CreateCloudFrontOriginAccessIdentity",
         "cloudfront:CreateDistribution",
+        "cloudfront:CreateInvalidation",
         "cloudfront:UpdateCloudFrontOriginAccessIdentity",
         "cloudfront:UpdateDistribution",
         "cloudfront:GetCloudFrontOriginAccessIdentity",

@@ -34,6 +34,12 @@ function objectKey(name: string): string {
   return `${name}.json`;
 }
 
+/** Check if an error represents a missing S3 object (NoSuchKey). */
+function isNoSuchKey(err: unknown): boolean {
+  const e = err as Record<string, unknown>;
+  return e?.code === 'NoSuchKey' || e?.name === 'NoSuchKey';
+}
+
 async function readJson<T>(key: string): Promise<T> {
   const { GetObjectCommand, client } = await getS3();
   const { Body } = await client.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
@@ -62,7 +68,7 @@ export async function readStore(): Promise<StoreData> {
     socials = await readJson<StoreData['socials']>(objectKey('socials'));
     if (!Array.isArray(socials)) socials = [];
   } catch (err: unknown) {
-    if ((err as { code?: string })?.code === 'NoSuchKey') return { socials: [], payments: [] };
+    if (isNoSuchKey(err)) return { socials: [], payments: [] };
     throw err;
   }
 
@@ -74,7 +80,7 @@ export async function readStore(): Promise<StoreData> {
         payments.push(...filePayments);
       }
     } catch (err: unknown) {
-      if ((err as { code?: string })?.code === 'NoSuchKey') continue;
+      if (isNoSuchKey(err)) continue;
       throw err;
     }
   }
@@ -87,7 +93,7 @@ export async function readPayments(socialId: string): Promise<StoreData['payment
     const data = await readJson<StoreData['payments']>(objectKey(socialId));
     return Array.isArray(data) ? data : [];
   } catch (err: unknown) {
-    if ((err as { code?: string })?.code === 'NoSuchKey') return [];
+    if (isNoSuchKey(err)) return [];
     throw err;
   }
 }
