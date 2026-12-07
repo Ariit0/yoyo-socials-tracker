@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { addPayments, updateSocial } from '../api';
+import { updateSocial } from '../api';
 import { Payment, PricingMode, SocialSummary } from '../types';
 import { formatCurrency } from '../utils/format';
 
@@ -8,18 +8,21 @@ interface SocialListProps {
   onTogglePaid: (payment: Payment) => Promise<void>;
   onDeletePayment: (paymentId: string) => Promise<void>;
   onDeleteSocial: (socialId: string) => Promise<void>;
+  onAddAttendee: (socialId: string, name: string) => Promise<void>;
 }
 
 interface SocialDetailPanelProps {
   social: SocialSummary;
   onTogglePaid: (payment: Payment) => Promise<void>;
   onDeletePayment: (paymentId: string) => Promise<void>;
+  onAddAttendee: (socialId: string, name: string) => Promise<void>;
 }
 
 const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   social,
   onTogglePaid,
   onDeletePayment,
+  onAddAttendee,
 }) => {
   const [attendeeName, setAttendeeName] = useState('');
   const [modeDraft, setModeDraft] = useState<PricingMode>(social.pricingMode);
@@ -66,7 +69,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setBusy(true);
     setPanelError(null);
     try {
-      await addPayments(social.id, { participantName: trimmed });
+      await onAddAttendee(social.id, trimmed);
       setAttendeeName('');
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Failed to add attendee');
@@ -407,7 +410,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
 };
 
-const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial }) => {
+const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [tableError, setTableError] = useState<string | null>(null);
@@ -559,6 +562,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           social={social}
                           onTogglePaid={onTogglePaid}
                           onDeletePayment={onDeletePayment}
+                          onAddAttendee={onAddAttendee}
                         />
                       </td>
                     </tr>

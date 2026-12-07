@@ -1,5 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { listSocials, updatePayment, deletePayment, deleteSocial, createSocial } from '../api';
+import {
+  listSocials,
+  updatePayment,
+  deletePayment,
+  deleteSocial,
+  createSocial,
+  addPayments,
+} from '../api';
 import { SocialSummary, Payment } from '../types';
 
 export const SOCIALS_QUERY_KEY = ['socials'] as const;
@@ -96,6 +103,39 @@ export function useSocialMutations() {
     },
   });
 
+  const addPaymentMutation = useMutation({
+    mutationFn: ({ socialId, participantName }: { socialId: string; participantName: string }) =>
+      addPayments(socialId, { participantName }),
+    onMutate: async ({ socialId, participantName }) => {
+      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
+        | SocialSummary[]
+        | undefined;
+      const newPayment: Payment = {
+        id: `pending-${Date.now()}`,
+        socialId,
+        participantName,
+        amount: 0,
+        paid: false,
+        paidAt: undefined,
+        createdAt: new Date().toISOString(),
+      };
+      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+        old?.map((s) =>
+          s.id === socialId ? { ...s, payments: [...s.payments, newPayment] } : s
+        )
+      );
+      return { previousSocials };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previousSocials) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    },
+  });
+
   return {
     togglePaid: async (payment: Payment) => {
       await togglePaidMutation.mutateAsync({ id: payment.id, paid: !payment.paid });
@@ -109,10 +149,14 @@ export function useSocialMutations() {
     createSocial: async (payload: Parameters<typeof createSocial>[0]) => {
       await createSocialMutation.mutateAsync(payload);
     },
+    addAttendee: async (socialId: string, participantName: string) => {
+      await addPaymentMutation.mutateAsync({ socialId, participantName });
+    },
     togglePaidMutation,
     deletePaymentMutation,
     deleteSocialMutation,
     createSocialMutation,
+    addPaymentMutation,
   };
 }
 
