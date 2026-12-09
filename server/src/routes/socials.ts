@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { readStore, updateStore, updatePayments } from '../store/index.js';
+import { readStore, updateStore, updatePayments, readAttendances, updateAttendances } from '../store/index.js';
 import { Payment, PricingMode, Social, SocialSummary } from '../types.js';
 import {
   buildSocialSummary,
@@ -117,7 +117,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
       const social = store.socials.find((x) => x.id === request.params.id);
       if (!social) return reply.code(404).send({ error: 'Social not found' });
       const payments = store.payments.filter((p) => p.socialId === social.id);
-      reply.send(toPublicSocialInfo(buildSocialSummary(social, payments)));
+      reply.send(toPublicSocialInfo(buildSocialSummary(social, payments, store.attendances)));
     }
   );
 
@@ -172,9 +172,29 @@ export default async function socialsPlugin(f: FastifyInstance) {
         return {
           status: 'ok' as const,
           payments: created,
-          summary: buildSocialSummary(social, socialPayments),
+          summary: buildSocialSummary(social, socialPayments, store.attendances),
         };
       });
+
+      // Create attendance records for new attendees (outside updatePayments callback).
+      if (outcome.status === 'ok') {
+        const now = new Date().toISOString();
+        await updateAttendances((attendances) => {
+          for (const payment of outcome.payments) {
+            const existingIdx = attendances.findIndex(
+              (a) => a.paymentId === payment.id
+            );
+            if (existingIdx < 0) {
+              attendances.push({
+                paymentId: payment.id,
+                attended: false,
+                updatedUTC: now,
+              });
+            }
+          }
+          return attendances;
+        });
+      }
 
       if (outcome.status === 'conflict') {
         return reply.code(409).send({
@@ -196,7 +216,8 @@ export default async function socialsPlugin(f: FastifyInstance) {
       .map((social) =>
         buildSocialSummary(
           social,
-          store.payments.filter((p) => p.socialId === social.id)
+          store.payments.filter((p) => p.socialId === social.id),
+          store.attendances
         )
       )
       .sort((a, b) => {
@@ -219,7 +240,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
     const social = store.socials.find((x) => x.id === request.params.id);
     if (!social) return reply.code(404).send({ error: 'Social not found' });
     const payments = store.payments.filter((p) => p.socialId === social.id);
-    reply.send(buildSocialSummary(social, payments));
+    reply.send(buildSocialSummary(social, payments, store.attendances));
   });
 
   f.post('/', { preHandler: requireAuth as any }, async (request: FastifyRequest<{ Body: CreateSocialBody }>, reply: FastifyReply) => {
@@ -263,7 +284,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
     const summary = await updateStore((store) => {
       store.socials.push(newSocial);
       store.payments.push(...createdPayments);
-      return buildSocialSummary(newSocial, createdPayments);
+      return buildSocialSummary(newSocial, createdPayments, store.attendances);
     });
 
     reply.code(201).send(summary);
@@ -332,7 +353,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
           }
         }
 
-        return buildSocialSummary(nextSocial, socialPayments);
+        return buildSocialSummary(nextSocial, socialPayments, store.attendances);
       });
 
       if (!updated) return reply.code(404).send({ error: 'Social not found' });
@@ -346,6 +367,12 @@ export default async function socialsPlugin(f: FastifyInstance) {
       if (idx === -1) return false;
       store.socials.splice(idx, 1);
       store.payments = store.payments.filter((p) => p.socialId !== request.params.id);
+      const socialPaymentIds = new Set(
+        store.payments.map((p) => p.id)
+      );
+      store.attendances = store.attendances.filter(
+        (a) => socialPaymentIds.has(a.paymentId)
+      );
       return true;
     });
 
@@ -409,9 +436,29 @@ export default async function socialsPlugin(f: FastifyInstance) {
         return {
           status: 'ok' as const,
           payments: created,
-          summary: buildSocialSummary(social, socialPayments),
+          summary: buildSocialSummary(social, socialPayments, store.attendances),
         };
       });
+
+      // Create attendance records for new attendees (outside updatePayments callback).
+      if (outcome.status === 'ok') {
+        const now = new Date().toISOString();
+        await updateAttendances((attendances) => {
+          for (const payment of outcome.payments) {
+            const existingIdx = attendances.findIndex(
+              (a) => a.paymentId === payment.id
+            );
+            if (existingIdx < 0) {
+              attendances.push({
+                paymentId: payment.id,
+                attended: false,
+                updatedUTC: now,
+              });
+            }
+          }
+          return attendances;
+        });
+      }
 
       if (outcome.status === 'conflict') {
         return reply.code(409).send({
@@ -441,8 +488,19 @@ export default async function socialsPlugin(f: FastifyInstance) {
         if (idx === -1) return null;
         socialPayments.splice(idx, 1);
         syncUnpaidDistributedPayments(socialPayments, social);
-        return buildSocialSummary(social, socialPayments);
+        return buildSocialSummary(social, socialPayments, store.attendances);
       });
+
+      // Cascade delete: remove the attendance record for the deleted payment.
+      if (outcome) {
+        await updateAttendances((attendances) => {
+          const idx = attendances.findIndex(
+            (a) => a.paymentId === request.params.paymentId
+          );
+          if (idx >= 0) attendances.splice(idx, 1);
+          return attendances;
+        });
+      }
 
       if (!outcome) return reply.code(404).send({ error: 'Payment not found' });
       reply.send({ deleted: true, social: toPublicSocialInfo(outcome) });

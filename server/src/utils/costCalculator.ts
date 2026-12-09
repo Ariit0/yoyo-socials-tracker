@@ -1,4 +1,4 @@
-import { Payment, PricingMode, Social, SocialSummary } from '../types.js';
+import { Attendance, Payment, PricingMode, Social, SocialSummary } from '../types.js';
 
 /** Round a numeric value to 2 decimal places for currency display and calculations. */
 export function roundCurrency(value: number): number {
@@ -67,10 +67,16 @@ export function syncUnpaidDistributedPayments(allPayments: Payment[], social: So
 }
 
 /** Build a full cost, profit, and payment summary for a social session. */
-export function buildSocialSummary(social: Social, payments: Payment[]): SocialSummary {
+export function buildSocialSummary(
+  social: Social,
+  payments: Payment[],
+  attendances: Attendance[] = []
+): SocialSummary {
   const pricingMode = resolvePricingMode(social);
   const normalizedSocial: Social = { ...social, pricingMode };
   const participants = payments.length;
+  const paymentIds = new Set(payments.map((p) => p.id));
+  const attendedCount = attendances.filter((a) => a.attended && paymentIds.has(a.paymentId)).length;
   const totalCourtCost = calculateCourtCost(normalizedSocial);
   const totalTubesCost = calculateTubesCost(normalizedSocial);
   const totalCost = roundCurrency(totalCourtCost + totalTubesCost);
@@ -97,6 +103,7 @@ export function buildSocialSummary(social: Social, payments: Payment[]): SocialS
   return {
     ...normalizedSocial,
     participants,
+    attendedCount,
     totalCourtCost,
     totalTubesCost,
     totalCost,
