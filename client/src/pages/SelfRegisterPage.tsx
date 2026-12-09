@@ -143,7 +143,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
 
     setSubmitting(true);
     setError(null);
-    setRegisteredMessage(null);
     try {
       const finalName = findUniqueName(trimmed, social.attendees);
       await registerWithRetry(finalName, 0);
