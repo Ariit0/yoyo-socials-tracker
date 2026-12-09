@@ -17,6 +17,7 @@ interface SocialListProps {
   onDeleteSocial: (socialId: string) => Promise<void>;
   onAddAttendee: (socialId: string, name: string) => Promise<void>;
   onUpdateSocial: (socialId: string, payload: UpdateSocialInput) => Promise<void>;
+  onToggleAttendance: (paymentId: string, attended: boolean) => Promise<void>;
 }
 
 interface SocialDetailPanelProps {
@@ -25,6 +26,7 @@ interface SocialDetailPanelProps {
   onDeletePayment: (paymentId: string) => Promise<void>;
   onAddAttendee: (socialId: string, name: string) => Promise<void>;
   onUpdateSocial: (socialId: string, payload: UpdateSocialInput) => Promise<void>;
+  onToggleAttendance: (paymentId: string, attended: boolean) => Promise<void>;
 }
 
 const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
@@ -33,8 +35,10 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   onDeletePayment,
   onAddAttendee,
   onUpdateSocial,
+  onToggleAttendance,
 }) => {
   const [attendeeName, setAttendeeName] = useState('');
+  const [attendedPayments, setAttendedPayments] = useState<Set<string>>(new Set());
   const [modeDraft, setModeDraft] = useState<PricingMode>(social.pricingMode);
   const [fixedPriceDraft, setFixedPriceDraft] = useState<string>(
     String(social.fixedPrice ?? social.distributedCost)
@@ -163,6 +167,33 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setTubesUsedDraft(String(social.tubesUsed));
     setSyncUnpaidBreakdown(true);
     setEditingCostBreakdown(false);
+  };
+
+  const handleToggleAttendance = async (paymentId: string, currentAttended: boolean) => {
+    const newAttended = !currentAttended;
+    setAttendedPayments((prev) => {
+      const next = new Set(prev);
+      if (newAttended) {
+        next.add(paymentId);
+      } else {
+        next.delete(paymentId);
+      }
+      return next;
+    });
+    try {
+      await onToggleAttendance(paymentId, newAttended);
+    } catch {
+      // Rollback on error — refresh will happen via invalidation
+      setAttendedPayments((prev) => {
+        const next = new Set(prev);
+        if (newAttended) {
+          next.delete(paymentId);
+        } else {
+          next.add(paymentId);
+        }
+        return next;
+      });
+    }
   };
 
   const costBreakdownDirty =
@@ -411,6 +442,16 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     </span>
                   </Button>
                   <Button
+                    variant="icon"
+                    title={attendedPayments.has(payment.id) ? 'Mark absent' : 'Mark present'}
+                    onClick={() => handleToggleAttendance(payment.id, attendedPayments.has(payment.id))}
+                    disabled={busy}
+                  >
+                    <span className="material-symbols-outlined">
+                      {attendedPayments.has(payment.id) ? 'person_check' : 'person'}
+                    </span>
+                  </Button>
+                  <Button
                     variant="iconDanger"
                     title="Remove attendee"
                     onClick={() => onDeletePayment(payment.id)}
@@ -428,7 +469,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
 };
 
-const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial }) => {
+const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial, onToggleAttendance }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -581,6 +622,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           onDeletePayment={onDeletePayment}
                           onAddAttendee={onAddAttendee}
                           onUpdateSocial={onUpdateSocial}
+                          onToggleAttendance={onToggleAttendance}
                         />
                       </td>
                     </tr>
