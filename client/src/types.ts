@@ -1,5 +1,11 @@
 export type PricingMode = 'distributed' | 'fixed';
 
+export interface Attendance {
+  paymentId: string;
+  attended: boolean;
+  updatedUTC: string;
+}
+
 export interface Payment {
   id: string;
   socialId: string;
@@ -16,6 +22,7 @@ export interface SocialSummary {
   date: string;
   note?: string;
   participants: number;
+  attendedCount: number;
   courtCostPerHour: number;
   tubesCostPerSession: number;
   tubesUsed: number;

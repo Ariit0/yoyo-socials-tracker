@@ -16,6 +16,12 @@ export interface Social {
   updatedUTC: string; // ISO 8601 — updated on every mutation
 }
 
+export interface Attendance {
+  paymentId: string;
+  attended: boolean;
+  updatedUTC: string; // ISO 8601 — updated on every mutation
+}
+
 export interface Payment {
   id: string;
   socialId: string;
@@ -30,6 +36,7 @@ export interface Payment {
 
 export interface SocialSummary extends Social {
   participants: number;
+  attendedCount: number;
   totalCourtCost: number;
   totalTubesCost: number;
   totalCost: number;
@@ -45,4 +52,5 @@ export interface SocialSummary extends Social {
 export interface StoreData {
   socials: Social[];
   payments: Payment[];
+  attendances: Attendance[];
 }
