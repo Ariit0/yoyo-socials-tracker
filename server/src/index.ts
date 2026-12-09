@@ -4,6 +4,7 @@ import socialRouter from './routes/socials.js';
 import paymentRouter from './routes/payments.js';
 import authRouter from './routes/auth.js';
 import pingRouter from './routes/ping.js';
+import attendanceRouter from './routes/attendance.js';
 
 console.log('[index] module loaded, creating app...', { memory: process.memoryUsage() });
 
@@ -21,6 +22,7 @@ export function createApp() {
   app.register(authRouter, { prefix: '/badminton/auth' });
   app.register(socialRouter, { prefix: '/badminton/socials' });
   app.register(paymentRouter, { prefix: '/badminton/payments' });
+  app.register(attendanceRouter, { prefix: '/badminton/attendances' });
 
   return app;
 }
