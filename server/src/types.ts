@@ -14,6 +14,7 @@ export interface Social {
   fixedPrice?: number;
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
+  deletedUTC?: string | null; // ISO 8601 — set on soft delete
 }
 
 export interface Attendance {

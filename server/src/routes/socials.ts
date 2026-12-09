@@ -27,6 +27,7 @@ interface CreateSocialBody {
 
 interface UpdateSocialBody extends CreateSocialBody {
   syncUnpaidAmounts?: boolean;
+  deletedUTC?: string | null; // ISO 8601 — set to soft-delete, null to un-delete
 }
 
 interface AddPaymentBody {
@@ -115,7 +116,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
     async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const store = await readStore();
       const social = store.socials.find((x) => x.id === request.params.id);
-      if (!social) return reply.code(404).send({ error: 'Social not found' });
+      if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
       const payments = store.payments.filter((p) => p.socialId === social.id);
       reply.send(toPublicSocialInfo(buildSocialSummary(social, payments, store.attendances)));
     }
@@ -134,7 +135,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
 
       const store = await readStore();
       const social = store.socials.find((s) => s.id === request.params.id);
-      if (!social) return reply.code(404).send({ error: 'Social not found' });
+      if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
 
       const today = getTodayInTimezone(social.timezone);
       if (social.date < today) {
@@ -213,6 +214,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
   f.get('/', { preHandler: requireAuth as any }, async (_request: FastifyRequest, reply: FastifyReply) => {
     const store = await readStore();
     const summaries = store.socials
+      .filter((s) => !s.deletedUTC)
       .map((social) =>
         buildSocialSummary(
           social,
@@ -238,7 +240,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
   f.get('/:id', { preHandler: requireAuth as any }, async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
     const store = await readStore();
     const social = store.socials.find((x) => x.id === request.params.id);
-    if (!social) return reply.code(404).send({ error: 'Social not found' });
+    if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
     const payments = store.payments.filter((p) => p.socialId === social.id);
     reply.send(buildSocialSummary(social, payments, store.attendances));
   });
@@ -297,6 +299,49 @@ export default async function socialsPlugin(f: FastifyInstance) {
       reply: FastifyReply
     ) => {
       const data = request.body ?? {};
+
+      // ── Soft-delete / un-delete ──────────────────────────────────
+      // PATCH with `deletedUTC` set (any value) toggles the deleted state.
+      // This uses PATCH (not DELETE) because the resource still exists
+      // — only its `deletedUTC` field changes. See BACKEND_STANDARDS.md.
+      if ('deletedUTC' in data) {
+        const store = await readStore();
+        const social = store.socials.find((s) => s.id === request.params.id);
+        if (!social) return reply.code(404).send({ error: 'Social not found' });
+
+        // Un-delete: clear deletedUTC
+        if (data.deletedUTC === null) {
+          if (!social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
+          const updated = await updateStore((store) => {
+            const idx = store.socials.findIndex((s) => s.id === request.params.id);
+            if (idx === -1) return null;
+            store.socials[idx] = { ...store.socials[idx], deletedUTC: null };
+            return store.socials[idx];
+          });
+          if (!updated) return reply.code(404).send({ error: 'Social not found' });
+          return reply.send({ deleted: true });
+        }
+
+        // Soft-delete: set deletedUTC
+        if (social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
+
+        const hasPayments = store.payments.some((p) => p.socialId === request.params.id);
+        if (hasPayments) {
+          return reply.code(409).send({ error: 'Cannot delete session with attendees' });
+        }
+
+        const updated = await updateStore((store) => {
+          const idx = store.socials.findIndex((s) => s.id === request.params.id);
+          if (idx === -1) return null;
+          store.socials[idx] = { ...store.socials[idx], deletedUTC: data.deletedUTC };
+          return store.socials[idx];
+        });
+
+        if (!updated) return reply.code(404).send({ error: 'Social not found' });
+        return reply.send({ deleted: true });
+      }
+
+      // ── Normal update ────────────────────────────────────────────
       const updated = await updateStore((store) => {
         const idx = store.socials.findIndex((s) => s.id === request.params.id);
         if (idx === -1) return null;
@@ -360,34 +405,6 @@ export default async function socialsPlugin(f: FastifyInstance) {
       reply.send(updated);
     }
   );
-
-  f.delete('/:id', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-    const store = await readStore();
-    const social = store.socials.find((s) => s.id === request.params.id);
-    if (!social) return reply.code(404).send({ error: 'Social not found' });
-
-    const hasPayments = store.payments.some((p) => p.socialId === request.params.id);
-    if (hasPayments) {
-      return reply.code(409).send({ error: 'Cannot delete session with attendees' });
-    }
-
-    const deleted = await updateStore((store) => {
-      const idx = store.socials.findIndex((s) => s.id === request.params.id);
-      if (idx === -1) return false;
-      store.socials.splice(idx, 1);
-      store.payments = store.payments.filter((p) => p.socialId !== request.params.id);
-      const socialPaymentIds = new Set(
-        store.payments.map((p) => p.id)
-      );
-      store.attendances = store.attendances.filter(
-        (a) => socialPaymentIds.has(a.paymentId)
-      );
-      return true;
-    });
-
-    if (!deleted) return reply.code(404).send({ error: 'Social not found' });
-    reply.send({ deleted: true });
-  });
 
   f.post(
     '/:id/payments',

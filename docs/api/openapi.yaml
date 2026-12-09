@@ -62,6 +62,11 @@ components:
           type: number
           nullable: true
           description: Per-person fixed price (when pricingMode is "fixed")
+        deletedUTC:
+          type: string
+          format: date-time
+          nullable: true
+          description: ISO 8601 timestamp set when the social is soft-deleted. Null for active socials.
 
     Payment:
       type: object
@@ -222,6 +227,14 @@ components:
           description: |
             When true, recalculates unpaid payment amounts based on updated costs
             (only applies to distributed pricing mode).
+        deletedUTC:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When set to a non-null value, soft-deletes the social session.
+            Use PATCH with this field instead of DELETE — the resource still
+            exists, only its `deletedUTC` field changes. See BACKEND_STANDARDS.md.
 
     RegisterRequest:
       type: object
@@ -422,7 +435,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
     patch:
-      summary: Update a social session
+      summary: Update a social session or soft-delete it
       tags: [Socials]
       security:
         - bearerAuth: []
@@ -451,29 +464,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-    delete:
-      summary: Delete a social session and its payments
-      tags: [Socials]
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Social deleted
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  deleted:
-                    type: boolean
-        '404':
-          description: Social not found
+        '409':
+          description: Cannot soft-delete a session with attendees
           content:
             application/json:
               schema:

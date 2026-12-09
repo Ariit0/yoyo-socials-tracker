@@ -5,6 +5,10 @@
 1. [Entity Lifecycle Timestamps](#entity-lifecycle-timestamps)
 2. [Type Definitions](#type-definitions)
 3. [Route Patterns](#route-patterns)
+   - [Auth](#auth)
+   - [Naming](#naming)
+   - [Response Format](#response-format)
+   - [Soft-Delete](#soft-delete)
 4. [Store Patterns](#store-patterns)
 5. [Error Handling](#error-handling)
 
@@ -101,6 +105,37 @@ Types are defined once in `server/src/types.ts` and duplicated on the client.
 - Success: `{ data }` or direct entity/summary.
 - Errors: `{ error: string }` with appropriate HTTP status code.
 - Use `reply.code(N).send(...)` consistently.
+
+### Soft-Delete
+
+**Always use PATCH to soft-delete — never DELETE.**
+
+When an entity should be removable but restorable (e.g. social sessions), mark it with a `deletedUTC` field instead of removing it from storage. The endpoint must be `PATCH /:id` with `deletedUTC` set in the request body, **not** `DELETE /:id`.
+
+**Why PATCH, not DELETE?**
+
+| Aspect | DELETE | PATCH |
+|--------|--------|-------|
+| Semantics | "Remove this resource entirely" | "Partially update this resource" |
+| REST accuracy | Violated — resource still exists | Correct — only one field changes |
+| Intent clarity | Misleading — implies permanent removal | Clear — resource persists |
+| Future extensibility | N/A | Can add more fields (`deletedBy`, etc.) |
+
+**How it works:**
+
+1. **Request:** `PATCH /socials/:id` with body `{ deletedUTC: "2026-12-10T12:00:00.000Z" }`
+2. **Backend:** Sets `deletedUTC` on the entity, returns `{ deleted: true }`
+3. **GET endpoints:** Filter out entities where `deletedUTC` is set
+4. **Frontend:** Optimistically sets `deletedUTC` in the cache; undo clears it back to `null`
+5. **Cleanup:** A separate script (run periodically) permanently removes soft-deleted entities and their related data
+
+**Rules:**
+
+- Soft-delete uses `PATCH /:id` with `{ deletedUTC: "<ISO 8601>" }` in the body.
+- The `deletedUTC` field is `string \| null` on the entity type.
+- All GET/list endpoints must filter `deletedUTC != null`.
+- Public endpoints must also reject soft-deleted entities (return 404).
+- A separate cleanup process permanently removes soft-deleted records.
 
 ---
 

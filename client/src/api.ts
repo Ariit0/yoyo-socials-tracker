@@ -119,8 +119,11 @@ export function updateSocial(id: string, payload: UpdateSocialInput): Promise<So
   return fetchJson<SocialSummary>(`/badminton/socials/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
-export function deleteSocial(id: string): Promise<{ deleted: boolean }> {
-  return fetchJson<{ deleted: boolean }>(`/badminton/socials/${id}`, { method: 'DELETE' });
+export function softDeleteSocial(id: string, deletedUTC: string | null): Promise<{ deleted: boolean }> {
+  return fetchJson<{ deleted: boolean }>(`/badminton/socials/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ deletedUTC }),
+  });
 }
 
 export function addPayments(

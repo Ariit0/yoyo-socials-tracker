@@ -3,7 +3,7 @@ import {
   listSocials,
   updatePayment,
   deletePayment,
-  deleteSocial,
+  softDeleteSocial,
   createSocial,
   addPayments,
   updateSocial,
@@ -93,33 +93,50 @@ export function useSocialMutations() {
   });
 
   const deleteSocialMutation = useMutation({
-    mutationFn: (socialId: string) => deleteSocial(socialId),
+    mutationFn: (socialId: string) =>
+      softDeleteSocial(socialId, new Date().toISOString()),
     onMutate: async (socialId) => {
+      // Cancel any outgoing refetches so they don't overwrite our optimistic change.
+      await queryClient.cancelQueries({ queryKey: SOCIALS_QUERY_KEY });
       const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
         | SocialSummary[]
         | undefined;
+      // Optimistically remove the social from the list.
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
         (old || []).filter((s) => s.id !== socialId)
       );
-      // Show toast with undo for the optimistic delete.
-      const previousState = previousSocials;
-      addToast({
-        message: 'Session deleted',
-        undoLabel: 'Undo',
-        variant: 'info',
-        onUndo: () => {
-          queryClient.setQueryData(SOCIALS_QUERY_KEY, previousState);
-        },
-      });
       return { previousSocials };
     },
     onError: (_err, _vars, ctx) => {
+      // Rollback on error.
       if (ctx?.previousSocials) {
         queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
       }
     },
-    onSettled: () => {
+    onSettled: (data, error, socialId, ctx) => {
+      // Invalidate to sync with server state.
       void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+
+      // Show undo toast after the refetch, so the social is already gone
+      // from the cache and the undo callback can find it.
+      if (!error && ctx?.previousSocials) {
+        const deletedSocial = ctx.previousSocials.find((s) => s.id === socialId);
+        if (deletedSocial) {
+          addToast({
+            message: 'Session deleted',
+            undoLabel: 'Undo',
+            variant: 'info',
+            onUndo: () => {
+              // Undo calls the API to clear `deletedUTC` on the server,
+              // then invalidates to refetch and bring the social back.
+              void queryClient.cancelQueries({ queryKey: SOCIALS_QUERY_KEY });
+              void softDeleteSocial(socialId, null).then(() => {
+                void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+              });
+            },
+          });
+        }
+      }
     },
   });
 

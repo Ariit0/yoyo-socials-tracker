@@ -31,6 +31,7 @@ export interface SocialSummary {
   fixedPrice?: number;
   createdUTC: string;
   updatedUTC: string;
+  deletedUTC?: string | null;
   totalCourtCost: number;
   totalTubesCost: number;
   totalCost: number;
