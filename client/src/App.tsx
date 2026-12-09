@@ -15,6 +15,7 @@ import SocialList from './components/organisms/SocialList';
 import Typography from './components/atoms/Typography';
 import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
+import { ToastProvider } from './contexts/ToastStore';
 
 type Route = 'dashboard' | 'debt' | 'register' | 'login';
 
@@ -237,7 +238,9 @@ const App: React.FC = () => {
 const Root: React.FC = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <ToastProvider>
+        <App />
+      </ToastProvider>
     </QueryClientProvider>
   </ErrorBoundary>
 );

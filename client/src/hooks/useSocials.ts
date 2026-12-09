@@ -10,6 +10,7 @@ import {
   toggleAttendance,
 } from '../api';
 import { SocialSummary, Payment, UpdateSocialInput } from '../types';
+import { addToast } from '../contexts/ToastStore';
 
 export const SOCIALS_QUERY_KEY = ['socials'] as const;
 
@@ -65,6 +66,16 @@ export function useSocialMutations() {
           payments: s.payments.filter((p) => p.id !== paymentId),
         }))
       );
+      // Show toast with undo for the optimistic delete.
+      const previousState = previousSocials;
+      addToast({
+        message: 'Attendee removed',
+        undoLabel: 'Undo',
+        variant: 'info',
+        onUndo: () => {
+          queryClient.setQueryData(SOCIALS_QUERY_KEY, previousState);
+        },
+      });
       return { previousSocials };
     },
     onError: (_err, _vars, ctx) => {
@@ -72,15 +83,12 @@ export function useSocialMutations() {
         queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
       }
     },
-    onSettled: (data) => {
-      // Replace optimistic data with the actual server response so recalculated
-      // totals (distributedCost, chargePerPerson, etc.) are correct.
-      // No refetch needed — this is seamless.
-      if (data?.social) {
-        queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-          (old || []).map((s) => (s.id === data.social!.id ? data.social! : s))
-        );
-      }
+    onSettled: () => {
+      // Invalidate to refetch from server so recalculated totals are correct.
+      // We avoid manual setQueryData replacement because the server's social
+      // object may still contain the deleted payment, overwriting the
+      // optimistic removal.
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
     },
   });
 
@@ -93,6 +101,16 @@ export function useSocialMutations() {
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
         (old || []).filter((s) => s.id !== socialId)
       );
+      // Show toast with undo for the optimistic delete.
+      const previousState = previousSocials;
+      addToast({
+        message: 'Session deleted',
+        undoLabel: 'Undo',
+        variant: 'info',
+        onUndo: () => {
+          queryClient.setQueryData(SOCIALS_QUERY_KEY, previousState);
+        },
+      });
       return { previousSocials };
     },
     onError: (_err, _vars, ctx) => {
