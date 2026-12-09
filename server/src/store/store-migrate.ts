@@ -24,5 +24,9 @@ export function migrateTimestamps(socials: Social[], payments: Payment[]): void 
     if (!payment.updatedUTC) {
       payment.updatedUTC = payment.createdUTC;
     }
+    // Backfill version for legacy payments (added for optimistic locking).
+    if (payment.version === undefined || payment.version === null) {
+      payment.version = 1;
+    }
   }
 }

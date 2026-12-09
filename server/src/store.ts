@@ -94,18 +94,54 @@ export async function readPayments(socialId: string): Promise<Payment[]> {
  * written back.  Mutations to payments (e.g. syncUnpaidDistributedPayments
  * which adjusts amounts in-place) are detected by comparing payment amounts
  * before/after and writing only the affected social files.
+ *
+ * Optimistic locking: snapshots payment versions before the mutator, verifies
+ * them before writing. If any version has changed (concurrent mutation),
+ * retries the entire read-mutate-write cycle (up to 3 attempts).
  */
 export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T>): Promise<T> {
-  const run = async (): Promise<T> => {
+  const MAX_RETRIES = 3;
+
+  const run = async (attempt: number): Promise<T> => {
     const data = await readStore();
 
-    // Snapshot payment amounts before mutation for change detection.
-    const before = new Map(data.payments.map((p) => [p.id, p.amount]));
+    // Snapshot payment versions before mutation for change detection.
+    const beforeAmounts = new Map(data.payments.map((p) => [p.id, p.amount]));
+    const beforeVersions = new Map(data.payments.map((p) => [p.id, p.version]));
 
     // Migrate legacy entities that lack createdUTC/updatedUTC (writes back on this call).
     migrateTimestamps(data.socials, data.payments);
 
     const result = await mutator(data);
+
+    // Verify versions haven't changed for payments that will be written back.
+    const changedSocials = new Set<string>();
+    for (const payment of data.payments) {
+      if (beforeAmounts.get(payment.id) !== payment.amount) {
+        changedSocials.add(payment.socialId);
+      }
+    }
+
+    // Check versions only for payments that are being written (amount changed).
+    for (const payment of data.payments) {
+      if (changedSocials.has(payment.socialId)) {
+        const expectedVersion = beforeVersions.get(payment.id);
+        if (expectedVersion !== undefined && payment.version !== expectedVersion) {
+          // Version changed — concurrent mutation detected.
+          if (attempt < MAX_RETRIES) {
+            return run(attempt + 1);
+          }
+          throw new Error(`Optimistic lock conflict after ${MAX_RETRIES} retries (payment: ${payment.id})`);
+        }
+      }
+    }
+
+    // Bump version for every payment in changed socials (right before write).
+    for (const payment of data.payments) {
+      if (changedSocials.has(payment.socialId)) {
+        payment.version = (payment.version ?? 0) + 1;
+      }
+    }
 
     // Write updated socials list.
     await writeJson(socialsPath(), data.socials);
@@ -114,12 +150,6 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
     await writeJson(attendancesPath(), data.attendances);
 
     // Persist any payment changes made in-place by the mutator.
-    const changedSocials = new Set<string>();
-    for (const payment of data.payments) {
-      if (before.get(payment.id) !== payment.amount) {
-        changedSocials.add(payment.socialId);
-      }
-    }
     await Promise.all(
       [...changedSocials].map((socialId) => {
         const socialPayments = data.payments.filter((p) => p.socialId === socialId);
@@ -130,7 +160,9 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
     return result;
   };
 
-  const next = writeQueue.then(run, run);
+  const next = writeQueue.then(() => run(0), (err) => {
+    throw err;
+  });
   writeQueue = next.then(() => undefined, () => undefined);
   return next;
 }
@@ -145,6 +177,10 @@ export async function updatePayments<T>(
     // Migrate legacy payments that lack createdUTC/updatedUTC (writes back on this call).
     migrateTimestamps([], payments);
     const result = await mutator(payments);
+    // Bump version for all payments in this social (right before write).
+    for (const payment of payments) {
+      payment.version = (payment.version ?? 0) + 1;
+    }
     await writeJson(paymentsPath(socialId), payments);
     return result;
   };

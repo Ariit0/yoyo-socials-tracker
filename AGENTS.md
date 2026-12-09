@@ -83,6 +83,17 @@ All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
 Auth: bearer token (24h TTL, in-memory, cleared on restart). Public routes: `/socials/:id/public`, `/socials/:id/register`.
 
+### Storage Architecture
+
+Full details: `docs/architecture/storage.md`
+
+- **Dev**: JSON files in `data/` directory
+- **Prod**: S3 JSON objects (`socials.json`, `{socialId}.json`, `attendances.json`)
+- **Interface**: Abstract store (`server/src/store/index.ts`) — routes are backend-agnostic
+- **Target**: DynamoDB (planned) — flat items, no nesting. Migration path documented in storage architecture doc.
+- **Concurrency**: Optimistic locking via `Payment.version` field in `updateStore` (retry loop, up to 3 attempts)
+- **Why not DynamoDB yet**: Cost is negligible (~$1-5/mo) but not worth the infra complexity for a personal app with one admin. Revisit when multi-account support is needed.
+
 ## Project-specific gotchas
 
 ### Never deploy without explicit permission
