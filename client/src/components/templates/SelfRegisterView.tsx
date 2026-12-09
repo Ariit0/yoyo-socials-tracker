@@ -243,19 +243,24 @@ const AddToCalendarButton: React.FC<{ social: PublicSocialInfo; compact?: boolea
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        title="Add to Calendar"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          color: '#4285f4',
+          gap: '4px',
+          padding: '4px 10px',
+          borderRadius: '20px',
+          background: '#4285f4',
+          color: '#fff',
           textDecoration: 'none',
-          padding: '2px',
-          borderRadius: '4px',
+          fontSize: '0.78rem',
+          fontWeight: 600,
+          whiteSpace: 'nowrap',
         }}
       >
-        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
           calendar_add_on
         </span>
+        Add to Calendar
       </a>
     );
   }
