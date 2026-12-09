@@ -27,6 +27,29 @@ function getWaitlistCount(attendees: PublicSocialInfo['attendees']): number {
   return attendees.filter((a) => a.waitlistPosition != null).length;
 }
 
+function formatTime(t: string): string {
+  const [h, m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hour = h % 12 || 12;
+  return `${hour}:${m.toString().padStart(2, '0')} ${ampm}`;
+}
+
+function formatSocialDateTime(date: string, startTime?: string, endTime?: string): string {
+  const d = new Date(date + 'T00:00:00');
+  const dateStr = d.toLocaleDateString('en-AU', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  if (startTime && endTime) {
+    return `${dateStr}, ${formatTime(startTime)} - ${formatTime(endTime)}`;
+  }
+
+  return dateStr;
+}
+
 const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   social,
   loading,
@@ -59,14 +82,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
           <div>
             <Typography variant="h1" spacing="xs" style={{ fontSize: '1.5rem' }}>{social.name}</Typography>
             <div className="social-meta">
-              {social.date}
-              {social.startTime && (
-                <>
-                  {' • '}
-                  {social.startTime}
-                  {social.endTime ? ` - ${social.endTime}` : ''}
-                </>
-              )}
+              {formatSocialDateTime(social.date, social.startTime, social.endTime)}
               {' • '}{social.durationHours}h • {social.attendees.length} registered
             </div>
           </div>
