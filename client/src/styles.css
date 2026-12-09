@@ -1327,3 +1327,31 @@ button.danger-outline:hover:not(:disabled) {
 .radio-select-option:has(input[type='radio']:checked) {
   background: var(--color-bg-info);
 }
+
+@media (max-width: 640px) {
+  .socials-table {
+    font-size: 0.8rem;
+  }
+
+  .socials-table th,
+  .socials-table td {
+    padding: 0.5rem 0.4rem;
+  }
+
+  .socials-table th:nth-child(1),
+  .socials-table td:nth-child(1) {
+    max-width: 90px;
+    min-width: 90px;
+  }
+
+  .socials-table th:nth-child(3),
+  .socials-table td:nth-child(3),
+  .socials-table th:nth-child(4),
+  .socials-table td:nth-child(4),
+  .socials-table th:nth-child(5),
+  .socials-table td:nth-child(5),
+  .socials-table th:nth-child(7),
+  .socials-table td:nth-child(7) {
+    white-space: nowrap;
+  }
+}
