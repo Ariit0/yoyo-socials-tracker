@@ -25,7 +25,7 @@ cd ../server && npx tsc --noEmit
 
 # Local dev (two terminals)
 cd server && npm run dev          # → http://localhost:4000
-cd client && npm run dev          # → http://localhost:5173 (proxies /socials, /payments to :4000)
+cd client && npm run dev          # → http://localhost:5173 (proxies /socials, /payments, /attendances to :4000)
 
 # Production builds
 cd client && npm run build        # → client/dist/
@@ -148,7 +148,19 @@ Local dev stores data as JSON files in the project-root `data/` directory (`soci
 
 ### Vite proxy
 
-Dev server on port 5173 proxies `/socials` and `/payments` to `localhost:4000`. No `/badminton/` prefix needed in the browser during development.
+Dev server on port 5173 proxies `/socials`, `/payments`, and `/attendances` to `localhost:4000`. No `/badminton/` prefix needed in the browser during development.
+
+**When adding new backend routes:** Always add a matching proxy entry in `client/vite.config.ts`. Without it, requests from the dev frontend won't reach the local server and will return 404.
+
+```ts
+// client/vite.config.ts — add every new /badminton/* route here
+proxy: {
+  '/badminton/auth': 'http://localhost:4000',
+  '/badminton/socials': 'http://localhost:4000',
+  '/badminton/payments': 'http://localhost:4000',
+  '/badminton/attendances': 'http://localhost:4000',
+},
+```
 
 ## Deployment
 

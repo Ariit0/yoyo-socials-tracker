@@ -274,6 +274,16 @@ Use React Context (`contexts/ErrorStore.ts`) sparingly — only for cross-cuttin
 - Use `clearAuthExpired()` to reset the auth flag after re-login
 - Use dynamic `import('../../api')` inside molecules when API calls are needed (e.g., `AuthExpiredModal`)
 
+### Vite Dev Proxy
+
+Every new `/badminton/*` backend route must have a matching proxy entry in `client/vite.config.ts`. Without it, requests from the Vite dev server will return 404 instead of being forwarded to `localhost:4000`.
+
+**Checklist when adding a new backend route:**
+1. Register the route in `server/src/index.ts` (if not already done by the route file)
+2. Add the proxy path to `client/vite.config.ts`
+3. Update `AGENTS.md` → "Vite proxy" section to reflect the new paths
+4. Update the quick commands comment in `AGENTS.md` if listing proxy paths
+
 ---
 
 ## Code Style
