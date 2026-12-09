@@ -588,15 +588,24 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                     onClick={() => toggleExpand(social.id)}
                   >
                     <td>
-                      <strong>{social.name}</strong>
-                      <div className="social-meta">
-                        {social.date}
+                      <div style={{ maxWidth: '220px' }}>
+                        <strong
+                          style={{
+                            display: 'block',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={social.name}
+                        >
+                          {social.name}
+                        </strong>
+                        <div className="social-meta">{social.date}</div>
                         {social.startTime && (
-                          <>
-                            {' • '}
+                          <div className="social-meta">
                             {social.startTime}
                             {social.endTime ? ` - ${social.endTime}` : ''}
-                          </>
+                          </div>
                         )}
                       </div>
                     </td>
