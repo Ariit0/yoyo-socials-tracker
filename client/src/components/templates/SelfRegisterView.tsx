@@ -47,7 +47,7 @@ function formatSocialDateTime(date: string, startTime?: string, endTime?: string
   const month = d.toLocaleDateString('en-AU', { month: 'long' });
   const year = d.getFullYear();
 
-  const dateStr = `${weekday} ${day}, ${month} ${year}`;
+  const dateStr = `${weekday}, ${day} ${month} ${year}`;
 
   if (startTime && endTime) {
     return `${dateStr}, ${formatTime(startTime)} - ${formatTime(endTime)}`;
