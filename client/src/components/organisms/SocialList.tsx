@@ -588,7 +588,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                     onClick={() => toggleExpand(social.id)}
                   >
                     <td>
-                      <div>
+                      <div style={{ maxWidth: '120px' }}>
                         <strong
                           style={{
                             display: 'block',
