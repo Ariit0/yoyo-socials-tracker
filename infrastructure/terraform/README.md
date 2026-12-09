@@ -5,18 +5,18 @@ This folder contains the Terraform configuration for provisioning the Yoyo Badmi
 ## Resources Provisioned
 
 1. **S3 Buckets**
-   - **Data bucket** (`yoyo-social-data`) – Private bucket for storing JSON data, with versioning enabled.
-   - **Frontend bucket** (`yoyo-social-s3-website`) – Public static website hosting for the frontend, with CORS and versioning enabled.
+   - **Data bucket** (`yoyo-social-data`) - Private bucket for storing JSON data, with versioning enabled.
+   - **Frontend bucket** (`yoyo-social-s3-website`) - Public static website hosting for the frontend, with CORS and versioning enabled.
 
-2. **Route 53** – CNAME record pointing `socials.ariito.com` to the S3 frontend bucket.
+2. **Route 53** - CNAME record pointing `socials.ariito.com` to the S3 frontend bucket.
 
-3. **Secrets Manager** – Randomly generated admin password stored as a secret.
+3. **Secrets Manager** - Randomly generated admin password stored as a secret.
 
-4. **Lambda Function** – Node.js 22.x function (`yoyo-api-{env}`) that processes API requests and interacts with S3 and Secrets Manager.
+4. **Lambda Function** - Node.js 22.x function (`yoyo-api-{env}`) that processes API requests and interacts with S3 and Secrets Manager.
 
-5. **API Gateway** – REST API with a catch-all proxy resource (`{proxy+}`) integrated with the Lambda function.
+5. **API Gateway** - REST API with a catch-all proxy resource (`{proxy+}`) integrated with the Lambda function.
 
-6. **IAM** – Lambda execution role with policies for S3 access and Secrets Manager access.
+6. **IAM** - Lambda execution role with policies for S3 access and Secrets Manager access.
 
 ## File Structure
 
