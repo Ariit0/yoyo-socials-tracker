@@ -87,15 +87,16 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
         <div className="social-header">
           <div>
             <Typography variant="h1" spacing="xs" style={{ fontSize: '1.5rem' }}>{social.name}</Typography>
-            <div className="social-meta" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {formatSocialDateTime(social.date, social.startTime, social.endTime)}
-              {social.startTime && social.endTime && (
-                <AddToCalendarButton social={social} compact />
-              )}
-              <span style={{ color: 'var(--color-text-secondary)' }}>•</span>
-              <span>{social.durationHours}h</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>•</span>
-              <span>{social.attendees.length} registered</span>
+            <div className="social-meta">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {formatSocialDateTime(social.date, social.startTime, social.endTime)}
+                {social.startTime && social.endTime && (
+                  <AddToCalendarButton social={social} compact />
+                )}
+              </div>
+              <div style={{ marginTop: '0.25rem', color: 'var(--color-text-secondary)' }}>
+                {social.durationHours}h • {social.attendees.length} registered
+              </div>
             </div>
           </div>
         </div>
