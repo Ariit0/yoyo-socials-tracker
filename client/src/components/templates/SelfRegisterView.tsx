@@ -95,7 +95,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
                 )}
               </div>
               <div style={{ marginTop: '0.25rem', color: 'var(--color-text-secondary)' }}>
-                {social.durationHours}h • {social.attendees.length} registered
+                {social.attendees.length} registered
               </div>
             </div>
           </div>
