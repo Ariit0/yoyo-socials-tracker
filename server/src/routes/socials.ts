@@ -362,6 +362,15 @@ export default async function socialsPlugin(f: FastifyInstance) {
   );
 
   f.delete('/:id', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    const store = await readStore();
+    const social = store.socials.find((s) => s.id === request.params.id);
+    if (!social) return reply.code(404).send({ error: 'Social not found' });
+
+    const hasPayments = store.payments.some((p) => p.socialId === request.params.id);
+    if (hasPayments) {
+      return reply.code(409).send({ error: 'Cannot delete session with attendees' });
+    }
+
     const deleted = await updateStore((store) => {
       const idx = store.socials.findIndex((s) => s.id === request.params.id);
       if (idx === -1) return false;

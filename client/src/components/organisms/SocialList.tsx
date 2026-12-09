@@ -391,15 +391,13 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
           />
           Sync unpaid
         </label>
-        {modeDraft === 'fixed' && (
-          <Button
-            variant="primary"
-            disabled={busy || !pricingDirty}
-            onClick={handleUpdatePricing}
-          >
-            Apply
-          </Button>
-        )}
+        <Button
+          variant="primary"
+          disabled={busy || !pricingDirty}
+          onClick={handleUpdatePricing}
+        >
+          Apply
+        </Button>
       </Box>
 
       <div className="payments-section">
@@ -436,6 +434,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     title={payment.paid ? 'Mark unpaid' : 'Mark paid'}
                     onClick={() => onTogglePaid(payment)}
                     disabled={busy}
+                    className={payment.paid ? 'is-success' : ''}
                   >
                     <span className="material-symbols-outlined">
                       {payment.paid ? 'check_circle' : 'radio_button_unchecked'}
@@ -446,6 +445,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     title={attendedPayments.has(payment.id) ? 'Mark absent' : 'Mark present'}
                     onClick={() => handleToggleAttendance(payment.id, attendedPayments.has(payment.id))}
                     disabled={busy}
+                    className={attendedPayments.has(payment.id) ? 'is-success' : ''}
                   >
                     <span className="material-symbols-outlined">
                       {attendedPayments.has(payment.id) ? 'person_check' : 'person'}
@@ -455,7 +455,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     variant="iconDanger"
                     title="Remove attendee"
                     onClick={() => onDeletePayment(payment.id)}
-                    disabled={busy}
+                    disabled={busy || payment.paid || attendedPayments.has(payment.id)}
                   >
                     <span className="material-symbols-outlined">close</span>
                   </Button>
@@ -494,16 +494,6 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
   };
 
   const handleDeleteSocial = async (id: string) => {
-    const social = socials.find((s) => s.id === id);
-    const hasAttendees = social && social.payments.length > 0;
-
-    if (hasAttendees) {
-      const confirmed = window.confirm(
-        `This session has ${social.payments.length} attendee(s). Deleting will remove all attendees and payments. Continue?`
-      );
-      if (!confirmed) return;
-    }
-
     setDeletingId(id);
     try {
       await onDeleteSocial(id);
@@ -606,7 +596,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           variant="iconDanger"
                           title="Delete session"
                           onClick={() => handleDeleteSocial(social.id)}
-                          disabled={deletingId === social.id}
+                          disabled={deletingId === social.id || social.payments.length > 0}
                         >
                           <span className="material-symbols-outlined">delete</span>
                         </Button>
