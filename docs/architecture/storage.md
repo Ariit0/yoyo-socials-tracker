@@ -1,0 +1,255 @@
+# Storage Architecture
+
+## Current State: S3 JSON Files
+
+### File Layout
+
+| File | Content | DynamoDB Target |
+|------|---------|-----------------|
+| `socials.json` | `Social[]` — all social records | `socials` table |
+| `{socialId}.json` | `Payment[]` — payments for one social | `payments` table |
+| `attendances.json` | `Attendance[]` — attendance records | `attendances` table |
+
+### Storage Backends
+
+The store abstraction (`server/src/store/index.ts`) dispatches to two backends:
+
+| Backend | When | Implementation |
+|---------|------|----------------|
+| **S3** | `USE_S3=true` (prod) | `server/src/store-s3.ts` — reads/writes JSON objects in S3 |
+| **Local** | dev | `server/src/store.ts` — reads/writes JSON files on disk |
+
+Both backends implement the same interface:
+
+```ts
+readStore()              → StoreData (all socials + payments + attendances)
+updateStore(mutator)     → T (mutate socials, optionally mutate payments in-place)
+readPayments(socialId)   → Payment[]
+updatePayments(socialId, mutator) → T (mutate payments for one social)
+readAttendances()        → Attendance[]
+updateAttendances(mutator) → T (mutate all attendances)
+```
+
+### Concurrency Model
+
+**Write queue**: A promise chain serializes all mutations within a single process.
+
+```ts
+let writeQueue: Promise<void> = Promise.resolve();
+// Each update call chains: writeQueue = writeQueue.then(run, run);
+```
+
+**Limitations**:
+- The queue only serializes requests **within a single Lambda invocation**.
+- Concurrent Lambda invocations (multiple warm containers) each have their own queue — no cross-process serialization.
+- On S3, two concurrent Lambda containers can read the same data, mutate independently, and overwrite each other's writes (lost update problem).
+
+### Mitigation: Optimistic Locking
+
+Added `version` field to `Payment` to detect concurrent mutations:
+
+```ts
+interface Payment {
+  id: string;
+  // ... other fields
+  version: number; // incremented on every mutation
+}
+```
+
+`updateStore` snapshots payment versions before the mutator runs, then verifies them before writing back. If any version has changed, the entire operation retries (up to 3 attempts).
+
+**What it protects**: `updateStore` → `updatePayments` race (e.g., admin changes headcount limit while someone self-registers).
+
+**What it doesn't protect**: `updatePayments` → `updateStore` race (accepting the small window — single payment create/delete, low frequency).
+
+---
+
+## Target State: DynamoDB
+
+### Why DynamoDB
+
+| Concern | S3 JSON | DynamoDB |
+|---------|---------|----------|
+| ACID writes | No (read-modify-write) | Yes (atomic updates, transactions) |
+| Concurrent mutations | Lost updates possible | No race conditions with atomic updates |
+| Waitlist reordering | Read-modify-write in memory | `UpdateItem` with expressions — no read needed |
+| Multi-account scale | Single file becomes bottleneck | Scales horizontally, partitioned by key |
+| Cost at current scale | ~$0/month | ~$1-5/month (on-demand) |
+
+### Planned Table Design
+
+Flat items, no nesting. Three tables matching the current file layout.
+
+#### `socials` table
+
+| Attribute | Type | Role |
+|-----------|------|------|
+| `pk` | String | Partition key — `social:{socialId}` |
+| `name` | String | Social name |
+| `date` | String | YYYY-MM-DD |
+| `timezone` | String | IANA timezone |
+| `note` | String | Optional note |
+| `courtCostPerHour` | Number | Court cost |
+| `tubesCostPerSession` | Number | Tube cost |
+| `tubesUsed` | Number | Tubes used |
+| `durationHours` | Number | Session duration |
+| `pricingMode` | String | `'distributed' \| 'fixed'` |
+| `fixedPrice` | Number | Optional fixed price |
+| `headcountLimit` | Number | Optional active attendee cap |
+| `deletedUTC` | String | Soft delete timestamp |
+| `createdUTC` | String | Creation timestamp |
+| `updatedUTC` | String | Last update timestamp |
+
+#### `payments` table
+
+| Attribute | Type | Role |
+|-----------|------|------|
+| `pk` | String | Partition key — `payment:{paymentId}` |
+| `sk` | String | Sort key — `social:{socialId}` |
+| `socialId` | String | Indexed via GSI |
+| `names` | List | Array of participant names |
+| `amount` | Number | Charge amount |
+| `paid` | Boolean | Payment status |
+| `paidAt` | String | Payment timestamp |
+| `waitlistPosition` | Number | Null = active, positive = waitlist position |
+| `version` | Number | Optimistic lock counter |
+| `createdUTC` | String | Creation timestamp |
+| `updatedUTC` | String | Last update timestamp |
+
+**GSI**: `gsi1pk = social`, `gsi1sk = createdUTC` — query all payments for a social, ordered by creation time.
+
+#### `attendances` table
+
+| Attribute | Type | Role |
+|-----------|------|------|
+| `pk` | String | Partition key — `attendance:{attendanceId}` |
+| `paymentId` | String | Reference to payment |
+| `socialId` | String | Reference to social |
+| `name` | String | Attendee name |
+| `attended` | Boolean | Whether they attended |
+| `createdAt` | String | Registration timestamp |
+| `updatedUTC` | String | Last update timestamp |
+
+### Access Pattern Mapping
+
+| Current Operation | S3 JSON | DynamoDB |
+|-------------------|---------|----------|
+| List socials | Read `socials.json` | Scan `socials` table |
+| Get one social | Read `socials.json`, filter | GetItem(`pk=social:{id}`) |
+| Get social + payments | Read `socials.json` + each `{id}.json` | GetItem(social) + Query(payments by SK) |
+| Create social | Write `socials.json` + `{id}.json` | PutItem(social) + TransactWrite(payments) |
+| Update social | Read → mutate → write | UpdateItem(social) + optional TransactWrite(payments) |
+| Delete social | Read → mutate → write | TransactWriteItems (delete social + payments + attendances) |
+| Create payment | Read `{id}.json` → mutate → write | TransactWriteItems (payment + attendance) |
+| Delete payment | Read `{id}.json` → mutate → write | TransactWriteItems (delete payment + attendance) |
+| Waitlist reorder | Read → sort → mutate → write | UpdateItem with expression (atomic decrement) |
+| Sync unpaid amounts | Read → mutate amounts → write | UpdateItem per unpaid payment |
+
+### Migration Path
+
+#### Phase 1: Prepare S3 structure (current)
+- [x] Flat data model (no nested objects)
+- [x] Consistent field naming (camelCase, matches DynamoDB attribute names)
+- [x] `version` field on Payment for optimistic locking
+- [x] Abstract store interface (`store/index.ts`) — routes don't know the backend
+- [x] `headcountLimit` and `waitlistPosition` fields added
+
+#### Phase 2: Build DynamoDB store
+- [ ] Create `store-dynamodb.ts` implementing the same interface
+- [ ] Terraform: `aws_dynamodb_table` resources + IAM policies
+- [ ] Env var: `USE_DYNAMODB=true` switches backend (same pattern as `USE_S3`)
+- [ ] Routes: zero changes needed
+
+#### Phase 3: Migrate data
+- [ ] One-off migration script: read S3 JSON → write DynamoDB
+- [ ] Verify data integrity after migration
+- [ ] Switch production to DynamoDB
+
+#### Phase 4: Deprecate S3
+- [ ] Keep S3 as fallback during transition
+- [ ] Remove S3 backend after verification period
+
+---
+
+## Design Decisions for Migration Readiness
+
+### 1. Flat items, no nesting
+
+Every entity is a separate file (S3) / item (DynamoDB). No embedded arrays or objects:
+
+```jsonc
+// Current: flat, ready for DynamoDB
+{
+  "id": "pay_123",
+  "socialId": "soc_456",
+  "names": ["Alice", "Bob"],
+  "amount": 10.00,
+  "paid": false
+}
+
+// NOT: nested (harder to query individually)
+{
+  "socialId": "soc_456",
+  "payments": [
+    { "id": "pay_123", "names": ["Alice", "Bob"], ... }
+  ]
+}
+```
+
+### 2. Consistent field naming
+
+Field names on the server match the DynamoDB attribute names directly. No transformation layer needed:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `id` | string | UUID, used as part of DynamoDB key |
+| `socialId` | string | FK reference, used in DynamoDB SK/GSI |
+| `names` | string[] | Array — maps to DynamoDB List |
+| `paid` | boolean | Maps to DynamoDB Boolean |
+| `amount` | number | Maps to DynamoDB Number |
+| `createdAt` | string | YYYY-MM-DD or ISO 8601 |
+| `createdUTC` | string | ISO 8601 timestamp |
+| `updatedUTC` | string | ISO 8601 timestamp |
+| `deletedUTC` | string \| null | ISO 8601 or null (soft delete) |
+
+### 3. Abstract store interface
+
+The routes import from `store/index.ts` and use the same functions regardless of backend:
+
+```ts
+import { readStore, updateStore, updatePayments } from '../store/index.js';
+```
+
+Swapping S3 for DynamoDB only requires replacing `store-s3.ts` with `store-dynamodb.ts` and adding an env var switch. **Zero route changes.**
+
+### 4. Idempotent mutations
+
+Mutator functions are pure — they receive data and return mutated data. No side effects. This makes:
+- Optimistic locking retries safe (re-running a mutator produces the same result)
+- Migration scripts simpler (same logic works on both backends)
+
+```ts
+// Pure: input → output, no I/O
+updateStore((data) => {
+  data.socials[idx].fixedPrice = newPrice;
+  return data;
+});
+```
+
+### 5. Version fields
+
+`Payment.version` is incremented on every mutation. Used for:
+- Optimistic locking on S3 (detect concurrent mutations)
+- DynamoDB conditional writes (atomic updates without read-modify-write)
+
+```ts
+// S3: check version before write
+if (payment.version !== expectedVersion) throw new ConflictError();
+
+// DynamoDB: conditional update
+UpdateItem({
+  Key: { pk: `payment:${id}` },
+  UpdateExpression: 'SET amount = :amount, version = version + :inc',
+  ConditionExpression: 'version = :expectedVersion',
+});
+```
