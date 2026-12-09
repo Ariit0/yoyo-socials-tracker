@@ -81,9 +81,15 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
         <div className="social-header">
           <div>
             <Typography variant="h1" spacing="xs" style={{ fontSize: '1.5rem' }}>{social.name}</Typography>
-            <div className="social-meta">
+            <div className="social-meta" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               {formatSocialDateTime(social.date, social.startTime, social.endTime)}
-              {' • '}{social.durationHours}h • {social.attendees.length} registered
+              {social.startTime && social.endTime && (
+                <AddToCalendarButton social={social} compact />
+              )}
+              <span style={{ color: 'var(--color-text-secondary)' }}>•</span>
+              <span>{social.durationHours}h</span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>•</span>
+              <span>{social.attendees.length} registered</span>
             </div>
           </div>
         </div>
@@ -130,10 +136,6 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
               </div>
             </div>
           </form>
-        )}
-
-        {social.startTime && social.endTime && (
-          <AddToCalendarButton social={social} />
         )}
 
         <div className="payments-section">
@@ -219,7 +221,10 @@ function buildGoogleCalendarUrl(social: {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-const AddToCalendarButton: React.FC<{ social: PublicSocialInfo }> = ({ social }) => {
+const AddToCalendarButton: React.FC<{ social: PublicSocialInfo; compact?: boolean }> = ({
+  social,
+  compact,
+}) => {
   if (!social.startTime || !social.endTime) return null;
 
   const url = buildGoogleCalendarUrl({
@@ -230,6 +235,29 @@ const AddToCalendarButton: React.FC<{ social: PublicSocialInfo }> = ({ social })
     timezone: social.timezone,
     note: social.note,
   });
+
+  if (compact) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Add to Calendar"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          color: '#4285f4',
+          textDecoration: 'none',
+          padding: '2px',
+          borderRadius: '4px',
+        }}
+      >
+        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+          calendar_add_on
+        </span>
+      </a>
+    );
+  }
 
   return (
     <div style={{ marginBottom: '1rem' }}>
