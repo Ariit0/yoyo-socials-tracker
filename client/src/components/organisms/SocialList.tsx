@@ -251,10 +251,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         Breakdown: {social.durationHours}h @ {formatCurrency(social.courtCostPerHour)}/hr (
         {formatCurrency(social.totalCourtCost)}) + {social.tubesUsed} tubes @{' '}
         {formatCurrency(social.tubesCostPerSession)} ({formatCurrency(social.totalTubesCost)}) ={' '}
-        <strong>{formatCurrency(social.totalCost)}</strong> total • Distributed:{' '}
-        <strong>
-          {social.totalParticipants > 0 ? formatCurrency(social.distributedCost) : '—'}
-        </strong>
+        <strong>{formatCurrency(social.totalCost)}</strong> total
       </div>
 
       <Box variant="note">
