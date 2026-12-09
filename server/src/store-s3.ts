@@ -1,4 +1,4 @@
-import { StoreData } from './types.js';
+import { Attendance, StoreData } from './types.js';
 import { migrateTimestamps } from './store/store-migrate.js';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
@@ -69,7 +69,7 @@ export async function readStore(): Promise<StoreData> {
     socials = await readJson<StoreData['socials']>(objectKey('socials'));
     if (!Array.isArray(socials)) socials = [];
   } catch (err: unknown) {
-    if (isNoSuchKey(err)) return { socials: [], payments: [] };
+    if (isNoSuchKey(err)) return { socials: [], payments: [], attendances: [] };
     throw err;
   }
 
@@ -89,7 +89,19 @@ export async function readStore(): Promise<StoreData> {
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
   migrateTimestamps(socials, payments);
 
-  return { socials, payments };
+  let attendances: StoreData['attendances'] = [];
+  try {
+    attendances = await readJson<StoreData['attendances']>(objectKey('attendances'));
+    if (!Array.isArray(attendances)) attendances = [];
+  } catch (err: unknown) {
+    if (isNoSuchKey(err)) {
+      // File doesn't exist yet; keep empty array.
+    } else {
+      throw err;
+    }
+  }
+
+  return { socials, payments, attendances };
 }
 
 export async function readPayments(socialId: string): Promise<StoreData['payments']> {
@@ -113,6 +125,9 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
     const result = await mutator(data);
 
     await writeJson(objectKey('socials'), data.socials);
+
+    // Write updated attendances.
+    await writeJson(objectKey('attendances'), data.attendances);
 
     const changedSocials = new Set<string>();
     for (const payment of data.payments) {
@@ -145,6 +160,31 @@ export async function updatePayments<T>(
     migrateTimestamps([], payments);
     const result = await mutator(payments);
     await writeJson(objectKey(socialId), payments);
+    return result;
+  };
+
+  const next = writeQueue.then(run, run);
+  writeQueue = next.then(() => undefined, () => undefined);
+  return next;
+}
+
+export async function readAttendances(): Promise<Attendance[]> {
+  try {
+    const data = await readJson<Attendance[]>(objectKey('attendances'));
+    return Array.isArray(data) ? data : [];
+  } catch (err: unknown) {
+    if (isNoSuchKey(err)) return [];
+    throw err;
+  }
+}
+
+export async function updateAttendances<T>(
+  mutator: (attendances: Attendance[]) => T | Promise<T>
+): Promise<T> {
+  const run = async (): Promise<T> => {
+    const attendances = await readAttendances();
+    const result = await mutator(attendances);
+    await writeJson(objectKey('attendances'), attendances);
     return result;
   };
 

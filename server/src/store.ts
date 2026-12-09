@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Payment, Social, StoreData } from './types.js';
+import { Attendance, Payment, Social, StoreData } from './types.js';
 import { migrateTimestamps } from './store/store-migrate.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,6 +14,10 @@ function socialsPath(): string {
 
 function paymentsPath(socialId: string): string {
   return path.join(DATA_DIR, `${socialId}.json`);
+}
+
+function attendancesPath(): string {
+  return path.join(DATA_DIR, 'attendances.json');
 }
 
 function readJson<T>(filePath: string): Promise<T> {
@@ -58,7 +62,16 @@ export async function readStore(): Promise<StoreData> {
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
   migrateTimestamps(socials, payments);
 
-  return { socials, payments };
+  let attendances: Attendance[] = [];
+  try {
+    attendances = await readJson<Attendance[]>(attendancesPath());
+    if (!Array.isArray(attendances)) attendances = [];
+  } catch (err: unknown) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code !== 'ENOENT') throw err;
+  }
+
+  return { socials, payments, attendances };
 }
 
 /** Read payments for a single social from its dedicated file. */
@@ -97,6 +110,9 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
     // Write updated socials list.
     await writeJson(socialsPath(), data.socials);
 
+    // Write updated attendances.
+    await writeJson(attendancesPath(), data.attendances);
+
     // Persist any payment changes made in-place by the mutator.
     const changedSocials = new Set<string>();
     for (const payment of data.payments) {
@@ -130,6 +146,34 @@ export async function updatePayments<T>(
     migrateTimestamps([], payments);
     const result = await mutator(payments);
     await writeJson(paymentsPath(socialId), payments);
+    return result;
+  };
+
+  const next = writeQueue.then(run, run);
+  writeQueue = next.then(() => undefined, () => undefined);
+  return next;
+}
+
+/** Read all attendance records. */
+export async function readAttendances(): Promise<Attendance[]> {
+  try {
+    const data = await readJson<Attendance[]>(attendancesPath());
+    return Array.isArray(data) ? data : [];
+  } catch (err: unknown) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return [];
+    throw err;
+  }
+}
+
+/** Update all attendance records atomically. */
+export async function updateAttendances<T>(
+  mutator: (attendances: Attendance[]) => T | Promise<T>
+): Promise<T> {
+  const run = async (): Promise<T> => {
+    const attendances = await readAttendances();
+    const result = await mutator(attendances);
+    await writeJson(attendancesPath(), attendances);
     return result;
   };
 

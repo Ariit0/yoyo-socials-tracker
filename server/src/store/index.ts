@@ -1,4 +1,4 @@
-import type { Payment, StoreData } from '../types.js';
+import type { Attendance, Payment, StoreData } from '../types.js';
 
 let _readStore: (() => Promise<StoreData>) | undefined;
 let _updateStore: ((mutator: (data: StoreData) => unknown) => Promise<unknown>) | undefined;
@@ -6,6 +6,10 @@ let _readPayments: ((socialId: string) => Promise<Payment[]>) | undefined;
 let _updatePayments: (
   socialId: string,
   mutator: (payments: Payment[]) => unknown
+) => Promise<unknown> | undefined;
+let _readAttendances: (() => Promise<Attendance[]>) | undefined;
+let _updateAttendances: (
+  mutator: (attendances: Attendance[]) => unknown
 ) => Promise<unknown> | undefined;
 
 async function ensureS3() {
@@ -15,6 +19,8 @@ async function ensureS3() {
     _updateStore = s3.updateStore;
     _readPayments = s3.readPayments;
     _updatePayments = s3.updatePayments;
+    _readAttendances = s3.readAttendances;
+    _updateAttendances = s3.updateAttendances;
   }
 }
 
@@ -24,6 +30,8 @@ async function ensureLocal() {
   _updateStore = local.updateStore;
   _readPayments = local.readPayments;
   _updatePayments = local.updatePayments;
+  _readAttendances = local.readAttendances;
+  _updateAttendances = local.updateAttendances;
 }
 
 // Environment-based storage selection: S3 (AWS) > local file (development)
@@ -77,4 +85,27 @@ export const updatePayments = <T>(
     : (async () => {
         await ensureLocal();
         return _updatePayments!(socialId, mutator) as Promise<T>;
+      })();
+
+export const readAttendances: () => Promise<Attendance[]> = USE_S3
+  ? async () => {
+      await ensureS3();
+      return _readAttendances!();
+    }
+  : async () => {
+      await ensureLocal();
+      return _readAttendances!();
+    };
+
+export const updateAttendances = <T>(
+  mutator: (attendances: Attendance[]) => T | Promise<T>
+): Promise<T> =>
+  USE_S3
+    ? (async () => {
+        await ensureS3();
+        return _updateAttendances!(mutator) as Promise<T>;
+      })()
+    : (async () => {
+        await ensureLocal();
+        return _updateAttendances!(mutator) as Promise<T>;
       })();

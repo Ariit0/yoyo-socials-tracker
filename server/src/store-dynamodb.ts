@@ -5,7 +5,7 @@ import {
   PutCommand,
   QueryCommand,
 } from '@aws-sdk/lib-dynamodb';
-import type { Payment, StoreData } from './types.js';
+import type { Attendance, Payment, StoreData } from './types.js';
 import { migrateTimestamps } from './store/store-migrate.js';
 
 const TABLE_NAME = process.env.DYNAMODB_TABLE_NAME;
@@ -63,7 +63,7 @@ export async function readStore(): Promise<StoreData> {
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
   migrateTimestamps(socials, payments);
 
-  return { socials, payments };
+  return { socials, payments, attendances: [] };
 }
 export async function readPayments(socialId: string): Promise<Payment[]> {
   const item = await getItem(`${PK_PAYMENTS_PREFIX}${socialId}`);
@@ -123,5 +123,17 @@ export async function updatePayments<T>(
     id: `${PK_PAYMENTS_PREFIX}${socialId}`,
     payments,
   });
+  return result;
+}
+
+export async function readAttendances(): Promise<Attendance[]> {
+  return [];
+}
+
+export async function updateAttendances<T>(
+  mutator: (attendances: Attendance[]) => T | Promise<T>
+): Promise<T> {
+  const attendances: Attendance[] = [];
+  const result = await mutator(attendances);
   return result;
 }
