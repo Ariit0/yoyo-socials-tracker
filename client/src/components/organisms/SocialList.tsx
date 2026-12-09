@@ -43,7 +43,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const [fixedPriceDraft, setFixedPriceDraft] = useState<string>(
     String(social.fixedPrice ?? social.distributedCost)
   );
-  const [syncUnpaid, setSyncUnpaid] = useState(true);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(social.note ?? '');
   const [editingCostBreakdown, setEditingCostBreakdown] = useState(false);
@@ -55,7 +54,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     String(social.tubesCostPerSession)
   );
   const [tubesUsedDraft, setTubesUsedDraft] = useState(String(social.tubesUsed));
-  const [syncUnpaidBreakdown, setSyncUnpaidBreakdown] = useState(true);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [headcountLimitDraft, setHeadcountLimitDraft] = useState<string>(
@@ -147,7 +145,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
           modeDraft === 'fixed' && Number.isFinite(parsedFixed) && parsedFixed >= 0
             ? parsedFixed
             : undefined,
-        syncUnpaidAmounts: syncUnpaid,
       });
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to update pricing');
@@ -193,7 +190,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         durationHours: Number(durationHoursDraft) || 0,
         tubesCostPerSession: Number(tubesCostPerSessionDraft) || 0,
         tubesUsed: Number(tubesUsedDraft) || 0,
-        syncUnpaidAmounts: syncUnpaidBreakdown,
       });
       setEditingCostBreakdown(false);
     } catch (err) {
@@ -208,7 +204,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setDurationHoursDraft(String(social.durationHours));
     setTubesCostPerSessionDraft(String(social.tubesCostPerSession));
     setTubesUsedDraft(String(social.tubesUsed));
-    setSyncUnpaidBreakdown(true);
     setEditingCostBreakdown(false);
   };
 
@@ -349,14 +344,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                 />
               </div>
             </div>
-            <label className="sync-checkbox">
-              <input
-                type="checkbox"
-                checked={syncUnpaidBreakdown}
-                onChange={(e) => setSyncUnpaidBreakdown(e.target.checked)}
-              />
-              Sync unpaid amounts
-            </label>
             <div className="form-actions">
               <Button variant="primary" disabled={busy || !costBreakdownDirty}>
                 Save
@@ -444,16 +431,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
             aria-label="Fixed price per person"
           />
         )}
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-          <input
-            type="checkbox"
-            checked={syncUnpaid}
-            onChange={(e) => setSyncUnpaid(e.target.checked)}
-            disabled={modeDraft === 'distributed'}
-            style={{ width: 'auto' }}
-          />
-          Sync unpaid
-        </label>
         <Button
           variant="primary"
           disabled={busy || !pricingDirty}

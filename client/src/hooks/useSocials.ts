@@ -187,12 +187,9 @@ export function useSocialMutations() {
         | undefined;
       const previousSocial = previousSocials?.find((s) => s.id === id);
       if (previousSocial) {
-        // Optimistically update known fields; exclude internal flags like syncUnpaidAmounts.
-        const { syncUnpaidAmounts, ...optimisticPayload } =
-          payload as UpdateSocialInput & { syncUnpaidAmounts?: boolean };
         queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
           (old || []).map((s) =>
-            s.id === id ? { ...s, ...optimisticPayload } : s
+            s.id === id ? { ...s, ...payload } : s
           )
         );
       }

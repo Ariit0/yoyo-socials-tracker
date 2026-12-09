@@ -28,7 +28,6 @@ interface CreateSocialBody {
 }
 
 interface UpdateSocialBody extends CreateSocialBody {
-  syncUnpaidAmounts?: boolean;
   deletedUTC?: string | null; // ISO 8601 — set to soft-delete, null to un-delete
   headcountLimit?: number;
 }
@@ -471,21 +470,11 @@ export default async function socialsPlugin(f: FastifyInstance) {
         // Recompute active payments after potential reassignment
         const activePayments = socialPayments.filter((p) => p.waitlistPosition == null);
 
-        // Recalculate distributed per-person cost when headcount changed
-        if (headcountLimitChanged && nextPricingMode === 'distributed') {
-          const nextCharge = calculateChargePerPerson(nextSocial, activePayments.length);
-          for (const payment of socialPayments) {
-            if (!payment.paid && payment.amount !== nextCharge) {
-              payment.amount = nextCharge;
-            }
-          }
-        } else if (data.syncUnpaidAmounts) {
-          // Legacy: only when user explicitly checked "sync unpaid"
-          const nextCharge = calculateChargePerPerson(nextSocial, activePayments.length);
-          for (const payment of socialPayments) {
-            if (!payment.paid && payment.amount !== nextCharge) {
-              payment.amount = nextCharge;
-            }
+        // Recalculate unpaid per-person cost
+        const nextCharge = calculateChargePerPerson(nextSocial, activePayments.length);
+        for (const payment of socialPayments) {
+          if (!payment.paid && payment.amount !== nextCharge) {
+            payment.amount = nextCharge;
           }
         }
 

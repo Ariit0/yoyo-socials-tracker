@@ -65,7 +65,6 @@ export interface UpdateSocialInput {
   note?: string;
   pricingMode?: PricingMode;
   fixedPrice?: number;
-  syncUnpaidAmounts?: boolean;
   courtCostPerHour?: number;
   durationHours?: number;
   tubesCostPerSession?: number;
