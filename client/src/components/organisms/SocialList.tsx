@@ -598,7 +598,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           <>
                             {' • '}
                             {social.startTime}
-                            {social.endTime ? ` – ${social.endTime}` : ''}
+                            {social.endTime ? ` - ${social.endTime}` : ''}
                           </>
                         )}
                       </div>

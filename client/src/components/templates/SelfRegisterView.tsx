@@ -64,7 +64,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
                 <>
                   {' • '}
                   {social.startTime}
-                  {social.endTime ? ` – ${social.endTime}` : ''}
+                  {social.endTime ? ` - ${social.endTime}` : ''}
                 </>
               )}
               {' • '}{social.durationHours}h • {social.attendees.length} registered
