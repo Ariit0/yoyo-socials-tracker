@@ -34,6 +34,12 @@ function formatTime(t: string): string {
   return `${hour}:${m.toString().padStart(2, '0')} ${ampm}`;
 }
 
+function ordinalDay(day: number): string {
+  const suffixes = ['th', 'st', 'nd', 'rd'];
+  const v = day % 100;
+  return `${day}${suffixes[(v - 20) % 10] || suffixes[v] || 'th'}`;
+}
+
 function formatSocialDateTime(date: string, startTime?: string, endTime?: string): string {
   const d = new Date(date + 'T00:00:00');
   const dateStr = d.toLocaleDateString('en-AU', {
@@ -41,7 +47,7 @@ function formatSocialDateTime(date: string, startTime?: string, endTime?: string
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  });
+  }).replace(/(\d+)\s/, `${ordinalDay(parseInt(date.split('-')[2]))} `);
 
   if (startTime && endTime) {
     return `${dateStr}, ${formatTime(startTime)} - ${formatTime(endTime)}`;
