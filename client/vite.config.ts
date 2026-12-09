@@ -9,6 +9,7 @@ export default defineConfig({
       '/badminton/auth': 'http://localhost:4000',
       '/badminton/socials': 'http://localhost:4000',
       '/badminton/payments': 'http://localhost:4000',
+      '/badminton/attendances': 'http://localhost:4000',
     },
   },
 });
