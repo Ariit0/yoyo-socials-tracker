@@ -7,6 +7,7 @@ import {
   createSocial,
   addPayments,
   updateSocial,
+  toggleAttendance,
 } from '../api';
 import { SocialSummary, Payment, UpdateSocialInput } from '../types';
 
@@ -133,6 +134,7 @@ export function useSocialMutations() {
         potentialProfit: 0,
         collectedAmount: 0,
         outstandingAmount: 0,
+        attendedCount: 0,
         payments: [],
       } as SocialSummary;
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
@@ -220,6 +222,31 @@ export function useSocialMutations() {
     },
   });
 
+  const toggleAttendanceMutation = useMutation({
+    mutationFn: ({ paymentId, attended }: { paymentId: string; attended: boolean }) =>
+      toggleAttendance(paymentId, attended),
+    onMutate: async ({ paymentId, attended }) => {
+      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
+        | SocialSummary[]
+        | undefined;
+      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+        (old || []).map((s) => ({
+          ...s,
+          attendedCount: attended ? s.attendedCount + 1 : Math.max(0, s.attendedCount - 1),
+        }))
+      );
+      return { previousSocials };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previousSocials) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
+    },
+  });
+
   return {
     togglePaid: async (payment: Payment) => {
       await togglePaidMutation.mutateAsync({ id: payment.id, paid: !payment.paid });
@@ -239,12 +266,16 @@ export function useSocialMutations() {
     updateSocial: async (socialId: string, payload: Parameters<typeof updateSocial>[1]) => {
       await updateSocialMutation.mutateAsync({ id: socialId, payload });
     },
+    toggleAttendance: async (paymentId: string, attended: boolean) => {
+      await toggleAttendanceMutation.mutateAsync({ paymentId, attended });
+    },
     togglePaidMutation,
     deletePaymentMutation,
     deleteSocialMutation,
     createSocialMutation,
     addPaymentMutation,
     updateSocialMutation,
+    toggleAttendanceMutation,
   };
 }
 

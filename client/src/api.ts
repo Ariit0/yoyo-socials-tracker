@@ -163,3 +163,13 @@ export function deletePaymentFromSocial(
     { method: 'DELETE' }
   );
 }
+
+export function toggleAttendance(
+  paymentId: string,
+  attended: boolean
+): Promise<{ paymentId: string; attended: boolean; updatedUTC: string }> {
+  return fetchJson<{ paymentId: string; attended: boolean; updatedUTC: string }>(
+    `/badminton/attendances/${paymentId}`,
+    { method: 'PATCH', body: JSON.stringify({ attended }) }
+  );
+}
