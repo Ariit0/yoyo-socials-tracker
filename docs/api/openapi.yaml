@@ -82,6 +82,9 @@ components:
           type: string
           format: date-time
           nullable: true
+        attended:
+          type: boolean
+          description: Whether the attendee showed up to the social session
         createdAt:
           type: string
           format: date-time
@@ -250,6 +253,8 @@ components:
           type: number
         participantName:
           type: string
+        attended:
+          type: boolean
 
     # ── Responses ───────────────────────────────────────────────
 
