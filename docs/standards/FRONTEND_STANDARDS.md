@@ -11,7 +11,8 @@
 7. [Barrel Exports](#barrel-exports)
 8. [State Management](#state-management)
 9. [API Integration](#api-integration)
-10. [Code Style](#code-style)
+10. [Design Tokens](#design-tokens)
+11. [Code Style](#code-style)
 
 ---
 
@@ -283,6 +284,19 @@ Every new `/badminton/*` backend route must have a matching proxy entry in `clie
 2. Add the proxy path to `client/vite.config.ts`
 3. Update `AGENTS.md` → "Vite proxy" section to reflect the new paths
 4. Update the quick commands comment in `AGENTS.md` if listing proxy paths
+
+---
+
+## Design Tokens
+
+All colors, spacing, and other visual primitives go through the design token system.
+See **[DESIGN_TOKENS.md](DESIGN_TOKENS.md)** for the full specification.
+
+**Quick rules:**
+- Import `color` from `../../styles/tokens` for inline styles or cross-app sharing
+- Use `var(--color-*)` in CSS stylesheets
+- Never hardcode hex values in components or stylesheets
+- When adding a new color, add it to `tokens.ts` first, then mirror in `:root`
 
 ---
 

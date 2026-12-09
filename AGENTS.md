@@ -65,7 +65,7 @@ atoms ← molecules ← organisms ← templates ← pages ← App.tsx
 
 **All UI elements must use atoms** — no raw `<div>`, `<button>`, `<span>` etc. in molecules, organisms, or templates.
 
-Deep docs: `docs/standards/FRONTEND_STANDARDS.md`, `docs/architecture/frontend-architecture.md`
+Deep docs: `docs/standards/FRONTEND_STANDARDS.md`, `docs/standards/DESIGN_TOKENS.md`, `docs/architecture/frontend-architecture.md`
 
 ### Backend — Fastify + JSON store
 
