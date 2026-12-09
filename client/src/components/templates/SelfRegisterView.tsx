@@ -42,17 +42,12 @@ function ordinalDay(day: number): string {
 
 function formatSocialDateTime(date: string, startTime?: string, endTime?: string): string {
   const d = new Date(date + 'T00:00:00');
-  const parts = d.toLocaleDateString('en-AU', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).split(' ');
+  const weekday = d.toLocaleDateString('en-AU', { weekday: 'long' });
+  const day = ordinalDay(d.getDate());
+  const month = d.toLocaleDateString('en-AU', { month: 'long' });
+  const year = d.getFullYear();
 
-  // Replace only the day number (second element) with ordinal version
-  parts[1] = ordinalDay(parseInt(parts[1]));
-
-  const dateStr = parts.join(' ');
+  const dateStr = `${weekday} ${day}, ${month} ${year}`;
 
   if (startTime && endTime) {
     return `${dateStr}, ${formatTime(startTime)} - ${formatTime(endTime)}`;
