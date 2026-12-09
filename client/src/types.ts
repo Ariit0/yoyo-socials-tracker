@@ -22,6 +22,8 @@ export interface SocialSummary {
   id: string;
   name: string;
   date: string;
+  startTime?: string;
+  endTime?: string;
   note?: string;
   headcountLimit?: number;
   participants: number;
@@ -51,6 +53,8 @@ export interface SocialSummary {
 export interface CreateSocialInput {
   name: string;
   date: string;
+  startTime?: string;
+  endTime?: string;
   note?: string;
   courtCostPerHour: number;
   tubesCostPerSession: number;
@@ -63,6 +67,8 @@ export interface CreateSocialInput {
 
 export interface UpdateSocialInput {
   note?: string;
+  startTime?: string;
+  endTime?: string;
   pricingMode?: PricingMode;
   fixedPrice?: number;
   courtCostPerHour?: number;
@@ -76,6 +82,9 @@ export interface PublicSocialInfo {
   id: string;
   name: string;
   date: string;
+  startTime?: string;
+  endTime?: string;
+  timezone?: string;
   note?: string;
   headcountLimit?: number;
   durationHours: number;

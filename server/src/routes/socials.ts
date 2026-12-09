@@ -16,6 +16,8 @@ interface CreateSocialBody {
   name?: string;
   date?: string;
   timezone?: string;
+  startTime?: string;
+  endTime?: string;
   note?: string;
   courtCostPerHour?: number;
   tubesCostPerSession?: number;
@@ -48,6 +50,8 @@ export interface PublicSocialInfo {
   id: string;
   name: string;
   date: string;
+  startTime?: string;
+  endTime?: string;
   timezone?: string;
   note?: string;
   headcountLimit?: number;
@@ -98,6 +102,8 @@ function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
     id: summary.id,
     name: summary.name,
     date: summary.date,
+    startTime: summary.startTime,
+    endTime: summary.endTime,
     timezone: summary.timezone,
     note: summary.note,
     headcountLimit: summary.headcountLimit,
@@ -315,6 +321,8 @@ export default async function socialsPlugin(f: FastifyInstance) {
       id: uuidv4(),
       name: (data.name ?? '').trim() || 'Unnamed Social',
       date: (data.date ?? '').trim() || new Date().toISOString().slice(0, 10),
+      startTime: data.startTime?.trim() || undefined,
+      endTime: data.endTime?.trim() || undefined,
       timezone: data.timezone?.trim() || undefined,
       note: normalizeOptionalNote(data.note),
       courtCostPerHour: toNonNegativeNumber(data.courtCostPerHour, 0),
@@ -424,6 +432,8 @@ export default async function socialsPlugin(f: FastifyInstance) {
           ...existing,
           name: data.name !== undefined ? data.name.trim() || existing.name : existing.name,
           date: data.date !== undefined ? data.date.trim() || existing.date : existing.date,
+          startTime: data.startTime !== undefined ? (data.startTime.trim() || undefined) : existing.startTime,
+          endTime: data.endTime !== undefined ? (data.endTime.trim() || undefined) : existing.endTime,
           timezone: data.timezone !== undefined ? data.timezone.trim() || undefined : existing.timezone,
           note: data.note !== undefined ? normalizeOptionalNote(data.note) : existing.note,
           courtCostPerHour:

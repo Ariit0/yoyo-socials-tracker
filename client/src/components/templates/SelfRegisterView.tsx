@@ -59,7 +59,15 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
           <div>
             <Typography variant="h1" spacing="xs" style={{ fontSize: '1.5rem' }}>{social.name}</Typography>
             <div className="social-meta">
-              {social.date} • {social.durationHours}h • {social.attendees.length} registered
+              {social.date}
+              {social.startTime && (
+                <>
+                  {' • '}
+                  {social.startTime}
+                  {social.endTime ? ` – ${social.endTime}` : ''}
+                </>
+              )}
+              {' • '}{social.durationHours}h • {social.attendees.length} registered
             </div>
           </div>
         </div>
@@ -106,6 +114,10 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
               </div>
             </div>
           </form>
+        )}
+
+        {social.startTime && social.endTime && (
+          <AddToCalendarButton social={social} />
         )}
 
         <div className="payments-section">
@@ -163,6 +175,70 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
           )}
         </div>
       </Box>
+    </div>
+  );
+};
+
+function buildGoogleCalendarUrl(social: {
+  name: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  timezone?: string;
+  note?: string;
+}): string {
+  const datePart = social.date; // YYYY-MM-DD
+  const start = `${datePart}T${social.startTime}:00`;
+  const end = `${datePart}T${social.endTime}:00`;
+  const timezone = social.timezone || 'Australia/Brisbane';
+
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: social.name,
+    dates: `${start}/${end}`,
+    details: social.note || '',
+    ctz: timezone,
+  });
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+const AddToCalendarButton: React.FC<{ social: PublicSocialInfo }> = ({ social }) => {
+  if (!social.startTime || !social.endTime) return null;
+
+  const url = buildGoogleCalendarUrl({
+    name: social.name,
+    date: social.date,
+    startTime: social.startTime,
+    endTime: social.endTime,
+    timezone: social.timezone,
+    note: social.note,
+  });
+
+  return (
+    <div style={{ marginBottom: '1rem' }}>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '8px 16px',
+          borderRadius: '6px',
+          background: '#4285f4',
+          color: '#fff',
+          textDecoration: 'none',
+          fontSize: '0.875rem',
+          fontWeight: 600,
+        }}
+      >
+        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+          calendar_add_on
+        </span>
+        Add to Calendar
+      </a>
     </div>
   );
 };

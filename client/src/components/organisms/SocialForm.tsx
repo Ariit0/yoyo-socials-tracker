@@ -11,6 +11,8 @@ interface SocialFormProps {
   onCreateSocial: (payload: {
     name: string;
     date: string;
+    startTime?: string;
+    endTime?: string;
     note?: string;
     courtCostPerHour: number;
     tubesCostPerSession: number;
@@ -29,6 +31,8 @@ function todayDateString(): string {
 const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [name, setName] = useState('');
   const [date, setDate] = useState(todayDateString);
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [note, setNote] = useState('');
   const [courtCostPerHour, setCourtCostPerHour] = useState<number | ''>(30);
   const [durationHours, setDurationHours] = useState<number | ''>(2);
@@ -78,6 +82,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
       await onCreateSocial({
         name: name.trim() || 'Badminton Social',
         date,
+        startTime: startTime || undefined,
+        endTime: endTime || undefined,
         note: note.trim() || undefined,
         courtCostPerHour: courtCostPerHour || 0,
         tubesCostPerSession: tubesCostPerSession || 0,
@@ -130,6 +136,26 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
             value={date}
             onChange={(e) => setDate(e.target.value)}
             required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="social-start-time">Start time</label>
+          <input
+            id="social-start-time"
+            type="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="social-end-time">End time</label>
+          <input
+            id="social-end-time"
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
           />
         </div>
 

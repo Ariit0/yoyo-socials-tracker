@@ -4,6 +4,8 @@ export interface Social {
   id: string;
   name: string;
   date: string; // YYYY-MM-DD — always the LOCAL date of the event
+  startTime?: string; // HH:MM — session start time (local)
+  endTime?: string; // HH:MM — session end time (local)
   timezone?: string; // IANA timezone (e.g. "Australia/Sydney"). Used for registration cutoffs.
   note?: string;
   courtCostPerHour: number;

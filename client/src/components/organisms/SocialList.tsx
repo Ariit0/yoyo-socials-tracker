@@ -594,6 +594,13 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                       <strong>{social.name}</strong>
                       <div className="social-meta">
                         {social.date}
+                        {social.startTime && (
+                          <>
+                            {' • '}
+                            {social.startTime}
+                            {social.endTime ? ` – ${social.endTime}` : ''}
+                          </>
+                        )}
                       </div>
                     </td>
                     <td>
