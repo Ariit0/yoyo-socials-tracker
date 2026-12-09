@@ -164,6 +164,48 @@ proxy: {
 
 ## Deployment
 
+### Commit hygiene
+
+Before committing, always review the diff and consider whether changes can be split into smaller, logical commits. A good rule of thumb: each commit should represent a single coherent change (e.g. "add field to type", "update backend handler", "update frontend API call") rather than a catch-all "implement feature".
+
+**Conventional Commits:** Use the `type: description` format for commit messages. Types:
+
+| Type | When to use |
+|------|-------------|
+| `feat` | A new feature |
+| `fix` | A bug fix |
+| `docs` | Documentation-only changes |
+| `refactor` | Code change that neither fixes a bug nor adds a feature |
+| `style` | Formatting, missing semicolons, etc. (no code change) |
+| `test` | Adding or correcting tests |
+| `chore` | Build process, auxiliary tools, dependency updates |
+
+Examples:
+```
+feat: switch soft-delete to PATCH with deletedUTC field
+fix: undo toast not restoring deleted social
+docs: add soft-delete convention to backend standards
+refactor: optimistically remove from cache on delete
+```
+
+**Generated files:** Never commit generated/build artifacts. `infrastructure/lambda.zip` is already in `.gitignore` — if it gets tracked, remove it with `git rm --cached`.
+
+```bash
+# Review what will be committed
+git diff --stat
+git diff
+
+# Stage selectively if changes can be split
+git add <file1> <file2>
+git commit -m "feat: commit 1"
+git add <file3> <file4>
+git commit -m "docs: commit 2"
+
+# Remove accidentally tracked generated files
+git rm --cached infrastructure/lambda.zip
+git commit --amend --no-edit
+```
+
 One-command deploy via `deploy.sh` (reads `ENVIRONMENT` env var, default `dev`).
 
 ```bash
