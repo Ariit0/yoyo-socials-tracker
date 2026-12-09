@@ -5,6 +5,7 @@ import { Payment, PricingMode, Social, SocialSummary } from '../types.js';
 import {
   buildSocialSummary,
   calculateChargePerPerson,
+  reassignWaitlistPositions,
   resolvePricingMode,
   roundCurrency,
   syncUnpaidDistributedPayments,
@@ -22,12 +23,14 @@ interface CreateSocialBody {
   durationHours?: number;
   pricingMode?: PricingMode;
   fixedPrice?: number;
+  headcountLimit?: number;
   participantNames?: string[];
 }
 
 interface UpdateSocialBody extends CreateSocialBody {
   syncUnpaidAmounts?: boolean;
   deletedUTC?: string | null; // ISO 8601 — set to soft-delete, null to un-delete
+  headcountLimit?: number;
 }
 
 interface AddPaymentBody {
@@ -39,6 +42,7 @@ interface AddPaymentBody {
 
 interface RegisterBody {
   name?: string;
+  names?: string[];
 }
 
 export interface PublicSocialInfo {
@@ -47,9 +51,10 @@ export interface PublicSocialInfo {
   date: string;
   timezone?: string;
   note?: string;
+  headcountLimit?: number;
   durationHours: number;
   participants: number;
-  attendees: Array<{ id: string; name: string; paid: boolean }>;
+  attendees: Array<{ id: string; name: string; paid: boolean; waitlistPosition?: number | null }>;
 }
 
 function toNonNegativeNumber(value: unknown, fallback: number): number {
@@ -78,6 +83,9 @@ function cleanUniqueNames(names?: string[]): string[] {
   return result;
 }
 
+/** Reassign waitlist positions based on a new headcount limit.
+ *  Payments are ordered by createdAt (oldest first); the first `limit` become active,
+ *  the rest get positions 1, 2, 3… */
 /** Get today's YYYY-MM-DD in the given timezone, or local timezone if omitted. */
 function getTodayInTimezone(timezone?: string): string {
   const d = new Date(
@@ -93,12 +101,14 @@ function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
     date: summary.date,
     timezone: summary.timezone,
     note: summary.note,
+    headcountLimit: summary.headcountLimit,
     durationHours: summary.durationHours,
     participants: summary.participants,
     attendees: summary.payments.map((p) => ({
       id: p.id,
       name: p.participantName,
       paid: p.paid,
+      waitlistPosition: p.waitlistPosition ?? undefined,
     })),
   };
 }
@@ -128,7 +138,10 @@ export default async function socialsPlugin(f: FastifyInstance) {
       request: FastifyRequest<{ Params: { id: string }; Body: RegisterBody }>,
       reply: FastifyReply
     ) => {
-      const names = cleanUniqueNames(request.body?.name ? [request.body.name] : []);
+      const body = request.body ?? {};
+      const names = cleanUniqueNames(
+        body.names ?? (body.name ? [body.name] : [])
+      );
       if (names.length === 0) {
         return reply.code(400).send({ error: 'Please enter your name' });
       }
@@ -152,22 +165,66 @@ export default async function socialsPlugin(f: FastifyInstance) {
           }
         }
 
-        const nextHeadcount = socialPayments.length + names.length;
-        const defaultAmount = calculateChargePerPerson(social, nextHeadcount);
         const now = new Date().toISOString();
 
-        const created: Payment[] = names.map((participantName) => ({
-          id: uuidv4(),
-          socialId: social.id,
-          participantName,
-          amount: defaultAmount,
-          paid: false,
-          createdAt: now,
-          createdUTC: now,
-          updatedUTC: now,
-        }));
+        // Determine active count and current max waitlist position
+        const activePayments = socialPayments.filter(
+          (p) => p.waitlistPosition == null
+        );
+        const hasLimit = typeof social.headcountLimit === 'number' && social.headcountLimit > 0;
+        const activeCount = activePayments.length;
+
+        // Sort existing waitlist by position for promotion logic
+        const waitlistPayments = socialPayments
+          .filter((p) => p.waitlistPosition != null)
+          .sort((a, b) => (a.waitlistPosition ?? 0) - (b.waitlistPosition ?? 0));
+
+        const created: Payment[] = [];
+        let nextWaitlistPosition = waitlistPayments.length + 1;
+
+        for (const participantName of names) {
+          const defaultAmount = calculateChargePerPerson(social, activeCount + created.length + 1);
+          const payment: Payment = {
+            id: uuidv4(),
+            socialId: social.id,
+            participantName,
+            amount: defaultAmount,
+            paid: false,
+            createdAt: now,
+            createdUTC: now,
+            updatedUTC: now,
+            version: 1,
+          };
+
+          if (hasLimit && activeCount + created.length >= social.headcountLimit!) {
+            // Waitlist
+            payment.waitlistPosition = nextWaitlistPosition;
+            nextWaitlistPosition++;
+          } else {
+            // Active
+            payment.waitlistPosition = null;
+          }
+
+          created.push(payment);
+        }
 
         socialPayments.push(...created);
+
+        // Promote waitlist attendees: shift positions down by the number of new active spots
+        // (which is the number of created payments that fit within the limit)
+        const activeSpotsFilled = created.filter((p) => p.waitlistPosition == null).length;
+        if (activeSpotsFilled > 0 && hasLimit) {
+          for (const wp of waitlistPayments) {
+            const newPos = (wp.waitlistPosition ?? 0) - activeSpotsFilled;
+            if (newPos <= 0) {
+              wp.waitlistPosition = null; // promote to active
+            } else {
+              wp.waitlistPosition = newPos;
+            }
+            wp.updatedUTC = now;
+          }
+        }
+
         syncUnpaidDistributedPayments(socialPayments, social);
 
         return {
@@ -267,6 +324,10 @@ export default async function socialsPlugin(f: FastifyInstance) {
       durationHours: Math.max(0.5, toNonNegativeNumber(data.durationHours, 1)),
       pricingMode,
       fixedPrice,
+      headcountLimit:
+        typeof data.headcountLimit === 'number' && data.headcountLimit > 0
+          ? data.headcountLimit
+          : undefined,
       createdUTC: now,
       updatedUTC: now,
     };
@@ -281,6 +342,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
       createdAt: now,
       createdUTC: now,
       updatedUTC: now,
+      version: 1,
     }));
 
     const summary = await updateStore((store) => {
@@ -383,16 +445,45 @@ export default async function socialsPlugin(f: FastifyInstance) {
               : existing.durationHours,
           pricingMode: nextPricingMode,
           fixedPrice: nextFixedPrice,
+          headcountLimit:
+            data.headcountLimit !== undefined && data.headcountLimit > 0
+              ? data.headcountLimit
+              : existing.headcountLimit,
           updatedUTC: new Date().toISOString(),
         };
 
         store.socials[idx] = nextSocial;
 
         const socialPayments = store.payments.filter((p) => p.socialId === nextSocial.id);
-        if (data.syncUnpaidAmounts) {
-          const nextCharge = calculateChargePerPerson(nextSocial, socialPayments.length);
+        const headcountLimitChanged =
+          data.headcountLimit !== undefined &&
+          data.headcountLimit > 0 &&
+          data.headcountLimit !== existing.headcountLimit;
+
+        // Reassign waitlist positions when headcount limit changes
+        if (headcountLimitChanged) {
+          const nextLimit = data.headcountLimit;
+          if (nextLimit != null && nextLimit > 0) {
+            reassignWaitlistPositions(socialPayments, nextLimit);
+          }
+        }
+
+        // Recompute active payments after potential reassignment
+        const activePayments = socialPayments.filter((p) => p.waitlistPosition == null);
+
+        // Recalculate distributed per-person cost when headcount changed
+        if (headcountLimitChanged && nextPricingMode === 'distributed') {
+          const nextCharge = calculateChargePerPerson(nextSocial, activePayments.length);
           for (const payment of socialPayments) {
-            if (!payment.paid) {
+            if (!payment.paid && payment.amount !== nextCharge) {
+              payment.amount = nextCharge;
+            }
+          }
+        } else if (data.syncUnpaidAmounts) {
+          // Legacy: only when user explicitly checked "sync unpaid"
+          const nextCharge = calculateChargePerPerson(nextSocial, activePayments.length);
+          for (const payment of socialPayments) {
+            if (!payment.paid && payment.amount !== nextCharge) {
               payment.amount = nextCharge;
             }
           }
@@ -432,28 +523,70 @@ export default async function socialsPlugin(f: FastifyInstance) {
           }
         }
 
-        const nextHeadcount = socialPayments.length + names.length;
-        const defaultAmount = calculateChargePerPerson(social, nextHeadcount);
-        const amount =
-          data.amount !== undefined
-            ? roundCurrency(toNonNegativeNumber(data.amount, defaultAmount))
-            : defaultAmount;
-        const paid = Boolean(data.paid);
         const now = new Date().toISOString();
 
-        const created: Payment[] = names.map((participantName) => ({
-          id: uuidv4(),
-          socialId: social.id,
-          participantName,
-          amount,
-          paid,
-          paidAt: paid ? now : undefined,
-          createdAt: now,
-          createdUTC: now,
-          updatedUTC: now,
-        }));
+        // Determine active count and current max waitlist position
+        const activePayments = socialPayments.filter(
+          (p) => p.waitlistPosition == null
+        );
+        const hasLimit = typeof social.headcountLimit === 'number' && social.headcountLimit > 0;
+        const activeCount = activePayments.length;
+
+        // Sort existing waitlist by position for promotion logic
+        const waitlistPayments = socialPayments
+          .filter((p) => p.waitlistPosition != null)
+          .sort((a, b) => (a.waitlistPosition ?? 0) - (b.waitlistPosition ?? 0));
+
+        const created: Payment[] = [];
+        let nextWaitlistPosition = waitlistPayments.length + 1;
+
+        for (const participantName of names) {
+          const defaultAmount = calculateChargePerPerson(social, activeCount + created.length + 1);
+          const amount =
+            data.amount !== undefined
+              ? roundCurrency(toNonNegativeNumber(data.amount, defaultAmount))
+              : defaultAmount;
+          const paid = Boolean(data.paid);
+          const payment: Payment = {
+            id: uuidv4(),
+            socialId: social.id,
+            participantName,
+            amount,
+            paid,
+            paidAt: paid ? now : undefined,
+            createdAt: now,
+            createdUTC: now,
+            updatedUTC: now,
+            version: 1,
+          };
+
+          if (hasLimit && activeCount + created.length >= social.headcountLimit!) {
+            // Waitlist
+            payment.waitlistPosition = nextWaitlistPosition;
+            nextWaitlistPosition++;
+          } else {
+            // Active
+            payment.waitlistPosition = null;
+          }
+
+          created.push(payment);
+        }
 
         socialPayments.push(...created);
+
+        // Promote waitlist attendees: shift positions down by the number of new active spots
+        const activeSpotsFilled = created.filter((p) => p.waitlistPosition == null).length;
+        if (activeSpotsFilled > 0 && hasLimit) {
+          for (const wp of waitlistPayments) {
+            const newPos = (wp.waitlistPosition ?? 0) - activeSpotsFilled;
+            if (newPos <= 0) {
+              wp.waitlistPosition = null; // promote to active
+            } else {
+              wp.waitlistPosition = newPos;
+            }
+            wp.updatedUTC = now;
+          }
+        }
 
         if (data.amount === undefined) {
           syncUnpaidDistributedPayments(socialPayments, social);
@@ -513,6 +646,12 @@ export default async function socialsPlugin(f: FastifyInstance) {
         const idx = socialPayments.findIndex((p) => p.id === request.params.paymentId);
         if (idx === -1) return null;
         socialPayments.splice(idx, 1);
+
+        // Reassign waitlist positions based on headcount limit
+        if (typeof social.headcountLimit === 'number' && social.headcountLimit > 0) {
+          reassignWaitlistPositions(socialPayments, social.headcountLimit);
+        }
+
         syncUnpaidDistributedPayments(socialPayments, social);
         return buildSocialSummary(social, socialPayments, store.attendances);
       });
@@ -529,7 +668,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
       }
 
       if (!outcome) return reply.code(404).send({ error: 'Payment not found' });
-      reply.send({ deleted: true, social: toPublicSocialInfo(outcome) });
+      reply.send({ deleted: true, social: outcome });
     }
   );
 }

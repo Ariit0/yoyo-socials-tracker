@@ -35,46 +35,20 @@ server/
 
 ## Data Store
 
-### Location and Format
+See **[Storage Architecture](../architecture/storage.md)** for the full storage design, concurrency model, and migration plan.
 
-The store lives at `data/store.json` (relative to the project root). Its path is configurable via the `DATA_FILE` environment variable, defaulting to `server/data/store.json` when running from the compiled output.
+### Quick Summary
 
-```jsonc
-{
-  "socials": [ /* Social[] */ ],
-  "payments": [ /* Payment[] */ ]
-}
-```
+| Layer | Choice | Rationale |
+|-------|--------|-----------|
+| **Dev storage** | JSON files (`data/`) | Zero setup, hot-reload friendly |
+| **Prod storage** | S3 JSON objects | Zero external DB, cheap at this scale |
+| **Store interface** | Abstract (`store/index.ts`) | Backend-agnostic — routes never know which backend is used |
+| **Target storage** | DynamoDB (planned) | ACID writes, atomic updates, scales to multi-account |
 
-### Concurrency Safety
+### Concurrency
 
-A **write queue** serializes all mutations through a promise chain:
-
-```ts
-let writeQueue: Promise<void> = Promise.resolve();
-
-function updateStore(updater: (data: StoreData) => StoreData) {
-  writeQueue = writeQueue.then(() => {
-    const data = readStoreSync();
-    const updated = updater(data);
-    return fs.writeFile(filePath, JSON.stringify(updated, null, 2));
-  });
-  return writeQueue;
-}
-```
-
-This prevents race conditions when multiple requests arrive simultaneously. Reads (`readStore()`) are non-blocking and return the latest successfully written data.
-
-### Design Decision: File-Based Store
-
-A JSON file was chosen over a relational database or NoSQL service because:
-
-1. **Simplicity** — The data model is two flat arrays with no complex relationships or queries.
-2. **Portability** — The entire dataset is a single file that can be backed up, shared, or version-controlled.
-3. **Zero infrastructure** — No database server to provision, configure, or scale.
-4. **Sufficient scale** — Even with hundreds of social sessions, the file remains small and fast to read.
-
-For future growth, the Terraform configuration includes optional DynamoDB and RDS resources (`infrastructure/terraform/`). A migration path exists but has not been needed.
+A write queue serializes mutations within a single process. For cross-process safety, `Payment.version` enables optimistic locking in `updateStore` — if concurrent mutations are detected, the operation retries automatically (up to 3 attempts). See [Storage Architecture](../architecture/storage.md) for full details.
 
 ## API Routes
 

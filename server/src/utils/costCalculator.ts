@@ -58,10 +58,30 @@ export function calculatePotentialProfit(social: Social, participantCount: numbe
 export function syncUnpaidDistributedPayments(allPayments: Payment[], social: Social): void {
   if (resolvePricingMode(social) !== 'distributed') return;
   const socialPayments = allPayments.filter((p) => p.socialId === social.id);
-  const nextCharge = calculateDistributedCost(social, socialPayments.length);
+  const activePayments = socialPayments.filter((p) => p.waitlistPosition == null);
+  const nextCharge = calculateDistributedCost(social, activePayments.length);
   for (const payment of socialPayments) {
-    if (!payment.paid) {
+    if (!payment.paid && payment.amount !== nextCharge) {
       payment.amount = nextCharge;
+    }
+  }
+}
+
+/**
+ * Reassign waitlist positions after a payment is removed.
+ * Payments within the headcount limit get waitlistPosition = null.
+ * Payments beyond the limit are shifted to sequential waitlist positions.
+ */
+export function reassignWaitlistPositions(payments: Payment[], limit: number): void {
+  const sorted = [...payments].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  let position = 1;
+  for (let i = 0; i < sorted.length; i++) {
+    if (i >= limit) {
+      sorted[i].waitlistPosition = position;
+      sorted[i].updatedUTC = new Date().toISOString();
+      position++;
+    } else {
+      sorted[i].waitlistPosition = null;
     }
   }
 }
@@ -74,7 +94,9 @@ export function buildSocialSummary(
 ): SocialSummary {
   const pricingMode = resolvePricingMode(social);
   const normalizedSocial: Social = { ...social, pricingMode };
-  const participants = payments.length;
+  const activePayments = payments.filter((p) => p.waitlistPosition == null);
+  const participants = activePayments.length;
+  const totalParticipants = payments.length;
   const paymentIds = new Set(payments.map((p) => p.id));
   const attendedCount = attendances.filter((a) => a.attended && paymentIds.has(a.paymentId)).length;
   const totalCourtCost = calculateCourtCost(normalizedSocial);
@@ -92,7 +114,7 @@ export function buildSocialSummary(
 
   let collectedAmount = 0;
   let outstandingAmount = 0;
-  for (const payment of payments) {
+  for (const payment of activePayments) {
     if (payment.paid) {
       collectedAmount += payment.amount;
     } else {
@@ -103,6 +125,7 @@ export function buildSocialSummary(
   return {
     ...normalizedSocial,
     participants,
+    totalParticipants,
     attendedCount,
     totalCourtCost,
     totalTubesCost,

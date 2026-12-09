@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readStore, updateStore, updatePayments } from '../store/index.js';
 import {
   buildSocialSummary,
+  reassignWaitlistPositions,
   roundCurrency,
   syncUnpaidDistributedPayments,
 } from '../utils/costCalculator.js';
@@ -109,6 +110,12 @@ export default async function paymentsPlugin(f: FastifyInstance) {
       const idx = socialPayments.findIndex((p) => p.id === request.params.id);
       if (idx === -1) return null;
       socialPayments.splice(idx, 1);
+
+      // Reassign waitlist positions based on headcount limit
+      if (typeof social.headcountLimit === 'number' && social.headcountLimit > 0) {
+        reassignWaitlistPositions(socialPayments, social.headcountLimit);
+      }
+
       return socialPayments;
     });
 
