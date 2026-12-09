@@ -19,6 +19,14 @@ interface SelfRegisterViewProps {
   onRemove: (paymentId: string, attendeeName: string) => void;
 }
 
+function getRegisteredCount(attendees: PublicSocialInfo['attendees']): number {
+  return attendees.filter((a) => a.waitlistPosition == null).length;
+}
+
+function getWaitlistCount(attendees: PublicSocialInfo['attendees']): number {
+  return attendees.filter((a) => a.waitlistPosition != null).length;
+}
+
 const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   social,
   loading,
@@ -32,6 +40,10 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   onSubmit,
   onRemove,
 }) => {
+  const registeredCount = getRegisteredCount(social.attendees);
+  const waitlistCount = getWaitlistCount(social.attendees);
+  const hasLimit = typeof social.headcountLimit === 'number' && social.headcountLimit > 0;
+
   if (loading) {
     return (
       <div className="register-container">
@@ -56,6 +68,17 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
           <Box variant="note">
             <strong>Note:</strong> {social.note}
           </Box>
+        )}
+
+        {hasLimit && (
+          <div className="waitlist-cutoff" style={{ marginBottom: '1rem', padding: '0.5rem 0.75rem', borderRadius: '6px', background: '#f3f4f6', fontSize: '0.875rem' }}>
+            <strong>Headcount limit:</strong> {registeredCount}/{social.headcountLimit} registered
+            {waitlistCount > 0 && (
+              <span style={{ marginLeft: '0.5rem', color: '#6b7280' }}>
+                · {waitlistCount} on waitlist
+              </span>
+            )}
+          </div>
         )}
 
         {registeredMessage && <div className="success-banner">{registeredMessage}</div>}
@@ -97,12 +120,19 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
             <ul className="payment-list">
               {social.attendees.map((attendee) => {
                 const isMe = myPaymentIds.includes(attendee.id);
+                const isWaitlisted = attendee.waitlistPosition != null;
                 return (
                   <li className="payment-row" key={attendee.id}>
                     <strong>{attendee.name}</strong>
-                    <Badge variant={attendee.paid ? 'success' : 'info'}>
-                      {attendee.paid ? 'Paid' : 'Registered'}
-                    </Badge>
+                    {isWaitlisted ? (
+                      <Badge variant="warning">
+                        Waitlist #{attendee.waitlistPosition}
+                      </Badge>
+                    ) : (
+                      <Badge variant={attendee.paid ? 'success' : 'info'}>
+                        {attendee.paid ? 'Paid' : 'Registered'}
+                      </Badge>
+                    )}
                     {isMe && (
                       <button
                         className="remove-btn"

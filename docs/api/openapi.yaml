@@ -62,6 +62,11 @@ components:
           type: number
           nullable: true
           description: Per-person fixed price (when pricingMode is "fixed")
+        headcountLimit:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Optional maximum number of active attendees. Registrations beyond this limit are placed on the waitlist.
         deletedUTC:
           type: string
           format: date-time
@@ -93,6 +98,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        waitlistPosition:
+          type: integer
+          nullable: true
+          description: null means active attendee; positive integer is the waitlist position (1 = next to promote)
 
     PricingMode:
       type: string
@@ -145,6 +154,11 @@ components:
         note:
           type: string
           nullable: true
+        headcountLimit:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Optional maximum number of active attendees.
         durationHours:
           type: number
         participants:
@@ -161,6 +175,10 @@ components:
                 type: string
               paid:
                 type: boolean
+              waitlistPosition:
+                type: integer
+                nullable: true
+                description: null means active attendee; positive integer is the waitlist position
 
     # ── Request bodies ──────────────────────────────────────────
 
@@ -195,6 +213,11 @@ components:
           $ref: '#/components/schemas/PricingMode'
         fixedPrice:
           type: number
+        headcountLimit:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Optional maximum number of active attendees.
         participantNames:
           type: array
           items:
@@ -222,6 +245,11 @@ components:
           $ref: '#/components/schemas/PricingMode'
         fixedPrice:
           type: number
+        headcountLimit:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Optional maximum number of active attendees.
         syncUnpaidAmounts:
           type: boolean
           description: |
@@ -242,6 +270,12 @@ components:
       properties:
         name:
           type: string
+          description: Single attendee name (legacy)
+        names:
+          type: array
+          items:
+            type: string
+          description: Multiple attendee names for registering oneself +1s in one request
 
     AddPaymentRequest:
       type: object

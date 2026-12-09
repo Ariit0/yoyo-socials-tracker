@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Box from '../atoms/Box';
 import Button from '../atoms/Button';
 import Badge from '../atoms/Badge';
@@ -58,6 +58,21 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const [syncUnpaidBreakdown, setSyncUnpaidBreakdown] = useState(true);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [headcountLimitDraft, setHeadcountLimitDraft] = useState<string>(
+    social.headcountLimit != null ? String(social.headcountLimit) : ''
+  );
+
+  // Re-sync drafts when social prop changes (e.g. after refetch post-mutation)
+  useEffect(() => {
+    setModeDraft(social.pricingMode);
+    setFixedPriceDraft(String(social.fixedPrice ?? social.distributedCost));
+    setHeadcountLimitDraft(social.headcountLimit != null ? String(social.headcountLimit) : '');
+    setCourtCostPerHourDraft(String(social.courtCostPerHour));
+    setDurationHoursDraft(String(social.durationHours));
+    setTubesCostPerSessionDraft(String(social.tubesCostPerSession));
+    setTubesUsedDraft(String(social.tubesUsed));
+    setAttendedPayments(new Set());
+  }, [social.id, social.pricingMode, social.fixedPrice, social.distributedCost, social.headcountLimit, social.courtCostPerHour, social.durationHours, social.tubesCostPerSession, social.tubesUsed]);
 
   const registrationUrl = `${window.location.origin}/register/${social.id}`;
 
@@ -141,6 +156,34 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     }
   };
 
+  const handleUpdateHeadcountLimit = async () => {
+    setBusy(true);
+    try {
+      const parsed = Number(headcountLimitDraft);
+      await onUpdateSocial(social.id, {
+        headcountLimit:
+          headcountLimitDraft.trim() !== '' && Number.isFinite(parsed) && parsed > 0
+            ? parsed
+            : undefined,
+      });
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update headcount limit');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeletePayment = (paymentId: string, participantName: string) => {
+    if (!window.confirm(`Remove ${participantName} from this social?`)) return;
+    onDeletePayment(paymentId);
+  };
+
+  const headcountLimitDirty =
+    (headcountLimitDraft.trim() !== '' &&
+      (social.headcountLimit == null ||
+        Number(headcountLimitDraft) !== social.headcountLimit)) ||
+    (headcountLimitDraft.trim() === '' && social.headcountLimit != null);
+
   const handleSaveCostBreakdown = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -215,7 +258,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         {formatCurrency(social.tubesCostPerSession)} ({formatCurrency(social.totalTubesCost)}) ={' '}
         <strong>{formatCurrency(social.totalCost)}</strong> total • Distributed:{' '}
         <strong>
-          {social.participants > 0 ? formatCurrency(social.distributedCost) : '—'}
+          {social.totalParticipants > 0 ? formatCurrency(social.distributedCost) : '—'}
         </strong>
       </div>
 
@@ -361,6 +404,26 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         </a>
       </Box>
 
+      <Box variant="preview" className="headcount-limit-bar">
+        <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Headcount limit:</Typography>
+        <input
+          type="number"
+          min={1}
+          step={1}
+          placeholder="No limit"
+          value={headcountLimitDraft}
+          onChange={(e) => setHeadcountLimitDraft(e.target.value)}
+          aria-label="Headcount limit"
+        />
+        <Button
+          variant="primary"
+          disabled={busy || !headcountLimitDirty}
+          onClick={handleUpdateHeadcountLimit}
+        >
+          Apply
+        </Button>
+      </Box>
+
       <Box variant="plain" className="pricing-bar">
         <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Pricing:</Typography>
         <RadioSelect
@@ -420,48 +483,61 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
           </p>
         ) : (
           <ul className="payment-list">
-            {social.payments.map((payment) => (
-              <li className="payment-row" key={payment.id}>
-                <div>
-                  <strong>{payment.participantName}</strong> — {formatCurrency(payment.amount)}{' '}
-                  <Badge variant={payment.paid ? 'success' : 'danger'}>
-                    {payment.paid ? 'Paid' : 'Owes'}
-                  </Badge>
-                </div>
-                <div className="payment-actions">
-                  <Button
-                    variant="icon"
-                    title={payment.paid ? 'Mark unpaid' : 'Mark paid'}
-                    onClick={() => onTogglePaid(payment)}
-                    disabled={busy}
-                    className={payment.paid ? 'is-success' : ''}
-                  >
-                    <span className="material-symbols-outlined">
-                      {payment.paid ? 'check_circle' : 'radio_button_unchecked'}
-                    </span>
-                  </Button>
-                  <Button
-                    variant="icon"
-                    title={attendedPayments.has(payment.id) ? 'Mark absent' : 'Mark present'}
-                    onClick={() => handleToggleAttendance(payment.id, attendedPayments.has(payment.id))}
-                    disabled={busy}
-                    className={attendedPayments.has(payment.id) ? 'is-success' : ''}
-                  >
-                    <span className="material-symbols-outlined">
-                      {attendedPayments.has(payment.id) ? 'person_check' : 'person'}
-                    </span>
-                  </Button>
-                  <Button
-                    variant="iconDanger"
-                    title="Remove attendee"
-                    onClick={() => onDeletePayment(payment.id)}
-                    disabled={busy || payment.paid || attendedPayments.has(payment.id)}
-                  >
-                    <span className="material-symbols-outlined">close</span>
-                  </Button>
-                </div>
-              </li>
-            ))}
+            {social.payments.map((payment) => {
+              const isWaitlisted = payment.waitlistPosition != null;
+              return (
+                <li className="payment-row" key={payment.id}>
+                  <div>
+                    <strong>{payment.participantName}</strong>
+                    {' '}
+                    {isWaitlisted ? (
+                      <Badge variant="warning">
+                        Waitlist #{payment.waitlistPosition}
+                      </Badge>
+                    ) : (
+                      <>
+                        — {formatCurrency(payment.amount)}{' '}
+                        <Badge variant={payment.paid ? 'success' : 'danger'}>
+                          {payment.paid ? 'Paid' : 'Owes'}
+                        </Badge>
+                      </>
+                    )}
+                  </div>
+                  <div className="payment-actions">
+                    <Button
+                      variant="icon"
+                      title={payment.paid ? 'Mark unpaid' : 'Mark paid'}
+                      onClick={() => onTogglePaid(payment)}
+                      disabled={busy || isWaitlisted}
+                      className={payment.paid ? 'is-success' : ''}
+                    >
+                      <span className="material-symbols-outlined">
+                        {payment.paid ? 'check_circle' : 'radio_button_unchecked'}
+                      </span>
+                    </Button>
+                    <Button
+                      variant="icon"
+                      title={attendedPayments.has(payment.id) ? 'Mark absent' : 'Mark present'}
+                      onClick={() => handleToggleAttendance(payment.id, attendedPayments.has(payment.id))}
+                      disabled={busy || isWaitlisted}
+                      className={attendedPayments.has(payment.id) ? 'is-success' : ''}
+                    >
+                      <span className="material-symbols-outlined">
+                        {attendedPayments.has(payment.id) ? 'person_check' : 'person'}
+                      </span>
+                    </Button>
+                    <Button
+                      variant="iconDanger"
+                      title="Remove attendee"
+                      onClick={() => handleDeletePayment(payment.id, payment.participantName)}
+                      disabled={busy || payment.paid || attendedPayments.has(payment.id)}
+                    >
+                      <span className="material-symbols-outlined">close</span>
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -544,18 +620,32 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                       </div>
                     </td>
                     <td>
-                      <strong>{social.participants}</strong>
-                      {unpaidCount > 0 && (
-                        <div className="social-meta text-danger">{unpaidCount} unpaid</div>
+                      {social.headcountLimit != null ? (
+                        <>
+                          <strong>{social.participants} registered</strong>
+                          {social.totalParticipants > social.participants && (
+                            <><br />{social.totalParticipants - social.participants} waitlisted</>
+                          )}
+                          {unpaidCount > 0 && (
+                            <><br /><span className="social-meta text-danger">{unpaidCount} unpaid</span></>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <strong>{social.totalParticipants}</strong>
+                          {unpaidCount > 0 && (
+                            <div className="social-meta text-danger">{unpaidCount} unpaid</div>
+                          )}
+                        </>
                       )}
                     </td>
                     <td>
-                      <div>{formatCurrency(social.totalCost)}</div>
-                      <div className="social-meta">
-                        {social.participants > 0
-                          ? `${formatCurrency(social.distributedCost)}/ea`
-                          : '—'}
-                      </div>
+                      {formatCurrency(social.totalCost)}
+                      {social.pricingMode === 'distributed' && social.participants > 0 && (
+                        <div className="social-meta">
+                          {formatCurrency(social.distributedCost)}/ea
+                        </div>
+                      )}
                     </td>
                     <td>
                       <Badge mode={social.pricingMode} price={social.chargePerPerson} />

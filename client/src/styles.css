@@ -419,11 +419,19 @@ button.danger-outline:hover:not(:disabled) {
   font-size: 0.85rem;
 }
 
-.pricing-bar input {
+.pricing-bar input,
+.headcount-limit-bar input {
   width: 90px;
   padding: 0.3rem 0.45rem;
   border: 1px solid var(--color-border-default);
   border-radius: 5px;
+}
+
+.headcount-limit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .payments-section {

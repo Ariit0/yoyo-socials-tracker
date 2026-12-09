@@ -56,39 +56,16 @@ export function useSocialMutations() {
 
   const deletePaymentMutation = useMutation({
     mutationFn: (paymentId: string) => deletePayment(paymentId),
-    onMutate: async (paymentId) => {
-      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
-        | SocialSummary[]
-        | undefined;
-      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-        (old || []).map((s) => ({
-          ...s,
-          payments: s.payments.filter((p) => p.id !== paymentId),
-        }))
-      );
-      // Show toast with undo for the optimistic delete.
-      const previousState = previousSocials;
-      addToast({
-        message: 'Attendee removed',
-        undoLabel: 'Undo',
-        variant: 'info',
-        onUndo: () => {
-          queryClient.setQueryData(SOCIALS_QUERY_KEY, previousState);
-        },
-      });
-      return { previousSocials };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previousSocials) {
-        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+    onSuccess: (response) => {
+      // Replace the social with the server's version — waitlist positions and
+      // summary are recalculated after deletion.
+      if (response.social) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+          (old || []).map((s) =>
+            s.id === response.social!.id ? response.social! : s
+          )
+        );
       }
-    },
-    onSettled: () => {
-      // Invalidate to refetch from server so recalculated totals are correct.
-      // We avoid manual setQueryData replacement because the server's social
-      // object may still contain the deleted payment, overwriting the
-      // optimistic removal.
-      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
     },
   });
 
@@ -160,6 +137,7 @@ export function useSocialMutations() {
         createdUTC: new Date().toISOString(),
         updatedUTC: new Date().toISOString(),
         participants: 0,
+        totalParticipants: 0,
         totalCourtCost: 0,
         totalTubesCost: 0,
         totalCost: 0,
@@ -190,33 +168,13 @@ export function useSocialMutations() {
   const addPaymentMutation = useMutation({
     mutationFn: ({ socialId, participantName }: { socialId: string; participantName: string }) =>
       addPayments(socialId, { participantName }),
-    onMutate: async ({ socialId, participantName }) => {
-      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
-        | SocialSummary[]
-        | undefined;
-      const newPayment: Payment = {
-        id: `pending-${Date.now()}`,
-        socialId,
-        participantName,
-        amount: 0,
-        paid: false,
-        paidAt: undefined,
-        createdAt: new Date().toISOString(),
-      };
-      queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-        (old || []).map((s) =>
-          s.id === socialId ? { ...s, payments: [...s.payments, newPayment] } : s
-        )
-      );
-      return { previousSocials };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previousSocials) {
-        queryClient.setQueryData(SOCIALS_QUERY_KEY, ctx.previousSocials);
+    onSettled: (data) => {
+      // Replace with server response — contains correct amount, waitlist position, etc.
+      if (data) {
+        queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
+          (old || []).map((s) => (s.id === data.social!.id ? data.social! : s))
+        );
       }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: SOCIALS_QUERY_KEY });
     },
   });
 

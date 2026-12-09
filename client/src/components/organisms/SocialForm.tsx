@@ -18,6 +18,7 @@ interface SocialFormProps {
     durationHours: number;
     pricingMode: PricingMode;
     fixedPrice?: number;
+    headcountLimit?: number;
   }) => Promise<void>;
 }
 
@@ -36,6 +37,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [pricingMode, setPricingMode] = useState<PricingMode>('distributed');
   const [fixedPrice, setFixedPrice] = useState<number | ''>(15);
   const [expectedHeadcount, setExpectedHeadcount] = useState<number | ''>(10);
+  const [headcountLimit, setHeadcountLimit] = useState<number | ''>('');
   const [submitting, setSubmitting] = useState(false);
 
   const notify = (message: string) => {
@@ -83,6 +85,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         durationHours: durationHours || 0,
         pricingMode,
         fixedPrice: pricingMode === 'fixed' ? (fixedPrice || 0) : undefined,
+        headcountLimit: headcountLimit || undefined,
       });
       setName('');
       setNote('');
@@ -93,6 +96,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
       setPricingMode('distributed');
       setFixedPrice(10);
       setExpectedHeadcount(10);
+      setHeadcountLimit('');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to add social');
     } finally {
@@ -235,6 +239,19 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
             />
           </div>
         )}
+
+        <div className="form-field">
+          <label htmlFor="headcount-limit">Headcount Limit (optional)</label>
+          <input
+            id="headcount-limit"
+            type="number"
+            value={headcountLimit}
+            onChange={(e) => setHeadcountLimit(e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))}
+            min={1}
+            step={1}
+            placeholder="No limit"
+          />
+        </div>
       </div>
 
       <Box variant="preview">
