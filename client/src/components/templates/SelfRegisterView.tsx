@@ -206,8 +206,9 @@ function buildGoogleCalendarUrl(social: {
   note?: string;
 }): string {
   const datePart = social.date; // YYYY-MM-DD
-  const start = `${datePart}T${social.startTime}:00`;
-  const end = `${datePart}T${social.endTime}:00`;
+  const strip = (s: string) => s.replace(/[-:]/g, '');
+  const start = `${strip(datePart)}T${strip(social.startTime)}00`;
+  const end = `${strip(datePart)}T${strip(social.endTime)}00`;
   const timezone = social.timezone || 'Australia/Brisbane';
 
   const params = new URLSearchParams({
