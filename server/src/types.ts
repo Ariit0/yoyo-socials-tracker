@@ -1,5 +1,68 @@
 export type PricingMode = 'distributed' | 'fixed';
 
+/** Drink order statuses — used to track the lifecycle of each order. */
+export const DrinkOrderStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  refunded: 'refunded',
+  expired: 'expired',
+  tab: 'tab',
+  unpaid: 'unpaid',
+  cancelled: 'cancelled',
+} as const;
+
+export type DrinkOrderStatus = (typeof DrinkOrderStatus)[keyof typeof DrinkOrderStatus];
+
+/** Drink kind — separates beverages from add-ons like extra toppings. */
+export type DrinkKind = 'drink' | 'topping';
+
+/** A master drink template (shared across all socials). */
+export interface MasterDrink {
+  id: string;
+  name: string;
+  priceCents: number;
+  kind: DrinkKind;
+  active: boolean;
+  createdUTC: string; // ISO 8601 — set once at creation
+  updatedUTC: string; // ISO 8601 — updated on every mutation
+}
+
+/** A drink assigned to a specific social (price snapshot from master + optional custom name). */
+export interface SocialDrink {
+  id: string;
+  socialId: string;
+  masterDrinkId: string | null; // null = custom one-off drink
+  name: string;
+  priceCents: number;
+  kind: DrinkKind;
+  active: boolean;
+  createdUTC: string; // ISO 8601 — set once at creation
+  updatedUTC: string; // ISO 8601 — updated on every mutation
+}
+
+/** A drink order placed by an attendee at a specific social. */
+export interface DrinkOrder {
+  id: string;
+  socialId: string;
+  attendeeId: string; // UUID referencing the attendee
+  attendeeName: string;
+  drinkId: string;
+  qty: number;
+  unitCents: number; // price snapshot at order time
+  status: DrinkOrderStatus;
+  note: string | null; // e.g. "less sugar"
+  createdUTC: string; // ISO 8601 — set once at creation
+  updatedUTC: string; // ISO 8601 — updated on every mutation
+}
+
+/** Per-social drinks data stored in data/drinks/{socialId}.json. */
+export interface DrinksStoreData {
+  socialId: string;
+  masterDrinks: MasterDrink[];
+  socialDrinks: SocialDrink[];
+  orders: DrinkOrder[];
+}
+
 export interface Social {
   id: string;
   name: string;
