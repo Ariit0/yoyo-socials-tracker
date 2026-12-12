@@ -135,7 +135,7 @@ export interface Payment {
   participantName: string;
   amount: number;
   paid: boolean;
-  paidAt?: string;
+  paidUTC?: string;
   createdAt: string;
 }
 

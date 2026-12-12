@@ -85,7 +85,7 @@ export default async function paymentsPlugin(f: FastifyInstance) {
         }
         if (typeof data.paid === 'boolean') {
           target.paid = data.paid;
-          target.paidAt = data.paid ? new Date().toISOString() : undefined;
+          target.paidUTC = data.paid ? new Date().toISOString() : undefined;
         }
 
         target.updatedUTC = new Date().toISOString();

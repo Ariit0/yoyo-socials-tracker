@@ -12,7 +12,7 @@ export interface Payment {
   participantName: string;
   amount: number;
   paid: boolean;
-  paidAt?: string;
+  paidUTC?: string;
   createdAt: string;
   waitlistPosition?: number | null; // null = registered, positive int = waitlist position
   version?: number; // optimistic lock counter (server-side, not used by client)

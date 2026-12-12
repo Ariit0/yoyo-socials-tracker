@@ -552,7 +552,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
             participantName,
             amount,
             paid,
-            paidAt: paid ? now : undefined,
+            paidUTC: paid ? now : undefined,
             createdAt: now,
             createdUTC: now,
             updatedUTC: now,

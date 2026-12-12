@@ -32,7 +32,7 @@ export interface Payment {
   participantName: string;
   amount: number;
   paid: boolean;
-  paidAt?: string;
+  paidUTC?: string;
   createdAt: string;
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation

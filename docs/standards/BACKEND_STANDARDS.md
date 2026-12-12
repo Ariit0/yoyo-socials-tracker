@@ -27,6 +27,28 @@ All entity interfaces must include:
 | `createdUTC` | `string` | ISO 8601 timestamp (e.g. `'2026-12-08T12:00:00.000Z'`) set once at creation. Never mutated. |
 | `updatedUTC` | `string` | ISO 8601 timestamp set at creation **and** every subsequent update. Always reflects the latest mutation time. |
 
+## UTC Suffix Naming Convention
+
+### Rule
+
+**Field names ending in `UTC` denote ISO 8601 datetime string values.**
+
+Any field whose name ends with the `UTC` suffix (e.g. `createdUTC`, `updatedUTC`, `deletedUTC`, `paidUTC`) represents an ISO 8601 datetime string in UTC timezone, formatted as `'2026-12-08T12:00:00.000Z'`.
+
+This convention applies project-wide (both server and client code). It signals to readers that:
+- The value is a full ISO 8601 datetime string (not a date-only `YYYY-MM-DD`).
+- The timezone is UTC — no conversion is needed.
+- The field should be set via `new Date().toISOString()`.
+
+### Examples
+
+| Field | Meaning |
+|-------|---------|
+| `createdUTC` | Entity creation timestamp |
+| `updatedUTC` | Last modification timestamp |
+| `deletedUTC` | Soft-delete timestamp (null = active) |
+| `paidUTC` | Payment completion timestamp |
+
 ### Why
 
 - Enables audit trails and debugging (e.g. "when was this social last modified?").

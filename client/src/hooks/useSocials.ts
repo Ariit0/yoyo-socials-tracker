@@ -38,7 +38,7 @@ export function useSocialMutations() {
         (old || []).map((s) => ({
           ...s,
           payments: s.payments.map((p) =>
-            p.id === id ? { ...p, paid, paidAt: paid ? new Date().toISOString() : undefined } : p
+            p.id === id ? { ...p, paid, paidUTC: paid ? new Date().toISOString() : undefined } : p
           ),
         }))
       );

@@ -110,7 +110,7 @@ Flat items, no nesting. Three tables matching the current file layout.
 | `names` | List | Array of participant names |
 | `amount` | Number | Charge amount |
 | `paid` | Boolean | Payment status |
-| `paidAt` | String | Payment timestamp |
+| `paidUTC` | String | Payment timestamp |
 | `waitlistPosition` | Number | Null = active, positive = waitlist position |
 | `version` | Number | Optimistic lock counter |
 | `createdUTC` | String | Creation timestamp |
