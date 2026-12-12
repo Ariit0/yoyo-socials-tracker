@@ -35,6 +35,10 @@ function objectKey(name: string): string {
   return `${name}.json`;
 }
 
+function paymentsObjectKey(socialId: string): string {
+  return `payments/${socialId}.json`;
+}
+
 /** Check if an error represents a missing S3 object (NoSuchKey). */
 function isNoSuchKey(err: unknown): boolean {
   const e = err as Record<string, unknown>;
@@ -77,7 +81,7 @@ export async function readStore(): Promise<StoreData> {
   const payments: StoreData['payments'] = [];
   for (const social of socials) {
     try {
-      const filePayments = await readJson<StoreData['payments']>(objectKey(social.id));
+      const filePayments = await readJson<StoreData['payments']>(paymentsObjectKey(social.id));
       if (Array.isArray(filePayments)) {
         payments.push(...filePayments);
       }
@@ -107,7 +111,7 @@ export async function readStore(): Promise<StoreData> {
 
 export async function readPayments(socialId: string): Promise<StoreData['payments']> {
   try {
-    const data = await readJson<StoreData['payments']>(objectKey(socialId));
+    const data = await readJson<StoreData['payments']>(paymentsObjectKey(socialId));
     return Array.isArray(data) ? data : [];
   } catch (err: unknown) {
     if (isNoSuchKey(err)) return [];
@@ -168,7 +172,7 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
     await Promise.all(
       [...changedSocials].map((socialId) => {
         const socialPayments = data.payments.filter((p) => p.socialId === socialId);
-        return writeJson(objectKey(socialId), socialPayments);
+        return writeJson(paymentsObjectKey(socialId), socialPayments);
       })
     );
 
@@ -195,7 +199,7 @@ export async function updatePayments<T>(
     for (const payment of payments) {
       payment.version = (payment.version ?? 0) + 1;
     }
-    await writeJson(objectKey(socialId), payments);
+    await writeJson(paymentsObjectKey(socialId), payments);
     return result;
   };
 
