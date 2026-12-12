@@ -13,7 +13,7 @@ function socialsPath(): string {
 }
 
 function paymentsPath(socialId: string): string {
-  return path.join(DATA_DIR, `${socialId}.json`);
+  return path.join(DATA_DIR, 'payments', `${socialId}.json`);
 }
 
 function attendancesPath(): string {
