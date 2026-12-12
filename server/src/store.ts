@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Attendance, Payment, Social, StoreData } from './types.js';
+import { Attendance, DrinkOrder, Payment, Social, StoreData } from './types.js';
 import { migrateTimestamps } from './store/store-migrate.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -18,6 +18,10 @@ function paymentsPath(socialId: string): string {
 
 function attendancesPath(): string {
   return path.join(DATA_DIR, 'attendances.json');
+}
+
+function drinksPath(socialId: string): string {
+  return path.join(DATA_DIR, 'drinks', `${socialId}.json`);
 }
 
 function readJson<T>(filePath: string): Promise<T> {
@@ -210,6 +214,35 @@ export async function updateAttendances<T>(
     const attendances = await readAttendances();
     const result = await mutator(attendances);
     await writeJson(attendancesPath(), attendances);
+    return result;
+  };
+
+  const next = writeQueue.then(run, run);
+  writeQueue = next.then(() => undefined, () => undefined);
+  return next;
+}
+
+/** Read drink orders for a single social from its dedicated file. */
+export async function readDrinks(socialId: string): Promise<DrinkOrder[]> {
+  try {
+    const data = await readJson<DrinkOrder[]>(drinksPath(socialId));
+    return Array.isArray(data) ? data : [];
+  } catch (err: unknown) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return [];
+    throw err;
+  }
+}
+
+/** Update a single social's drink orders file atomically. */
+export async function updateDrinks<T>(
+  socialId: string,
+  mutator: (drinks: DrinkOrder[]) => T | Promise<T>
+): Promise<T> {
+  const run = async (): Promise<T> => {
+    const drinks = await readDrinks(socialId);
+    const result = await mutator(drinks);
+    await writeJson(drinksPath(socialId), drinks);
     return result;
   };
 

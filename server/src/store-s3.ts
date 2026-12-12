@@ -1,4 +1,4 @@
-import { Attendance, StoreData } from './types.js';
+import { Attendance, DrinkOrder, StoreData } from './types.js';
 import { migrateTimestamps } from './store/store-migrate.js';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
@@ -37,6 +37,10 @@ function objectKey(name: string): string {
 
 function paymentsObjectKey(socialId: string): string {
   return `payments/${socialId}.json`;
+}
+
+function drinksObjectKey(socialId: string): string {
+  return `drinks/${socialId}.json`;
 }
 
 /** Check if an error represents a missing S3 object (NoSuchKey). */
@@ -225,6 +229,32 @@ export async function updateAttendances<T>(
     const attendances = await readAttendances();
     const result = await mutator(attendances);
     await writeJson(objectKey('attendances'), attendances);
+    return result;
+  };
+
+  const next = writeQueue.then(run, run);
+  writeQueue = next.then(() => undefined, () => undefined);
+  return next;
+}
+
+export async function readDrinks(socialId: string): Promise<DrinkOrder[]> {
+  try {
+    const data = await readJson<DrinkOrder[]>(drinksObjectKey(socialId));
+    return Array.isArray(data) ? data : [];
+  } catch (err: unknown) {
+    if (isNoSuchKey(err)) return [];
+    throw err;
+  }
+}
+
+export async function updateDrinks<T>(
+  socialId: string,
+  mutator: (drinks: DrinkOrder[]) => T | Promise<T>
+): Promise<T> {
+  const run = async (): Promise<T> => {
+    const drinks = await readDrinks(socialId);
+    const result = await mutator(drinks);
+    await writeJson(drinksObjectKey(socialId), drinks);
     return result;
   };
 
