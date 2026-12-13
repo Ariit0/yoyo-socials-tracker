@@ -19,7 +19,7 @@ export interface SelectProps {
 const Select: React.FC<SelectProps> = ({ options, value, onChange, placeholder, id, disabled, className = '' }) => (
   <select
     id={id}
-    className={`text-input ${className}`.trim()}
+    className={`text-input select-input ${className}`.trim()}
     value={value}
     disabled={disabled}
     onChange={(e) => onChange(e.target.value)}

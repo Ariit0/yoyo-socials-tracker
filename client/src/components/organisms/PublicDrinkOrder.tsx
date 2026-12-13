@@ -110,37 +110,43 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
     }
   };
 
+  // The form's drink dropdown and topping checkboxes already list everything with prices, so
+  // the menu list is only shown when there's no form (not registered, closed, waitlisted).
+  const canOrder = !closed && people.length > 0 && canOrderFor.length > 0 && drinkItems.length > 0;
+
   return (
     <Box>
       <Typography variant="h3" spacing="xs" style={{ fontSize: '1rem' }}>Drinks</Typography>
 
-      <Box style={{ marginBottom: '0.75rem' }}>
-        {drinkItems.map((drink) => (
-          <Box key={drink.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.2rem 0' }}>
-            <Typography variant="span">{drink.name}</Typography>
-            <Typography variant="span">{formatMinor(drink.priceMinor, drink.currency)}</Typography>
-          </Box>
-        ))}
-        {toppingItems.length > 0 && (
-          <>
-            <Typography variant="span" style={{ ...muted, display: 'block', marginTop: '0.4rem' }}>
-              Toppings (add to any drink)
-            </Typography>
-            {toppingItems.map((topping) => (
-              <Box key={topping.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.15rem 0 0.15rem 0.75rem' }}>
-                <Typography variant="span" style={muted}>{topping.name}</Typography>
-                <Typography variant="span" style={muted}>+{formatMinor(topping.priceMinor, topping.currency)}</Typography>
-              </Box>
-            ))}
-          </>
-        )}
-      </Box>
+      {!canOrder && (
+        <Box style={{ marginBottom: '0.75rem' }}>
+          {drinkItems.map((drink) => (
+            <Box key={drink.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.2rem 0' }}>
+              <Typography variant="span">{drink.name}</Typography>
+              <Typography variant="span">{formatMinor(drink.priceMinor, drink.currency)}</Typography>
+            </Box>
+          ))}
+          {toppingItems.length > 0 && (
+            <>
+              <Typography variant="span" style={{ ...muted, display: 'block', marginTop: '0.4rem' }}>
+                Toppings (add to any drink)
+              </Typography>
+              {toppingItems.map((topping) => (
+                <Box key={topping.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.15rem 0 0.15rem 0.75rem' }}>
+                  <Typography variant="span" style={muted}>{topping.name}</Typography>
+                  <Typography variant="span" style={muted}>+{formatMinor(topping.priceMinor, topping.currency)}</Typography>
+                </Box>
+              ))}
+            </>
+          )}
+        </Box>
+      )}
 
       {closed ? (
         <Typography style={muted}>Drink ordering is closed for this session.</Typography>
       ) : people.length === 0 ? (
         <Typography style={muted}>
-          Register above to order drinks. Already registered? Open your private link on this device.
+          Register to order drinks. Already registered? Open your private link on this device.
         </Typography>
       ) : canOrderFor.length === 0 ? (
         <Typography style={muted}>Drinks can be ordered once you're off the waitlist.</Typography>
@@ -151,7 +157,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
           <Box style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {canOrderFor.length > 1 && (
               <Box>
-                <label htmlFor="order-for">Ordering for</label>
+                <label htmlFor="order-for" className="field-label">Ordering for</label>
                 <Select
                   id="order-for"
                   placeholder="Choose a person…"
@@ -163,7 +169,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
             )}
             <Box style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
               <Box style={{ flex: '3 1 12rem' }}>
-                <label htmlFor="order-drink">Drink</label>
+                <label htmlFor="order-drink" className="field-label">Drink</label>
                 <Select
                   id="order-drink"
                   placeholder="Choose a drink…"
@@ -176,13 +182,15 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                 />
               </Box>
               <Box style={{ flex: '1 1 4rem' }}>
-                <label htmlFor="order-qty">Qty</label>
+                <label htmlFor="order-qty" className="field-label">Qty</label>
                 <Input id="order-qty" type="number" value={qty} onChange={setQty} required />
               </Box>
             </Box>
             {toppingItems.length > 0 && (
               <Box>
-                <Typography variant="span" style={{ display: 'block' }}>Toppings (optional, per drink)</Typography>
+                <Typography variant="span" className="field-label" style={{ marginBottom: '0.35rem' }}>
+                  Toppings (optional, per drink)
+                </Typography>
                 <CheckboxGroup
                   className="order-toppings"
                   options={toppingItems.map((t) => ({
@@ -202,15 +210,20 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
               </Typography>
             )}
             <Box>
-              <label htmlFor="order-note">Note (optional)</label>
+              <label htmlFor="order-note" className="field-label">Note (optional)</label>
               <Input id="order-note" value={note} onChange={setNote} placeholder="e.g. less sugar" />
             </Box>
-            <RadioSelect
-              className="order-payment"
-              options={PAYMENT_OPTIONS}
-              value={payment}
-              onChange={(v) => isPaymentMode(v) && setPayment(v)}
-            />
+            <Box>
+              <Typography variant="span" className="field-label" style={{ marginBottom: '0.35rem' }}>
+                Payment
+              </Typography>
+              <RadioSelect
+                className="order-payment"
+                options={PAYMENT_OPTIONS}
+                value={payment}
+                onChange={(v) => isPaymentMode(v) && setPayment(v)}
+              />
+            </Box>
             <Box>
               <Button variant="primary" type="submit" loading={placing} disabled={placing}>
                 Order
@@ -237,6 +250,11 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                   {order.qty} × {orderLabel(order, drinkNames)}
                   {people.length > 1 && (
                     <Typography variant="span" style={muted}> for {names.get(order.attendeeId) ?? order.attendeeName}</Typography>
+                  )}
+                  {order.note && (
+                    <Typography variant="span" style={{ ...muted, display: 'block', marginTop: '0.2rem', fontStyle: 'italic' }}>
+                      “{order.note}”
+                    </Typography>
                   )}
                 </Typography>
                 <Badge variant={order.status === 'paid' ? 'success' : isOpenOrder(order.status) ? 'info' : 'danger'}>

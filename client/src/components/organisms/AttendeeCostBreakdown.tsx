@@ -15,6 +15,11 @@ interface AttendeeCostBreakdownProps {
   combined: boolean;
   /** False for distributed socials: the social cost isn't final until after the session. */
   showSocial?: boolean;
+  /**
+   * How each social cost shows whether it's paid: a Paid / Owes badge beside it (organiser view),
+   * or a small "paid" / "owed" line under it, like the Drinks column (compact, for the register page).
+   */
+  socialStatus?: 'badge' | 'line';
   /** List each attendee's drink orders under their row. */
   showOrders?: boolean;
   /** Drink names for legacy orders without a name snapshot. */
@@ -41,6 +46,7 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
   currency,
   combined,
   showSocial = true,
+  socialStatus = 'badge',
   showOrders = false,
   drinkNames,
   showTotals = true,
@@ -77,8 +83,17 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
                 <Typography variant="span" style={muted}>{row.removed ? '—' : 'Waitlisted'}</Typography>
               ) : (
                 <>
-                  <Money minor={row.socialMinor} currency="AUD" />{' '}
-                  <Badge variant={row.socialPaid ? 'success' : 'danger'}>{row.socialPaid ? 'Paid' : 'Owes'}</Badge>
+                  <Money minor={row.socialMinor} currency="AUD" />
+                  {socialStatus === 'badge' ? (
+                    <>
+                      {' '}
+                      <Badge variant={row.socialPaid ? 'success' : 'danger'}>{row.socialPaid ? 'Paid' : 'Owes'}</Badge>
+                    </>
+                  ) : (
+                    <Typography variant="span" style={{ ...muted, display: 'block' }}>
+                      {row.socialPaid ? 'paid' : 'owed'}
+                    </Typography>
+                  )}
                 </>
               )}
             </Box>
@@ -87,7 +102,8 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
             <Money minor={row.drinksMinor} currency={currency} />
             {row.drinksMinor > 0 && (
               <Typography variant="span" style={{ ...muted, display: 'block' }}>
-                {row.drinksOwedMinor === 0 ? 'paid' : `${formatMinor(row.drinksOwedMinor, currency)} owed`}
+                {/* The amount is in Still owed; here it's just the status, like the social cost. */}
+                {row.drinksOwedMinor === 0 ? 'paid' : 'owed'}
               </Typography>
             )}
           </Box>
