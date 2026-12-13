@@ -117,3 +117,10 @@ export function verifyAuth(request: FastifyRequest): boolean {
   }
   return true;
 }
+
+/** Fastify preHandler: 401 unless the request carries a valid bearer token. */
+export async function requireAuth(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if (!verifyAuth(request)) {
+    return reply.code(401).send({ error: 'Authentication required' });
+  }
+}

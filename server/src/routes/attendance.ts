@@ -1,17 +1,16 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readStore, updateAttendances } from '../store/index.js';
+import { requireAuth } from './auth.js';
 
 interface ToggleAttendanceBody {
   attended: boolean;
 }
 
 export default async function attendancePlugin(f: FastifyInstance) {
-  f.patch(
+  f.patch<{ Params: { paymentId: string }; Body: ToggleAttendanceBody }>(
     '/:paymentId',
-    async (
-      request: FastifyRequest<{ Params: { paymentId: string }; Body: ToggleAttendanceBody }>,
-      reply: FastifyReply
-    ) => {
+    { preHandler: requireAuth },
+    async (request, reply) => {
       const { attended } = request.body;
       if (typeof attended !== 'boolean') {
         return reply.code(400).send({ error: 'attended must be a boolean' });

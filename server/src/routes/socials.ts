@@ -11,7 +11,7 @@ import {
   syncUnpaidDistributedPayments,
 } from '../utils/costCalculator.js';
 import { getTodayInTimezone } from '../utils/date.js';
-import { verifyAuth } from './auth.js';
+import { requireAuth } from './auth.js';
 
 interface CreateSocialBody {
   name?: string;
@@ -109,12 +109,6 @@ function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
 }
 
 export default async function socialsPlugin(f: FastifyInstance) {
-  const requireAuth = async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!verifyAuth(request)) {
-      return reply.code(401).send({ error: 'Authentication required' });
-    }
-  };
-
   // Public endpoints
   f.get(
     '/:id/public',
@@ -263,7 +257,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
   );
 
   // Protected endpoints
-  f.get('/', { preHandler: requireAuth as any }, async (_request: FastifyRequest, reply: FastifyReply) => {
+  f.get('/', { preHandler: requireAuth }, async (_request, reply) => {
     const store = await readStore();
     const summaries = store.socials
       .filter((s) => !s.deletedUTC)
@@ -289,7 +283,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
     reply.send(summaries);
   });
 
-  f.get('/:id', { preHandler: requireAuth as any }, async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+  f.get<{ Params: { id: string } }>('/:id', { preHandler: requireAuth }, async (request, reply) => {
     const store = await readStore();
     const social = store.socials.find((x) => x.id === request.params.id);
     if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
@@ -297,7 +291,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
     reply.send(buildSocialSummary(social, payments, store.attendances));
   });
 
-  f.post('/', { preHandler: requireAuth as any }, async (request: FastifyRequest<{ Body: CreateSocialBody }>, reply: FastifyReply) => {
+  f.post<{ Body: CreateSocialBody }>('/', { preHandler: requireAuth }, async (request, reply) => {
     const data = request.body ?? {};
     const names = cleanUniqueNames(data.participantNames);
 
@@ -351,12 +345,10 @@ export default async function socialsPlugin(f: FastifyInstance) {
     reply.code(201).send(summary);
   });
 
-  f.patch(
+  f.patch<{ Params: { id: string }; Body: UpdateSocialBody }>(
     '/:id',
-    async (
-      request: FastifyRequest<{ Params: { id: string }; Body: UpdateSocialBody }>,
-      reply: FastifyReply
-    ) => {
+    { preHandler: requireAuth },
+    async (request, reply) => {
       const data = request.body ?? {};
 
       // ── Soft-delete / un-delete ──────────────────────────────────
@@ -486,12 +478,10 @@ export default async function socialsPlugin(f: FastifyInstance) {
     }
   );
 
-  f.post(
+  f.post<{ Params: { id: string }; Body: AddPaymentBody }>(
     '/:id/payments',
-    async (
-      request: FastifyRequest<{ Params: { id: string }; Body: AddPaymentBody }>,
-      reply: FastifyReply
-    ) => {
+    { preHandler: requireAuth },
+    async (request, reply) => {
       const data = request.body ?? {};
       const names = cleanUniqueNames(
         data.participantNames ?? (data.participantName ? [data.participantName] : [])

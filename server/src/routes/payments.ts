@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readStore, updateStore, updatePayments } from '../store/index.js';
+import { requireAuth } from './auth.js';
 import {
   buildSocialSummary,
   reassignWaitlistPositions,
@@ -60,12 +61,10 @@ export default async function paymentsPlugin(f: FastifyInstance) {
     });
   });
 
-  f.patch(
+  f.patch<{ Params: { id: string }; Body: UpdatePaymentBody }>(
     '/:id',
-    async (
-      request: FastifyRequest<{ Params: { id: string }; Body: UpdatePaymentBody }>,
-      reply: FastifyReply
-    ) => {
+    { preHandler: requireAuth },
+    async (request, reply) => {
       const data = request.body ?? {};
 
       // Look up the payment to find its social.
@@ -98,7 +97,7 @@ export default async function paymentsPlugin(f: FastifyInstance) {
     }
   );
 
-  f.delete('/:id', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+  f.delete<{ Params: { id: string } }>('/:id', { preHandler: requireAuth }, async (request, reply) => {
     const store = await readStore();
     const payment = store.payments.find((p) => p.id === request.params.id);
     if (!payment) return reply.code(404).send({ error: 'Payment not found' });

@@ -13,7 +13,7 @@ import {
 import { CatalogDrink, DrinkKind, DrinkOrder, DrinkOrderStatus, Social, SocialDrink } from '../types.js';
 import { getTodayInTimezone } from '../utils/date.js';
 import { canOrganiserTransition, canPlayerCancel, INITIAL_ORDER_STATUSES } from '../utils/drinkOrderStatus.js';
-import { verifyAuth } from './auth.js';
+import { requireAuth } from './auth.js';
 
 // ─── Request bodies ───
 
@@ -119,12 +119,6 @@ async function socialExists(socialId: string): Promise<boolean> {
 }
 
 export default async function drinksPlugin(f: FastifyInstance) {
-  const requireAuth = async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!verifyAuth(request)) {
-      return reply.code(401).send({ error: 'Authentication required' });
-    }
-  };
-
   /** preHandler: 404 if :socialId is missing or soft-deleted. */
   const requireSocial = async (request: FastifyRequest, reply: FastifyReply) => {
     const { socialId } = request.params as SocialParams['Params'];
