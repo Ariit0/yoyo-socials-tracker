@@ -10,6 +10,7 @@ import {
   roundCurrency,
   syncUnpaidDistributedPayments,
 } from '../utils/costCalculator.js';
+import { getTodayInTimezone } from '../utils/date.js';
 import { verifyAuth } from './auth.js';
 
 interface CreateSocialBody {
@@ -84,17 +85,6 @@ function cleanUniqueNames(names?: string[]): string[] {
     result.push(trimmed);
   }
   return result;
-}
-
-/** Reassign waitlist positions based on a new headcount limit.
- *  Payments are ordered by createdAt (oldest first); the first `limit` become active,
- *  the rest get positions 1, 2, 3… */
-/** Get today's YYYY-MM-DD in the given timezone, or local timezone if omitted. */
-function getTodayInTimezone(timezone?: string): string {
-  const d = new Date(
-    new Date().toLocaleString('en-US', { timeZone: timezone ?? undefined })
-  );
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
