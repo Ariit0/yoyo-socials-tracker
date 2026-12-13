@@ -1,7 +1,6 @@
 import React from 'react';
 import Box from '../atoms/Box';
 import Typography from '../atoms/Typography';
-import { color } from '../../styles/tokens';
 import { formatMinor } from '../../utils/money';
 import { AttendeeBreakdown, BreakdownTotals } from '../../utils/costBreakdown';
 
@@ -19,7 +18,7 @@ interface AttendeeCostBreakdownProps {
   showTotals?: boolean;
 }
 
-const muted: React.CSSProperties = { color: color.textSecondary, fontSize: '0.8rem' };
+const muted: React.CSSProperties = { color: 'var(--color-text-secondary)', fontSize: '0.8rem' };
 const columns = (money: number) => `minmax(7rem, 2fr) repeat(${money}, minmax(4.5rem, 1fr))`;
 const cell: React.CSSProperties = { textAlign: 'right' };
 
@@ -47,12 +46,12 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
     gap: '0.5rem',
     alignItems: 'baseline',
     padding: '0.45rem 0',
-    borderBottom: `1px solid ${color.borderSecondary}`,
+    borderBottom: '1px solid var(--color-border-secondary)',
   };
 
   return (
     <Box style={{ overflowX: 'auto' }}>
-      <Box style={{ ...grid, fontWeight: 600, fontSize: '0.85rem', color: color.textSecondary }}>
+      <Box style={{ ...grid, fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
         <Typography variant="span">Attendee</Typography>
         {showSocial && <Typography variant="span" style={cell}>Social cost</Typography>}
         <Typography variant="span" style={cell}>Drinks</Typography>
@@ -94,7 +93,7 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
               <Money minor={row.totalMinor} currency={currency} dash="n/a" />
             </Box>
           )}
-          <Box style={{ ...cell, color: (row.owedMinor ?? 0) > 0 ? color.danger : color.success }}>
+          <Box style={{ ...cell, color: (row.owedMinor ?? 0) > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>
             <Money minor={row.owedMinor} currency={currency} dash="n/a" />
           </Box>
         </Box>

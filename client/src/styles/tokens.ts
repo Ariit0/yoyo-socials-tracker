@@ -31,10 +31,12 @@ export const color = {
   bgSuccess: '#f0fdf4',
   bgInfo: '#eff6ff',
   bgMuted: '#f9fafb',
+  bgSlate: '#f8fafc',
 
   // Border
   borderDefault: '#d1d5db',
   borderSecondary: '#e5e7eb',
+  borderSlate: '#e2e8f0',
   borderDanger: '#fecaca',
   borderSuccess: '#bbf7d0',
   borderBlue: '#bfdbfe',
@@ -57,6 +59,7 @@ export const color = {
   greenBg: '#dcfce7',
   amberBg: '#fffbeb',
   redAccent: '#ef4444',
+  calendar: '#4285f4',
 } as const;
 
 export type ColorKey = keyof typeof color;

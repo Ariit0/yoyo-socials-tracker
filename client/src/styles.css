@@ -52,6 +52,7 @@
   --color-red-accent: #ef4444;
   --color-green-bg: #dcfce7;
   --color-amber-bg: #fffbeb;
+  --color-calendar: #4285f4;
 
   color: var(--color-text-primary);
   background-color: var(--color-bg-primary);

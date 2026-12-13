@@ -151,10 +151,10 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
             )}
 
             {hasLimit && (
-              <div className="waitlist-cutoff" style={{ marginBottom: '1rem', padding: '0.5rem 0.75rem', borderRadius: '6px', background: '#f3f4f6', fontSize: '0.875rem' }}>
+              <div className="waitlist-cutoff" style={{ marginBottom: '1rem', padding: '0.5rem 0.75rem', borderRadius: '6px', background: 'var(--color-bg-hover)', fontSize: '0.875rem' }}>
                 <strong>Headcount limit:</strong> {registeredCount}/{social.headcountLimit} registered
                 {waitlistCount > 0 && (
-                  <span style={{ marginLeft: '0.5rem', color: '#6b7280' }}>
+                  <span style={{ marginLeft: '0.5rem', color: 'var(--color-text-secondary)' }}>
                     · {waitlistCount} on waitlist
                   </span>
                 )}
@@ -227,7 +227,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
                               border: 'none',
                               borderRadius: '4px',
                               padding: '2px 6px',
-                              color: '#9ca3af',
+                              color: 'var(--color-text-disabled)',
                               cursor: removingId === attendee.id ? 'not-allowed' : 'pointer',
                               opacity: removingId === attendee.id ? 0.5 : 1,
                               lineHeight: 1,

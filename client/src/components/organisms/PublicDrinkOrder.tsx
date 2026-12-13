@@ -7,7 +7,6 @@ import Input from '../atoms/Input';
 import RadioSelect from '../atoms/RadioSelect';
 import Select from '../atoms/Select';
 import Typography from '../atoms/Typography';
-import { color } from '../../styles/tokens';
 import { formatMinor } from '../../utils/money';
 import { isOpenOrder, ORDER_STATUS_LABEL, orderLabel, orderTotalMinor } from '../../utils/drinkOrderStatus';
 import { DrinkOrder, SocialDrink } from '../../types';
@@ -45,7 +44,7 @@ const PAYMENT_OPTIONS = [
   { label: 'Pay at the session', value: 'unpaid' },
 ];
 const MAX_NOTE = 200;
-const muted: React.CSSProperties = { color: color.textSecondary, fontSize: '0.85rem' };
+const muted: React.CSSProperties = { color: 'var(--color-text-secondary)', fontSize: '0.85rem' };
 
 function isPaymentMode(value: string): value is 'tab' | 'unpaid' {
   return value === 'tab' || value === 'unpaid';
@@ -231,7 +230,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                 Order
               </Button>
             </Box>
-            {problem && <Typography variant="span" style={{ color: color.danger, fontSize: '0.85rem' }}>{problem}</Typography>}
+            {problem && <Typography variant="span" style={{ color: 'var(--color-danger)', fontSize: '0.85rem' }}>{problem}</Typography>}
           </Box>
         </form>
       )}
