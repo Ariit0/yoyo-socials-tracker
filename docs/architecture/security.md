@@ -5,7 +5,7 @@
 The Badminton Social Tracker uses a simple, dual-mode access model:
 
 - **Organiser dashboard** — protected by username/password authentication.
-- **Self-registration page** — intentionally public, accessible via a direct link containing the social event ID.
+- **Self-registration and drink ordering** — intentionally public, accessible via a direct link containing the social event ID.
 
 This document describes the authentication flow, which routes are protected, and deployment considerations.
 
@@ -32,7 +32,7 @@ Credentials are configured via environment variables on the server:
 4. On success, the server generates a random 64-character hex token and returns it.
 5. The frontend stores the token in `localStorage` under the key `auth_token`.
 6. Every subsequent API request automatically includes `Authorization: Bearer <token>` (note: the HTTP header name `Authorization` is per the HTTP specification and is not localised).
-7. The token expires after **24 hours**. Each authenticated request extends expiry by another 24 hours (sliding window).
+7. The token expires after **24 hours**. Each request carrying a still-valid token extends expiry by another 24 hours (sliding window). This runs in the app-level `extendTokenExpiry` hook; expired tokens are never revived.
 8. Calling `POST /auth/logout` invalidates the token server-side. Logging out from the UI also clears `localStorage`.
 
 ### Token Storage
@@ -50,48 +50,60 @@ Tokens are generated using `crypto.getRandomValues()` (32 random bytes → 64 he
 
 ## Route Access Matrix
 
-### Protected Routes (authentication required)
+All paths are under `/badminton`. Protected routes use the shared `requireAuth` preHandler (`server/src/routes/auth.ts`) and return `401 { error: 'Authentication required' }` without a valid token.
 
-These endpoints return `401 Unauthorised` without a valid bearer token. They are managed by the organiser dashboard.
+### Protected Routes (authentication required)
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/socials` | List all social events |
-| `POST` | `/socials` | Create a new social event |
-| `PATCH` | `/socials/:id` | Edit a social event |
-| `DELETE` | `/socials/:id` | Delete a social event |
+| `GET` | `/socials` | List social events |
+| `GET` | `/socials/:id` | Get one social event |
+| `POST` | `/socials` | Create a social event |
+| `PATCH` | `/socials/:id` | Edit, soft-delete or restore a social event |
+| `POST` | `/socials/:id/payments` | Add attendees |
 | `PATCH` | `/payments/:id` | Update a payment (toggle paid, change amount, rename) |
 | `DELETE` | `/payments/:id` | Delete a payment |
-| `POST` | `/socials/:id/payments` | Add attendees to a social event |
+| `PATCH` | `/attendances/:paymentId` | Toggle attendance |
+| `GET` `POST` | `/drinks/catalog` | Drink catalog |
+| `PATCH` | `/drinks/catalog/:id` | Edit / soft-delete a catalog drink |
+| `GET` `POST` | `/drinks/socials/:socialId/menu` | A social's drink menu |
+| `PATCH` | `/drinks/socials/:socialId/menu/:drinkId` | Edit / soft-delete a menu drink |
+| `POST` | `/drinks/socials/:socialId/menu/copy` | Copy a menu between socials |
+| `GET` | `/drinks/socials/:socialId/orders` | All drink orders for a social |
+| `PATCH` | `/drinks/socials/:socialId/orders/:orderId` | Change an order's status |
 
 ### Public Routes (no authentication)
 
-These endpoints are intentionally open. Protection relies on **URL obscurity** — an attacker needs the specific social event ID embedded in the URL.
+These endpoints are intentionally open. Protection relies on **URL obscurity** — the social event ID, and for some routes an attendee's payment ID (which the public social page lists).
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/socials/:id/public` | View public social event info |
-| `POST` | `/socials/:id/register` | Self-register for a social event |
+| Method | Endpoint | Description | Guard |
+|---|---|---|---|
+| `GET` | `/socials/:id/public` | View public social info | Social must exist and not be deleted |
+| `POST` | `/socials/:id/register` | Self-register | Closes after the social's date |
+| `DELETE` | `/socials/:socialId/payments/:paymentId` | Remove your own registration | Needs the payment ID |
+| `GET` | `/drinks/public/:socialId/menu` | View the drink menu | — |
+| `GET` | `/drinks/public/:socialId/orders?attendeeId=` | View one attendee's orders | Filtered to that attendee |
+| `POST` | `/drinks/public/:socialId/orders` | Place a drink order | Attendee must be a non-waitlisted payment on the social; closes after the social's date; `attendeeName` set server-side |
+| `PATCH` | `/drinks/public/:socialId/orders/:orderId` | Cancel your own order | Only `cancelled`, only the order's own `attendeeId` (else 404), only open orders, closes after the social's date |
 
 ### Unprotected Routes
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/` | Health check / API root |
-| `GET` | `/payments` | List all payments across all events |
-
-> **Note:** `GET /payments` is currently unprotected. It returns payment data across all events. Consider adding authentication if this data should be restricted to the organiser only.
-
----
+| `GET` | `/` | API root |
+| `GET` | `/ping` | Health check |
+| `POST` | `/auth/login`, `/auth/logout` | Authentication |
+| `GET` | `/payments` | List all payments across all events — **known issue**, see below |
 
 ## Registration Date Enforcement
 
-Both public and protected registration endpoints enforce a date check:
+Self-registration and public drink ordering/cancelling enforce the same date check (`getTodayInTimezone` in `server/src/utils/date.ts`):
 
-- If the social event's `date` is today or in the past, registration is rejected with a `403 Forbidden` response.
+- If the social's `date` is **strictly before** today in the social's timezone, the request is rejected with `403 Forbidden`. Same-day registration and ordering are allowed.
+- Organisers can still add attendees and settle drink orders after the date.
 - The frontend `SelfRegisterPage` also checks this client-side and hides the registration form with an error banner when registration is closed.
 
-This prevents late self-registration after an event has occurred.
+This prevents late self-registration or ordering after an event has occurred.
 
 ---
 
@@ -102,7 +114,7 @@ Before deploying to production:
 - [ ] Set `AUTH_USERNAME` and `AUTH_PASSWORD` to strong, unique values.
 - [ ] Set `PORT` to the desired port (default: `4000`).
 - [ ] Configure `VITE_API_URL` on the frontend to point to the production API base URL.
-- [ ] Consider adding authentication to `GET /payments` if payment data should be restricted.
+- [ ] Add authentication to `GET /payments` (see Known Issues).
 - [ ] Enable HTTPS in your reverse proxy or hosting platform.
 - [ ] Restrict CORS origins to your frontend domain (currently allows all origins via `origin: true`).
 - [ ] Set up log monitoring for repeated `401` responses (possible credential stuffing).
@@ -113,7 +125,8 @@ Before deploying to production:
 
 ### What this protects against
 
-- Unauthorised organisers from creating, editing, or deleting social events and payments.
+- Unauthorised organisers from creating, editing, or deleting social events, payments, attendance and drinks data.
+- Players ordering as someone else's name (names come from the payment record) or changing other players' orders.
 - Late registrations after an event has passed.
 - Automated credential guessing (rate limiting is not implemented; see below).
 
@@ -124,3 +137,14 @@ Before deploying to production:
 - **CORS allows all origins** (`origin: true`). In production, restrict this to your frontend domain.
 - **In-memory token store** means all sessions are invalidated on server restart. For a production deployment with high availability, consider a persistent token store (e.g., Redis).
 - **URL obscurity** is the only protection for public registration links. Anyone who guesses or obtains a valid social event ID can register.
+
+### Known issues
+
+- **`GET /payments` is unauthenticated.** It returns payment data for every event.
+- **Self-unregister leaks the full summary.** `DELETE /socials/:socialId/payments/:paymentId` (public) returns the full `SocialSummary` — every attendee's amount and paid status — instead of `PublicSocialInfo`, although the client types the response as `PublicSocialInfo`.
+- **Payment IDs are public.** The public social page lists attendee IDs, so anyone with the social link can unregister another attendee or cancel their open drink orders. This is the same URL-obscurity trade-off as registration.
+
+### Fixed (2026-12-13)
+
+- Five mutation routes (`PATCH /socials/:id`, `POST /socials/:id/payments`, `PATCH` and `DELETE /payments/:id`, `PATCH /attendances/:paymentId`) accepted requests without a token (`1777bed`). The first drinks admin routes called `verifyAuth` without checking its result (`07f626a`).
+- The sliding-window expiry hook was scoped to the auth plugin, so sessions hard-expired 24h after login (`8a9f95d`).

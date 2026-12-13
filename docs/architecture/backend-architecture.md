@@ -2,7 +2,7 @@
 
 ## Overview
 
-The backend is a lightweight Node.js API server built with **Fastify** and **TypeScript**. It exposes REST endpoints for managing badminton social sessions and payments, backed by a file-based JSON store. The server is intentionally simple — no database server, no ORM, no migrations — making it trivial to deploy and maintain for a personal/small-team tool.
+The backend is a lightweight Node.js API server built with **Fastify** and **TypeScript**. It exposes REST endpoints for managing badminton social sessions, payments, attendance and drinks, backed by JSON storage (S3 in production, local files in development). The server is intentionally simple — no database server, no ORM, no migration scripts (data-shape changes migrate on read) — making it easy to deploy and maintain for a personal/small-team tool. It runs as an AWS Lambda behind API Gateway in production (`lambda.ts`) and as a plain Node server locally (`index.ts`).
 
 ## Technology Choices
 
@@ -10,27 +10,41 @@ The backend is a lightweight Node.js API server built with **Fastify** and **Typ
 |---|---|---|
 | Framework | [Fastify](https://fastify.dev) | High performance, built-in schema validation via plugins, clean plugin-based routing. Chosen over Express for faster startup and lower memory footprint. |
 | Language | TypeScript | Type safety across the entire stack; server and client share type definitions (Social, Payment, PricingMode). |
-| Storage | JSON file (`data/store.json`) | Zero external dependencies. The data model is small (two arrays) and the usage pattern is read-heavy with occasional writes — a single file is sufficient. |
+| Storage | JSON files (local `data/`) / JSON objects (S3) | Zero database dependencies. The data model is small and read-heavy with occasional writes. See [Storage Architecture](storage.md). |
 | Build tool | `tsx` (dev) + `tsc` (prod) | `tsx` enables hot-reload during development without a full bundler. Production builds use `tsc` for strict compilation, then run plain Node.js. |
 | UUIDs | `uuid` package | Simple, RFC-4122 compliant IDs for social sessions and payments. |
 | CORS | `@fastify/cors` | Minimal configuration (`origin: true`) for local development; can be locked down per environment. |
+| Typing | No type casts | Route request types come from Fastify route generics; see [BACKEND_STANDARDS → No Type Casts](../standards/BACKEND_STANDARDS.md#no-type-casts). |
 
 ## Project Structure
 
 ```
 server/
 ├── src/
-│   ├── index.ts              # Server entry point, middleware, route registration
-│   ├── store.ts              # JSON file persistence layer with write queue
-│   ├── types.ts              # Shared TypeScript types
+│   ├── index.ts              # App factory (createApp), route registration, local server entry
+│   ├── lambda.ts             # AWS Lambda handler wrapping the app
+│   ├── types.ts              # Shared TypeScript types (duplicated on the client)
+│   ├── store/
+│   │   ├── index.ts          # Backend dispatcher: S3 (USE_S3=true) or local JSON
+│   │   └── store-migrate.ts  # Read-time migrations (timestamps, paidAt → paidUTC)
+│   ├── store.ts              # Local JSON backend (project-root data/)
+│   ├── store-s3.ts           # S3 backend
+│   ├── store-dynamodb.ts     # Partial DynamoDB prototype — not wired in
 │   ├── routes/
-│   │   ├── socials.ts        # Social CRUD, payments, self-registration
-│   │   └── payments.ts       # Payment listing and update endpoints
+│   │   ├── auth.ts           # Login/logout, token store, requireAuth, extendTokenExpiry
+│   │   ├── ping.ts           # Health check
+│   │   ├── socials.ts        # Social CRUD, attendees, public info, self-registration
+│   │   ├── payments.ts       # Payment listing, update, delete
+│   │   ├── attendance.ts     # Attendance toggle
+│   │   └── drinks.ts         # Drinks module: catalog, menus, orders
 │   └── utils/
-│       └── costCalculator.ts # Cost splitting, charge calculation, summaries
-├── data/                     # Local data directory (gitignored)
-│   └── store.json
+│       ├── costCalculator.ts     # Cost splitting, charge calculation, summaries
+│       ├── currency.ts           # Currency defaults and validation (drinks)
+│       ├── date.ts               # getTodayInTimezone (registration/ordering cutoff)
+│       └── drinkOrderStatus.ts   # Drink order status transition rules
 └── package.json
+
+data/                         # Project root — local dev data (gitignored)
 ```
 
 ## Data Store
@@ -52,25 +66,54 @@ A write queue serializes mutations within a single process. For cross-process sa
 
 ## API Routes
 
+All routes are prefixed with `/badminton`. Full spec: [`docs/api/openapi.yaml`](../api/openapi.yaml). **Auth** = requires a bearer token via the shared `requireAuth` preHandler.
+
+### Auth (`/auth`) and health (`/ping`)
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/auth/login` | — | Exchange username/password for a bearer token. |
+| `POST` | `/auth/logout` | — | Invalidate the presented token. |
+| `GET` | `/ping` | — | Health check. |
+
 ### Socials (`/socials`)
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/socials` | List all socials with full summaries (costs, payments, balances). |
-| `POST` | `/socials` | Create a new social session, optionally with initial payments. |
-| `PATCH` | `/socials/:id` | Update session details (costs, pricing mode, note). |
-| `DELETE` | `/socials/:id` | Delete a session and its associated payments. |
-| `POST` | `/socials/:id/payments` | Add one or more participant payments. |
-| `GET` | `/socials/:id/public` | Public info (name, date, cost) without sensitive data. |
-| `POST` | `/socials/:id/register` | Self-registration for a session (creates a payment record). |
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/socials` | ✓ | List socials (excluding soft-deleted) with full summaries. |
+| `GET` | `/socials/:id` | ✓ | One social with its summary. |
+| `POST` | `/socials` | ✓ | Create a social, optionally with initial attendees. |
+| `PATCH` | `/socials/:id` | ✓ | Update details, or soft-delete/restore via `deletedUTC`. |
+| `POST` | `/socials/:id/payments` | ✓ | Add attendees. |
+| `GET` | `/socials/:id/public` | — | Public info (no amounts). |
+| `POST` | `/socials/:id/register` | — | Self-registration (creates payments; closes after the social's date). |
+| `DELETE` | `/socials/:socialId/payments/:paymentId` | — | Self-unregister. Intentionally public; see security doc for a known issue. |
 
-### Payments (`/payments`)
+### Payments (`/payments`) and attendance (`/attendances`)
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/payments` | List payments with optional `?socialId=` and `?paid=true|false` filters. Returns enriched records with social name. |
-| `PATCH` | `/payments/:id` | Update payment status (`paid`), amount, or participant name. |
-| `DELETE` | `/payments/:id` | Delete a payment record. |
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/payments` | — | List payments (`?socialId=`, `?paid=`). **Known issue:** unauthenticated. |
+| `PATCH` | `/payments/:id` | ✓ | Update `paid`, amount or participant name. |
+| `DELETE` | `/payments/:id` | ✓ | Delete a payment. |
+| `PATCH` | `/attendances/:paymentId` | ✓ | Mark attended / not attended. |
+
+### Drinks (`/drinks`)
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` / `POST` | `/drinks/catalog` | ✓ | List / create catalog drinks. |
+| `PATCH` | `/drinks/catalog/:id` | ✓ | Update, soft-delete or restore a catalog drink. |
+| `GET` / `POST` | `/drinks/socials/:socialId/menu` | ✓ | A social's menu / add a catalog or custom drink. |
+| `PATCH` | `/drinks/socials/:socialId/menu/:drinkId` | ✓ | Update, soft-delete or restore a menu drink. |
+| `POST` | `/drinks/socials/:socialId/menu/copy` | ✓ | Copy another social's menu. |
+| `GET` | `/drinks/socials/:socialId/orders` | ✓ | All orders for a social. |
+| `PATCH` | `/drinks/socials/:socialId/orders/:orderId` | ✓ | Change order status (transition rules apply). |
+| `GET` | `/drinks/public/:socialId/menu` | — | Public menu. |
+| `GET` / `POST` | `/drinks/public/:socialId/orders` | — | An attendee's own orders / place an order. |
+| `PATCH` | `/drinks/public/:socialId/orders/:orderId` | — | Cancel your own order. |
+
+Design, statuses and currency rules: [`docs/drinks-migration-plan.md`](../drinks-migration-plan.md).
 
 ### Response Enrichment
 
@@ -109,33 +152,38 @@ The cost calculator contains no I/O or state mutations. This makes it:
 
 ## Server Entry Point (`index.ts`)
 
-The entry point follows a minimal pattern:
+`createApp()` builds the Fastify instance; `index.ts` listens on `PORT` when run directly, and `lambda.ts` wraps the same app for AWS Lambda.
 
 ```ts
 const app = fastify();
 app.register(cors, { origin: true });
-app.register(socialRouter, { prefix: '/socials' });
-app.register(paymentRouter, { prefix: '/payments' });
-app.listen({ port: PORT });
+app.addHook('onRequest', extendTokenExpiry); // app level: slides token expiry on every request
+app.register(authRouter, { prefix: '/badminton/auth' });
+app.register(socialRouter, { prefix: '/badminton/socials' });
+// … payments, attendances, drinks, ping
 ```
 
-Fastify's plugin system (`register`) provides automatic namespace isolation — each route file gets its own `FastifyInstance` with its own decorators and hooks if needed. The port defaults to `4000` and is configurable via the `PORT` environment variable.
+Fastify's plugin system (`register`) provides namespace isolation — each route file gets its own `FastifyInstance`. **Hooks added inside a plugin only run for that plugin's routes**, so app-wide hooks (like `extendTokenExpiry`) must be added on the root instance.
 
 ## Type Definitions (`types.ts`)
 
-Types are defined once on the server and duplicated on the client. The current types:
+Types are defined once on the server and duplicated on the client (`client/src/types.ts`):
 
+- **`Social`**, **`Payment`**, **`Attendance`**, **`SocialSummary`**, **`StoreData`** — core entities.
 - **`PricingMode`**: `'distributed'` (split costs evenly) or `'fixed'` (set price per person).
-- **`Social`**: Session metadata including costs, duration, pricing mode, and optional fixed price.
-- **`Payment`**: Individual participant payment with status tracking.
-- **`SocialSummary`**: Enriched `Social` with computed financial fields and the full payments array.
+- **`CatalogDrink`**, **`SocialDrink`**, **`DrinkOrder`**, **`DrinkKind`**, **`DrinkOrderStatus`** — drinks module.
 
 ## Environment Variables
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PORT` | `4000` | HTTP server port. |
-| `DATA_FILE` | `server/data/store.json` | Path to the JSON store file. |
+| `PORT` | `4000` | HTTP port when running `index.ts` locally. |
+| `USE_S3` | unset | `true` selects the S3 backend; otherwise local JSON files in `data/`. |
+| `S3_BUCKET_NAME` | — | Data bucket (required when `USE_S3=true`). |
+| `REGION` | `ap-southeast-2` | AWS region for S3 / Secrets Manager. |
+| `AUTH_USERNAME` / `AUTH_PASSWORD` | `admin` / `admin` | Local organiser credentials. Never use the defaults in production. |
+| `ADMIN_SECRET_NAME` | — | Secrets Manager secret holding credentials (Lambda). |
+| `DYNAMODB_TABLE_NAME` | — | Used only by the unwired DynamoDB prototype. |
 
 ## Deployment
 

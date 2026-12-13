@@ -1,352 +1,180 @@
-# Drinks Feature Migration Plan
+# Drinks Feature Plan
 
 ## Overview
 
-Migrate drinks functionality from `raymiie/ybc-socials` into `yoyo-socials-tracker` as a decoupled addon module. Drinks are scoped to a social session and tracked separately from attendee court-share payments.
+Migrate drinks functionality from `raymiie/ybc-socials` into this app as a self-contained module under `/badminton/drinks`. Drinks are scoped to a social and tracked separately from attendee court-share payments.
+
+**Status (2026-12-13):** backend done (storage, routes, ordering, status rules, currency) and client types mirrored. Frontend (API client, hooks, UI, routing) not started.
 
 ## Architecture Decisions
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Route prefix | `/drinks` | Drinks is its own module, not nested under socials |
-| Routing | React Router v7 | Proper route matching, dynamic segments, nested routes; replaces manual `Route` type + `popstate` listener |
-| Storage path | `drinks/{socialId}.json` | Flat namespace under `drinks/` subdirectory; mirrors existing per-social pattern (`{socialId}.json`) while keeping core data (`socials.json`, `attendances.json`) flat in `data/` root |
-| Payments path | `payments/{socialId}.json` | Moved from flat root for consistency with drinks subdirectory pattern |
-| Master list | Global admin-only templates | Reusable menu; socials inherit prices at assignment (snapshot) |
-| Custom drinks | Allowed per-social | One-off items not in master list |
-| Admin UI | `/manage/drinks` route | Separate page, not modal; navigable from social detail |
-| Cost tracking | Separate from attendee payments | No distribution; just tracking amounts |
-| Stripe | Not integrated | Just tracking, no payment processing |
-| Stock reservation timeout | Skipped for v1 | Stock is tracking, not real inventory |
+| Route prefix | `/badminton/drinks` | Drinks is its own module, not nested under socials |
+| Organiser vs public routes | No prefix for organiser (auth) routes; public routes under `/public` | Mirrors `socials.ts`, where auth routes are unprefixed and public ones are marked |
+| Reusable drink list | **Catalog** (global, organiser-only) | Socials copy drinks from the catalog onto their menu (price snapshot) |
+| Custom drinks | Allowed per social | One-off items not in the catalog |
+| Storage | Three flat JSON arrays (see below) | Matches the flat-storage rule in `storage.md`; each maps 1:1 to a future DynamoDB table |
+| Soft-delete | `deletedUTC` via `PATCH`, never `DELETE` | Per `BACKEND_STANDARDS.md` → Soft-Delete |
+| Money | `priceMinor` (integer minor units) + ISO 4217 `currency` | Future-proofs for currencies other than AUD |
+| Who can order | Registered, non-waitlisted attendees (a `Payment` on the social) | `attendeeName` is taken from the payment, never the client |
+| Ordering cutoff | Closes once the social's date has passed | Same `<` cutoff as registration — same-day is allowed |
+| Cost tracking | Separate from attendee payments | Tab orders are included in the court-share charge later (not built yet) |
+| Stripe | Not integrated | Tracking only |
+| Stock limits | Deferred | Avoids decrement/restore rules and cross-file consistency for v1 |
+| Routing (frontend) | React Router v7 (planned) | Replaces the manual `pushState`/`popstate` routing; not started |
+
+## Storage
+
+| File (local `data/` · S3 key) | Content | Store functions |
+|---|---|---|
+| `drinks/catalog.json` | `CatalogDrink[]` (global) | `readCatalogDrinks` / `updateCatalogDrinks` |
+| `drinks/menus/{socialId}.json` | `SocialDrink[]` | `readDrinkMenu` / `updateDrinkMenu` |
+| `drinks/orders/{socialId}.json` | `DrinkOrder[]` | `readDrinkOrders` / `updateDrinkOrders` |
+
+Drinks are **not** part of `StoreData`. All functions go through `store/index.ts` (typed by the `DrinksBackend` interface) and serialise through the store's write queue. A missing file reads as `[]`. `store-dynamodb.ts` does not implement drinks (it isn't wired into the dispatcher yet).
 
 ## Data Models
 
-### Master Drink (global, admin-only)
+Defined in `server/src/types.ts`, mirrored in `client/src/types.ts`.
 
 ```typescript
-interface MasterDrink {
-  id: string;              // UUID
-  name: string;            // e.g., "Bubble Tea", "Matcha Latte"
-  priceCents: number;      // base price in cents
-  kind: 'drink' | 'topping';
-  active: boolean;         // soft-delete master items
-  createdAt: string;       // ISO 8601 string
+type DrinkKind = 'drink' | 'topping';
+type DrinkOrderStatus = 'tab' | 'unpaid' | 'paid' | 'refunded' | 'cancelled';
+
+interface CatalogDrink {
+  id: string;
+  name: string;
+  priceMinor: number;          // integer minor units of `currency` (650 = $6.50 AUD)
+  currency: string;            // ISO 4217, defaults to 'AUD'
+  kind: DrinkKind;
+  createdUTC: string;
+  updatedUTC: string;
+  deletedUTC?: string | null;
 }
-```
 
-### Social Drink (per-social menu, price snapshot)
-
-```typescript
 interface SocialDrink {
-  id: string;              // UUID
-  socialId: string;        // references the social
-  masterDrinkId?: string;  // link to master (undefined = custom one-off)
-  name: string;            // snapshot or custom name
-  priceCents: number;      // price at assignment time (frozen)
-  stock?: number | null;   // optional stock limit (null = unlimited)
-  kind: 'drink' | 'topping';
-  active: boolean;         // soft-delete from this social's menu
-  createdAt: string;       // ISO 8601 string
+  id: string;
+  socialId: string;
+  catalogDrinkId: string | null; // null = custom one-off drink
+  name: string;                  // snapshot of the catalog name, or custom
+  priceMinor: number;            // frozen at assignment
+  currency: string;              // always the social's currency
+  kind: DrinkKind;
+  createdUTC: string;
+  updatedUTC: string;
+  deletedUTC?: string | null;
 }
-```
 
-### Drink Order (public ordering)
-
-```typescript
 interface DrinkOrder {
-  id: string;              // UUID
-  socialId: string;        // which social this order belongs to
-  attendeeId: string;      // UUID referencing the attendee
-  attendeeName: string;    // display name (from attendee list, for display only)
-  drinkId: string;         // references SocialDrink
-  quantity: number;
-  unitCents: number;       // price snapshot at order time
-  status: OrderStatus;
-  note?: string;           // e.g., "no ice", "extra hot"
-  createdAt: string;       // ISO 8601 string
-}
-
-type OrderStatus =
-  | 'pending'    // just placed, not yet confirmed
-  | 'paid'       // payment received
-  | 'refunded'   // money returned
-  | 'expired'    // social passed, order no longer valid
-  | 'tab'        // on card tab (charged with court share later)
-  | 'unpaid'     // in-person, collect at session
-  | 'cancelled'; // order cancelled by player or host
-```
-
-### Store Data
-
-```typescript
-// Extended StoreData (add these fields to existing interface)
-interface StoreData {
-  // ... existing fields (socials, payments, attendances, authTokens)
-  drinks: Record<string, MasterDrink>;       // master drinks keyed by UUID
-  socials: {
-    [socialId: string]: {
-      drinks: SocialDrink[];
-      orders: DrinkOrder[];
-    };
-  };
+  id: string;
+  socialId: string;
+  attendeeId: string;     // Payment.id
+  attendeeName: string;   // snapshot of Payment.participantName (server-set)
+  drinkId: string;        // SocialDrink.id
+  qty: number;            // positive integer
+  unitPriceMinor: number; // snapshot at order time
+  currency: string;       // snapshot of the drink's currency
+  status: DrinkOrderStatus;
+  note?: string;          // trimmed, max 200 chars
+  createdUTC: string;
+  updatedUTC: string;
 }
 ```
 
-- Master drinks stored as `Record<string, MasterDrink>` (object keyed by UUID, not array)
-- No separate `DrinksStoreData` interface — `drinks` and `socials` fields added directly to `StoreData`
+`Social` gained `currency?: string` (ISO 4217; missing = `'AUD'`, see `utils/currency.ts`).
 
-## Backend Changes
+### Currency rules
 
-### 1. Types (`server/src/types.ts`)
+- A social's currency defaults to AUD and is exposed on `PublicSocialInfo`.
+- It **cannot change** once the social has live menu drinks or any orders (409).
+- Custom menu drinks always take the social's currency.
+- A catalog drink can only be added to a social with the same currency (409).
+- Menu copy is refused between socials with different currencies (409).
+- Orders snapshot the drink's price and currency.
 
-Add new interfaces:
-- `MasterDrink`
-- `SocialDrink`
-- `DrinkOrder` + `OrderStatus` type
-- Extend `StoreData` with `drinks` and `socials` fields directly
+## Routes
 
-### 2. Store Layer (`server/src/store/`)
+All under `/badminton/drinks`. Full request/response detail: `docs/api/openapi.yaml`.
 
-**`store/index.ts`** — Add abstract methods:
-```typescript
-// Master drinks
-getMasterDrinks(): Promise<MasterDrink[]>
-createMasterDrink(drink: Omit<MasterDrink, 'id' | 'createdAt'>): Promise<MasterDrink>
-updateMasterDrink(id: string, updates: Partial<Omit<MasterDrink, 'id' | 'createdAt'>>): Promise<MasterDrink>
-deleteMasterDrink(id: string): Promise<void>
+| Who | Method | Route | Notes |
+|---|---|---|---|
+| organiser | GET | `/catalog` | Excludes soft-deleted |
+| organiser | POST | `/catalog` | `{ name, priceMinor, currency?, kind? }` |
+| organiser | PATCH | `/catalog/:id` | `name` / `priceMinor` / `kind` / `currency`; `{ deletedUTC }` soft-deletes, `null` restores |
+| organiser | GET | `/socials/:socialId/menu` | Excludes soft-deleted |
+| organiser | POST | `/socials/:socialId/menu` | `{ catalogDrinkId }` or custom `{ name, priceMinor, kind? }` |
+| organiser | PATCH | `/socials/:socialId/menu/:drinkId` | As catalog PATCH, minus `currency`; `catalogDrinkId` never changes |
+| organiser | POST | `/socials/:socialId/menu/copy` | `{ fromSocialId, replace? }`; 409 if target non-empty without `replace` (replace soft-deletes) |
+| organiser | GET | `/socials/:socialId/orders` | All orders |
+| organiser | PATCH | `/socials/:socialId/orders/:orderId` | `{ status }`, subject to transition rules |
+| public | GET | `/public/:socialId/menu` | Excludes soft-deleted |
+| public | GET | `/public/:socialId/orders?attendeeId=` | That attendee's orders only |
+| public | POST | `/public/:socialId/orders` | `{ attendeeId, drinkId, qty, status: 'tab' \| 'unpaid', note? }` |
+| public | PATCH | `/public/:socialId/orders/:orderId` | `{ attendeeId, status: 'cancelled' }` — own orders only |
 
-// Social drinks & orders (per socialId)
-getSocialDrinks(socialId: string): Promise<SocialDrink[]>
-getSocialOrders(socialId: string): Promise<DrinkOrder[]>
-createSocialDrink(socialId: string, drink: Omit<SocialDrink, 'id' | 'createdAt'>): Promise<SocialDrink>
-updateSocialDrink(socialId: string, drinkId: string, updates: Partial<Omit<SocialDrink, 'id' | 'createdAt'>>): Promise<SocialDrink>
-deleteSocialDrink(socialId: string, drinkId: string): Promise<void>
-createDrinkOrder(socialId: string, order: Omit<DrinkOrder, 'id' | 'createdAt'>): Promise<DrinkOrder>
-updateDrinkOrderStatus(socialId: string, orderId: string, status: OrderStatus): Promise<DrinkOrder>
-getPublicDrinks(socialId: string): Promise<{ drinks: SocialDrink[]; orders: DrinkOrder[] }>
-```
+Every route checks the social exists and isn't soft-deleted (404). Organiser routes use the shared `requireAuth` preHandler.
 
-**`store.ts`** (local JSON) — Implement above methods using `data/drinks/` directory.
+## Order Status Rules
 
-**`store-s3.ts`** (S3) — Implement above methods using `drinks/{socialId}.json` path pattern.
+Implemented in `server/src/utils/drinkOrderStatus.ts` (pure functions).
 
-### 3. Routes (`server/src/routes/drinks.ts`)
+| From | Organiser may move to | Player may cancel? |
+|---|---|---|
+| `tab` / `unpaid` | `paid`, `cancelled` | Yes, before the cutoff |
+| `paid` | `refunded` | No |
+| `cancelled` | `unpaid` (undo) | No |
+| `refunded` | — | No |
 
-**Master Drinks (admin-only, auth required):**
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| `GET` | `/` | List all active master drinks |
-| `POST` | `/` | Create master drink |
-| `PATCH` | `/:id` | Update master drink (name, price, kind, active) |
-| `DELETE` | `/:id` | Soft-delete master drink (set active=false) |
-
-**Social Drinks (admin-only, auth required):**
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| `GET` | `/social/:socialId` | Get drink menu for a social |
-| `POST` | `/social/:socialId` | Add drink (from master or custom) |
-| `PATCH` | `/social/:socialId/:drinkId` | Update drink (price, stock, name) |
-| `DELETE` | `/social/:socialId/:drinkId` | Remove drink from menu |
-| `POST` | `/social/:socialId/copy` | Copy menu from previous social |
-
-**Drink Orders (public, no auth):**
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| `GET` | `/public/:socialId` | Get available drinks + existing orders |
-| `POST` | `/public/:socialId/orders` | Place a drink order |
-| `PATCH` | `/public/:socialId/orders/:orderId` | Update order status (player cancels own order) |
-
-**Admin Orders (admin-only, auth required):**
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| `GET` | `/social/:socialId/orders` | Get all orders for a social |
-| `PATCH` | `/social/:socialId/orders/:orderId/status` | Host marks order status (e.g., unpaid → paid) |
-
-### 4. Server Entry (`server/src/index.ts`)
-
-Register drinks router:
-```typescript
-import drinksRouter from './routes/drinks.js';
-app.register(drinksRouter, { prefix: '/badminton/drinks' });
-```
-
-### 5. Auth (`server/src/routes/auth.ts`)
-
-Extend admin auth check to also protect `/drinks` admin routes (reuse existing `verifyAuth` middleware).
-
-## Frontend Changes
-
-### 1. Types (`client/src/types.ts`)
-
-Mirror backend types:
-- `MasterDrink`, `SocialDrink`, `DrinkOrder`, `OrderStatus`
-
-### 2. API Client (`client/src/api.ts`)
-
-Add drink endpoint functions:
-```typescript
-// Master drinks
-export async function getMasterDrinks(): Promise<MasterDrink[]>
-export async function createMasterDrink(input: CreateMasterDrinkInput): Promise<MasterDrink>
-export async function updateMasterDrink(id: string, input: UpdateMasterDrinkInput): Promise<MasterDrink>
-export async function deleteMasterDrink(id: string): Promise<void>
-
-// Social drinks
-export async function getSocialDrinks(socialId: string): Promise<SocialDrink[]>
-export async function createSocialDrink(socialId: string, input: CreateSocialDrinkInput): Promise<SocialDrink>
-export async function updateSocialDrink(socialId: string, drinkId: string, input: UpdateSocialDrinkInput): Promise<SocialDrink>
-export async function deleteSocialDrink(socialId: string, drinkId: string): Promise<void>
-export async function copySocialMenu(socialId: string): Promise<void>
-
-// Public orders
-export async function getPublicDrinks(socialId: string): Promise<PublicDrinkData>
-export async function createDrinkOrder(socialId: string, input: CreateDrinkOrderInput): Promise<DrinkOrder>
-export async function updateDrinkOrderStatus(socialId: string, orderId: string, status: OrderStatus): Promise<DrinkOrder>
-
-// Admin orders
-export async function getSocialOrders(socialId: string): Promise<DrinkOrder[]>
-export async function updateOrderStatus(socialId: string, orderId: string, status: OrderStatus): Promise<DrinkOrder>
-```
-
-### 3. Vite Proxy (`client/vite.config.ts`)
-
-Add proxy entry:
-```typescript
-'/badminton/drinks': 'http://localhost:4000',
-```
-
-### 4. Hooks (`client/src/hooks/`)
-
-React Query hooks using existing pattern (mirroring `useSocials.ts`):
-- `useMasterDrinks()` — query + mutations for master drink CRUD
-- `useSocialDrinks(socialId)` — query + mutations for social drink menu
-- `useSocialOrders(socialId)` — query + mutations for social drink orders
-- `usePublicDrinks(socialId)` — query public drink data (no mutations)
-
-### 5. Components (Atomic Design)
-
-Following the existing Atomic Design pattern — no `features/` folder.
-
-**Organisms** (`client/src/components/organisms/`):
-- `DrinkCard.tsx` — Single drink with name, price, stock, quantity stepper
-- `DrinkMenu.tsx` — Groups drinks by kind, running total, payment mode selector
-- `DrinkOrderList.tsx` — Orders grouped by attendee, status badges, cancel button
-- `DrinkConfigTable.tsx` — Admin table: inline edit, add/copy/delete
-- `DrinkStats.tsx` — Summary: total orders, revenue, per-status breakdown
-- `DrinkKindFilter.tsx` — Filter pills for drink kinds
-
-**Templates** (`client/src/components/templates/`):
-- `AdminDrinksView.tsx` — Full-screen admin: Master Drinks + Social Menu tabs
-- `PublicDrinkOrderView.tsx` — Public ordering: menu + steppers + existing orders
-
-**Barrel exports:**
-- `client/src/components/organisms/index.ts` — export new organisms
-- `client/src/components/templates/index.ts` — export new templates
-
-**Dependency rules (Atomic Design):**
-- Organisms → atoms + molecules + existing organisms (if needed)
-- Templates → atoms + molecules + organisms (zero business logic, zero API calls)
-- Pages → templates + organisms + hooks + api
-
-### 6. Pages
-
-#### `client/src/pages/AdminDrinksPage.tsx`
-- Thin wrapper around `AdminDrinksView` template
-- Handles URL state (socialId selection, tab switching)
-- Consumes `useMasterDrinks()` and `useSocialDrinks()` hooks
-
-#### `client/src/pages/PublicDrinkOrderPage.tsx`
-- Thin wrapper around `PublicDrinkOrderView` template
-- URL: `/socials/:socialId/drinks`
-- Consumes `usePublicDrinks()` hook
-- Auth: no auth required (public)
-
-### 7. Navigation
-
-**Admin sidebar / dashboard:**
-- Add "Configure Drinks" button/link in social detail view
-- Add `/manage/drinks` route to admin navigation
-
-**Public routes:**
-- Add `/socials/:socialId/drinks` route for public ordering
-- Link from social registration/public page
+Anything else returns 409 (including setting the same status). A player cancelling someone else's order gets 404. Organisers can still settle orders after the social's date.
 
 ## Ordering Flow
 
 ```
-1. Admin configures social drink menu
-   ├─ Select from master drinks (copies name + price)
-   └─ Or create custom one-off drinks
-
-2. Player registers for social (existing flow)
-
-3. Player visits /socials/:socialId/drinks
-   ├─ Sees available drinks
-   ├─ Selects quantities
-   ├─ Chooses payment mode:
-   │   ├─ Card → status: 'tab'
-   │   └─ In-person → status: 'unpaid'
-   └─ Places order → POST /drinks/public/:socialId/orders
-
-4. Host manages orders
-   ├─ Views all orders in admin
-   ├─ Marks unpaid → paid (in-person collection)
-   └─ Later: tab orders included in court-share charge
+1. Organiser builds the social's menu
+   ├─ Adds drinks from the catalog (copies name + price)
+   ├─ Adds custom one-off drinks
+   └─ Or copies another social's menu
+2. Player registers for the social (existing flow) → gets a Payment
+3. Player orders: POST /drinks/public/:socialId/orders
+   ├─ Card → status 'tab'
+   └─ In person → status 'unpaid'
+4. Player may cancel their own open order until the social's date passes
+5. Organiser manages orders
+   ├─ Marks unpaid/tab → paid
+   ├─ Refunds paid orders, cancels or un-cancels
+   └─ Later: tab orders included in the court-share charge (not built)
 ```
 
-## File Changes Summary
+## Progress
 
-### Backend (server/)
-| File | Change |
-|------|--------|
-| `src/types.ts` | Add `MasterDrink`, `SocialDrink`, `DrinkOrder`, `OrderStatus`, extend `StoreData` |
-| `src/store/index.ts` | Add 14 abstract drink methods |
-| `src/store.ts` | Implement local JSON drink methods |
-| `src/store-s3.ts` | Implement S3 drink methods |
-| `src/routes/drinks.ts` | **NEW** — drink route handlers |
-| `src/index.ts` | Register drinks router |
+### Backend — done
 
-### Frontend (client/)
-| File | Change |
-|------|--------|
-| `src/types.ts` | Add drink types mirroring backend |
-| `src/api.ts` | Add 20+ drink API functions |
-| `src/vite.config.ts` | Add `/badminton/drinks` proxy |
-| `src/hooks/useMasterDrinks.ts` | **NEW** — Master drink React Query hooks |
-| `src/hooks/useSocialDrinks.ts` | **NEW** — Social drink menu hooks |
-| `src/hooks/useSocialOrders.ts` | **NEW** — Social drink order hooks |
-| `src/hooks/usePublicDrinks.ts` | **NEW** — Public drink data hooks |
-| `src/components/organisms/DrinkCard.tsx` | **NEW** — Single drink with stepper |
-| `src/components/organisms/DrinkMenu.tsx` | **NEW** — Grouped menu + running total |
-| `src/components/organisms/DrinkOrderList.tsx` | **NEW** — Orders by attendee |
-| `src/components/organisms/DrinkConfigTable.tsx` | **NEW** — Admin inline edit table |
-| `src/components/organisms/DrinkStats.tsx` | **NEW** — Revenue + status breakdown |
-| `src/components/organisms/DrinkKindFilter.tsx` | **NEW** — Filter pills |
-| `src/components/templates/AdminDrinksView.tsx` | **NEW** — Admin: Master + Social tabs |
-| `src/components/templates/PublicDrinkOrderView.tsx` | **NEW** — Public: menu + orders |
-| `src/pages/AdminDrinksPage.tsx` | **NEW** — Thin wrapper for admin route |
-| `src/pages/PublicDrinkOrderPage.tsx` | **NEW** — Thin wrapper for public route |
-| `src/App.tsx` | Add routes for drinks pages |
+- [x] Types, flat storage, store delegation (`07f626a`)
+- [x] Organiser routes with auth, validation, soft-delete (`07f626a`)
+- [x] Public ordering with attendee/waitlist/cutoff checks (`3a09670`)
+- [x] Status transition rules, player cancel (`87ceb86`)
+- [x] Currency on drinks and socials (`48c3704`)
+- [x] Vite proxy entry for `/badminton/drinks` (`395a819`)
 
-## Implementation Order
+### Frontend — not started
 
-1. **Backend types + store layer** — foundation for everything
-2. **Backend routes** — API endpoints
-3. **Frontend types + API client** — bridge between frontend and backend
-4. **Frontend hooks** — React Query data layer
-5. **Admin UI** — master drinks + social menu management
-6. **Public ordering UI** — player-facing drink orders
-7. **Navigation integration** — wire up routes and links
-8. **Testing + polish** — type-check, edge cases
+- [x] Types mirrored in `client/src/types.ts` (`74e6d5d`, `991ac49`)
+- [ ] API client functions in `client/src/api.ts`
+- [ ] React Query hooks: `useDrinkCatalog()`, `useSocialDrinkMenu(socialId)`, `useSocialDrinkOrders(socialId)`, `usePublicDrinks(socialId)`
+- [ ] Organisms: `DrinkCard`, `DrinkMenu`, `DrinkOrderList`, `DrinkConfigTable`, `DrinkStats`, `DrinkKindFilter`
+- [ ] Templates: `AdminDrinksView` (catalog + social menu tabs), `PublicDrinkOrderView`
+- [ ] Pages: `AdminDrinksPage` (`/manage/drinks`), `PublicDrinkOrderPage` (`/socials/:socialId/drinks`)
+- [ ] React Router v7 + navigation links (social detail → drinks, public page → drinks)
+- [ ] Price formatting by currency (`Intl.NumberFormat` with the currency's minor-unit exponent)
 
-## Notes
+Atomic Design rules apply (`FRONTEND_STANDARDS.md`): templates make no API calls, pages own data fetching and `setError`.
 
-- All drink storage is per-social (same pattern as payments/attendances)
-- Master drinks are global and shared across all socials
-- Price snapshots at assignment time mean menu changes don't affect past orders
-- Soft-delete pattern consistent with existing `deletedUTC` / `active` patterns
-- No infra changes needed — storage uses existing S3 bucket + local JSON
+## Follow-ups
+
+- **Migrate social pricing to multiple currencies** (deferred by decision, 2026-12-13). Court/payment money (`Payment.amount`, `Social.courtCostPerHour`, `tubesCostPerSession`, `fixedPrice`, `costCalculator.ts`) is still float dollars with AUD implied. Needs integer minor-unit fields, cost-calculator rework, client formatting by currency, and a read-time data migration (same fallback pattern as the payments-path / `paidAt` migration).
+- **Tab orders → court-share charge:** design how `tab` orders are added to a payment's amount.
+- **Stock limits** (`SocialDrink.stock`), deferred from v1.
+- **Cross-instance concurrency:** drinks writes use the per-process write queue only. Two Lambda instances can overwrite each other's order writes; add a version check (as `Payment.version`) if this matters.
+- **Multi-tenant plan** (`docs/plan/multi-tenant-migration.md`) moves public routes to `/:organizerId/:id/…`; the drinks public routes will need the same change.
+- **Empty-file writes:** an organiser status PATCH on a missing order still writes an empty orders file for that social. Harmless.

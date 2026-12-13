@@ -72,6 +72,11 @@ components:
           format: date-time
           nullable: true
           description: ISO 8601 timestamp set when the social is soft-deleted. Null for active socials.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: AUD
+          description: ISO 4217 currency for drink prices. Missing on legacy socials, which are treated as AUD. Court/payment amounts do not use it yet.
 
     Payment:
       type: object
@@ -159,6 +164,11 @@ components:
           minimum: 1
           nullable: true
           description: Optional maximum number of active attendees.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: AUD
+          description: ISO 4217 currency for drink prices (AUD when unset on the social).
         durationHours:
           type: number
         participants:
@@ -179,6 +189,118 @@ components:
                 type: integer
                 nullable: true
                 description: null means active attendee; positive integer is the waitlist position
+
+    # ── Drinks ──────────────────────────────────────────────────
+
+    DrinkKind:
+      type: string
+      enum: [drink, topping]
+
+    DrinkOrderStatus:
+      type: string
+      enum: [tab, unpaid, paid, refunded, cancelled]
+      description: |
+        Orders are placed as `tab` (card, charged with court share later) or `unpaid` (pay in person).
+        Organiser transitions: tab/unpaid → paid or cancelled; paid → refunded; cancelled → unpaid.
+        Players may cancel their own tab/unpaid orders until the social's date passes.
+        Any other transition returns 409.
+
+    CatalogDrink:
+      type: object
+      description: Reusable drink template shared across socials. Stored in drinks/catalog.json.
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        priceMinor: { type: integer, minimum: 0, description: Price in integer minor units of `currency` (650 = $6.50 AUD) }
+        currency: { type: string, pattern: '^[A-Z]{3}$', example: AUD }
+        kind: { $ref: '#/components/schemas/DrinkKind' }
+        createdUTC: { type: string, format: date-time }
+        updatedUTC: { type: string, format: date-time }
+        deletedUTC: { type: string, format: date-time, nullable: true }
+
+    SocialDrink:
+      type: object
+      description: A drink on one social's menu (price snapshot). Stored in drinks/menus/{socialId}.json.
+      properties:
+        id: { type: string, format: uuid }
+        socialId: { type: string, format: uuid }
+        catalogDrinkId: { type: string, format: uuid, nullable: true, description: null for a custom one-off drink }
+        name: { type: string }
+        priceMinor: { type: integer, minimum: 0 }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: Always the social's currency }
+        kind: { $ref: '#/components/schemas/DrinkKind' }
+        createdUTC: { type: string, format: date-time }
+        updatedUTC: { type: string, format: date-time }
+        deletedUTC: { type: string, format: date-time, nullable: true }
+
+    DrinkOrder:
+      type: object
+      description: Stored in drinks/orders/{socialId}.json.
+      properties:
+        id: { type: string, format: uuid }
+        socialId: { type: string, format: uuid }
+        attendeeId: { type: string, format: uuid, description: Payment.id of the attendee }
+        attendeeName: { type: string, description: Snapshot of Payment.participantName (set by the server) }
+        drinkId: { type: string, format: uuid }
+        qty: { type: integer, minimum: 1 }
+        unitPriceMinor: { type: integer, minimum: 0, description: Price snapshot at order time }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        status: { $ref: '#/components/schemas/DrinkOrderStatus' }
+        note: { type: string, maxLength: 200 }
+        createdUTC: { type: string, format: date-time }
+        updatedUTC: { type: string, format: date-time }
+
+    CreateCatalogDrinkRequest:
+      type: object
+      required: [name, priceMinor]
+      properties:
+        name: { type: string }
+        priceMinor: { type: integer, minimum: 0 }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: Defaults to AUD }
+        kind: { $ref: '#/components/schemas/DrinkKind' }
+
+    UpdateDrinkRequest:
+      type: object
+      description: |
+        Partial update of a catalog or menu drink. Send `deletedUTC` (any string) to soft-delete
+        (server time is used) or `null` to restore. Deleted drinks can only be restored, not edited.
+        `currency` is accepted for catalog drinks only.
+      properties:
+        name: { type: string }
+        priceMinor: { type: integer, minimum: 0 }
+        kind: { $ref: '#/components/schemas/DrinkKind' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        deletedUTC: { type: string, nullable: true }
+
+    CreateMenuDrinkRequest:
+      type: object
+      description: |
+        Either `catalogDrinkId` (copies name, price and kind; its currency must match the social's,
+        else 409) or a custom `name` + `priceMinor`, priced in the social's currency.
+      properties:
+        catalogDrinkId: { type: string, format: uuid }
+        name: { type: string }
+        priceMinor: { type: integer, minimum: 0 }
+        kind: { $ref: '#/components/schemas/DrinkKind' }
+
+    CopyMenuRequest:
+      type: object
+      required: [fromSocialId]
+      properties:
+        fromSocialId: { type: string, format: uuid }
+        replace:
+          type: boolean
+          description: Soft-delete the current menu and replace it. Without it, a non-empty menu returns 409.
+
+    PlaceDrinkOrderRequest:
+      type: object
+      required: [attendeeId, drinkId, qty, status]
+      properties:
+        attendeeId: { type: string, format: uuid, description: Payment.id of a registered, non-waitlisted attendee }
+        drinkId: { type: string, format: uuid }
+        qty: { type: integer, minimum: 1 }
+        status: { type: string, enum: [tab, unpaid], description: Payment mode }
+        note: { type: string, maxLength: 200 }
 
     # ── Request bodies ──────────────────────────────────────────
 
@@ -218,6 +340,11 @@ components:
           minimum: 1
           nullable: true
           description: Optional maximum number of active attendees.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: AUD
+          description: ISO 4217 currency for drink prices. Defaults to AUD.
         participantNames:
           type: array
           items:
@@ -250,6 +377,11 @@ components:
           minimum: 1
           nullable: true
           description: Optional maximum number of active attendees.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: AUD
+          description: ISO 4217 currency for drink prices. 409 if changed once the social has drinks or drink orders.
         syncUnpaidAmounts:
           type: boolean
           description: |
@@ -627,8 +759,8 @@ paths:
     get:
       summary: List all payments with optional filters
       tags: [Payments]
-      security:
-        - bearerAuth: []
+      description: |
+        **Not authenticated in the current code** (known issue, see docs/architecture/security.md).
       parameters:
         - name: socialId
           in: query
@@ -704,6 +836,637 @@ paths:
                     type: boolean
         '404':
           description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Payments: public self-unregister ──────────────────────────
+
+  /socials/{socialId}/payments/{paymentId}:
+    delete:
+      summary: Remove a registration (self-unregister)
+      description: Intentionally public. The self-register page uses it so players can remove their own registration.
+      tags: [Payments]
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment removed. Known issue, returns the full SocialSummary (every attendee's amount and paid status) rather than PublicSocialInfo.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted: { type: boolean }
+                  social:
+                    $ref: '#/components/schemas/SocialSummary'
+        '404':
+          description: Social or payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Attendances ───────────────────────────────────────────────
+
+  /attendances/{paymentId}:
+    patch:
+      summary: Mark an attendee as attended or not
+      tags: [Attendances]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attended]
+              properties:
+                attended: { type: boolean }
+      responses:
+        '200':
+          description: Attendance updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paymentId: { type: string }
+                  attended: { type: boolean }
+                  updatedUTC: { type: string, format: date-time }
+        '400':
+          description: attended must be a boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Drinks: catalog (organiser) ───────────────────────────────
+
+  /drinks/catalog:
+    get:
+      summary: List catalog drinks (excludes soft-deleted)
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Catalog drinks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CatalogDrink'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Create a catalog drink
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCatalogDrinkRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogDrink'
+        '400':
+          description: Invalid name, priceMinor, currency or kind
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /drinks/catalog/{id}:
+    patch:
+      summary: Update, soft-delete or restore a catalog drink
+      description: Changing a catalog price does not affect menus that already copied it.
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDrinkRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogDrink'
+        '400':
+          description: Invalid field
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Catalog drink not found, or deleted and not being restored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Drinks: social menu (organiser) ───────────────────────────
+
+  /drinks/socials/{socialId}/menu:
+    get:
+      summary: List a social's menu (excludes soft-deleted)
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Menu
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SocialDrink'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social not found (or soft-deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Add a drink to a social's menu
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMenuDrinkRequest'
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialDrink'
+        '400':
+          description: Invalid custom drink
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social or catalog drink not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Catalog drink currency differs from the social's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /drinks/socials/{socialId}/menu/{drinkId}:
+    patch:
+      summary: Update, soft-delete or restore a menu drink
+      description: catalogDrinkId and currency are never changed.
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: drinkId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDrinkRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialDrink'
+        '400':
+          description: Invalid field
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social or menu drink not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /drinks/socials/{socialId}/menu/copy:
+    post:
+      summary: Copy another social's menu onto this one
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyMenuRequest'
+      responses:
+        '201':
+          description: Copied drinks (new IDs, same price snapshots)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SocialDrink'
+        '400':
+          description: Missing fromSocialId, or copying onto itself
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social or source social not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Target menu not empty (pass replace), or currencies differ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Drinks: orders (organiser) ────────────────────────────────
+
+  /drinks/socials/{socialId}/orders:
+    get:
+      summary: List all of a social's drink orders
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DrinkOrder'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social not found (or soft-deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /drinks/socials/{socialId}/orders/{orderId}:
+    patch:
+      summary: Change an order's status
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/DrinkOrderStatus' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrinkOrder'
+        '400':
+          description: Invalid status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social or order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Transition not allowed (see DrinkOrderStatus)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Drinks: public ────────────────────────────────────────────
+
+  /drinks/public/{socialId}/menu:
+    get:
+      summary: A social's menu (public)
+      tags: [Drinks (public)]
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Menu (excludes soft-deleted)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SocialDrink'
+        '404':
+          description: Social not found (or soft-deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /drinks/public/{socialId}/orders:
+    get:
+      summary: One attendee's own orders (public)
+      tags: [Drinks (public)]
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: attendeeId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Orders for that attendee
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DrinkOrder'
+        '400':
+          description: attendeeId is required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social not found (or soft-deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Place a drink order (public)
+      description: attendeeName is taken from the attendee's payment and any client value is ignored. Same date cutoff as registration (same-day allowed).
+      tags: [Drinks (public)]
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceDrinkOrderRequest'
+      responses:
+        '201':
+          description: Order placed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrinkOrder'
+        '400':
+          description: Invalid attendeeId, drinkId, qty, status or note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Social date has passed, or the attendee is waitlisted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social, attendee or drink not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /drinks/public/{socialId}/orders/{orderId}:
+    patch:
+      summary: Cancel your own order (public)
+      tags: [Drinks (public)]
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attendeeId, status]
+              properties:
+                attendeeId: { type: string, format: uuid }
+                status: { type: string, enum: [cancelled] }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrinkOrder'
+        '400':
+          description: status must be 'cancelled' and attendeeId is required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Social date has passed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Order not found, or it belongs to another attendee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Order is not tab or unpaid
           content:
             application/json:
               schema:

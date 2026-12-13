@@ -4,11 +4,27 @@
 
 ### File Layout
 
+Paths are relative to the project-root `data/` directory locally, or the bucket root on S3.
+
 | File | Content | DynamoDB Target |
 |------|---------|-----------------|
 | `socials.json` | `Social[]` — all social records | `socials` table |
-| `{socialId}.json` | `Payment[]` — payments for one social | `payments` table |
+| `payments/{socialId}.json` | `Payment[]` — payments for one social | `payments` table |
 | `attendances.json` | `Attendance[]` — attendance records | `attendances` table |
+| `drinks/catalog.json` | `CatalogDrink[]` — reusable drinks (global) | `drinkCatalog` table |
+| `drinks/menus/{socialId}.json` | `SocialDrink[]` — one social's menu | `socialDrinks` table |
+| `drinks/orders/{socialId}.json` | `DrinkOrder[]` — one social's drink orders | `drinkOrders` table |
+
+### Legacy Layout and Read-Time Migration
+
+Older data uses a different shape. Rather than a one-off migration script (the AWS CLI is unreliable here), both stores migrate on read:
+
+| Legacy | Current | How it's handled |
+|--------|---------|------------------|
+| `{socialId}.json` (payments in the root) | `payments/{socialId}.json` | Reads fall back to the legacy path when the new one is missing. Writes always go to the new path, so each social migrates on its next payments write (`updatePayments` always writes; `updateStore` writes only socials whose payment amounts changed). Legacy files are left in place. |
+| `Payment.paidAt` | `Payment.paidUTC` | `migrateTimestamps` (`store/store-migrate.ts`) renames it on every read, never overwriting an existing `paidUTC`. |
+
+Cost: a social with no payments file at either path costs one extra S3 GET per `readStore`. Use the same pattern (read fallback + write to the new shape) for future data-shape changes.
 
 ### Storage Backends
 
@@ -28,7 +44,17 @@ readPayments(socialId)   → Payment[]
 updatePayments(socialId, mutator) → T (mutate payments for one social)
 readAttendances()        → Attendance[]
 updateAttendances(mutator) → T (mutate all attendances)
+
+// Drinks — separate files, not part of StoreData (typed by DrinksBackend in store/index.ts)
+readCatalogDrinks()                 → CatalogDrink[]
+updateCatalogDrinks(mutator)        → T
+readDrinkMenu(socialId)             → SocialDrink[]
+updateDrinkMenu(socialId, mutator)  → T
+readDrinkOrders(socialId)           → DrinkOrder[]
+updateDrinkOrders(socialId, mutator) → T
 ```
+
+A third backend, `server/src/store-dynamodb.ts`, exists as a partial prototype (no attendances or drinks) and is **not** wired into the dispatcher.
 
 ### Concurrency Model
 
@@ -107,7 +133,7 @@ Flat items, no nesting. Three tables matching the current file layout.
 | `pk` | String | Partition key — `payment:{paymentId}` |
 | `sk` | String | Sort key — `social:{socialId}` |
 | `socialId` | String | Indexed via GSI |
-| `names` | List | Array of participant names |
+| `participantName` | String | Attendee name |
 | `amount` | Number | Charge amount |
 | `paid` | Boolean | Payment status |
 | `paidUTC` | String | Payment timestamp |
@@ -155,7 +181,7 @@ Flat items, no nesting. Three tables matching the current file layout.
 - [x] `headcountLimit` and `waitlistPosition` fields added
 
 #### Phase 2: Build DynamoDB store
-- [ ] Create `store-dynamodb.ts` implementing the same interface
+- [ ] Complete `store-dynamodb.ts` (a partial prototype exists: socials + payments only) and wire it into `store/index.ts`
 - [ ] Terraform: `aws_dynamodb_table` resources + IAM policies
 - [ ] Env var: `USE_DYNAMODB=true` switches backend (same pattern as `USE_S3`)
 - [ ] Routes: zero changes needed
@@ -182,7 +208,7 @@ Every entity is a separate file (S3) / item (DynamoDB). No embedded arrays or ob
 {
   "id": "pay_123",
   "socialId": "soc_456",
-  "names": ["Alice", "Bob"],
+  "participantName": "Alice",
   "amount": 10.00,
   "paid": false
 }
@@ -191,7 +217,7 @@ Every entity is a separate file (S3) / item (DynamoDB). No embedded arrays or ob
 {
   "socialId": "soc_456",
   "payments": [
-    { "id": "pay_123", "names": ["Alice", "Bob"], ... }
+    { "id": "pay_123", "participantName": "Alice", ... }
   ]
 }
 ```
@@ -204,9 +230,11 @@ Field names on the server match the DynamoDB attribute names directly. No transf
 |-------|------|-------|
 | `id` | string | UUID, used as part of DynamoDB key |
 | `socialId` | string | FK reference, used in DynamoDB SK/GSI |
-| `names` | string[] | Array — maps to DynamoDB List |
+| `participantName` | string | Maps to DynamoDB String |
 | `paid` | boolean | Maps to DynamoDB Boolean |
-| `amount` | number | Maps to DynamoDB Number |
+| `amount` | number | Float dollars, AUD implied — see the currency note below |
+| `priceMinor` / `unitPriceMinor` | number | Drinks: integer minor units (650 = $6.50) |
+| `currency` | string | ISO 4217 code (drinks, `Social.currency`) |
 | `createdAt` | string | YYYY-MM-DD or ISO 8601 |
 | `createdUTC` | string | ISO 8601 timestamp |
 | `updatedUTC` | string | ISO 8601 timestamp |
@@ -253,3 +281,9 @@ UpdateItem({
   ConditionExpression: 'version = :expectedVersion',
 });
 ```
+
+### 6. Money and currency
+
+Drink prices use **integer minor units + an ISO 4217 `currency`** (`priceMinor`, `unitPriceMinor`), and `Social.currency` (missing = `'AUD'`) sets the currency for a social's drinks. Integers avoid float rounding drift and work for currencies with 0 or 3 decimal places.
+
+Court/payment money (`Payment.amount`, `Social.courtCostPerHour`, `tubesCostPerSession`, `fixedPrice`) is still float dollars with AUD implied. Migrating it is a tracked follow-up (see `docs/drinks-migration-plan.md` → Follow-ups); new money fields should follow the drinks convention.

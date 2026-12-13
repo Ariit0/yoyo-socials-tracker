@@ -25,7 +25,7 @@ cd ../server && npx tsc --noEmit
 
 # Local dev (two terminals)
 cd server && npm run dev          # → http://localhost:4000
-cd client && npm run dev          # → http://localhost:5173 (proxies /socials, /payments, /attendances to :4000)
+cd client && npm run dev          # → http://localhost:5173 (proxies /badminton/{auth,socials,payments,attendances,drinks} to :4000)
 
 # Production builds
 cd client && npm run build        # → client/dist/
@@ -71,8 +71,8 @@ Deep docs: `docs/standards/FRONTEND_STANDARDS.md`, `docs/standards/DESIGN_TOKENS
 
 - Entry: `server/src/index.ts` (app factory)
 - Storage: `server/src/store/` — dispatches to S3 (prod) or local JSON (dev)
-- Routes: `server/src/routes/` — socials, payments
-- Cost logic: `server/src/utils/costCalculator.ts` — pure functions
+- Routes: `server/src/routes/` — auth, socials, payments, attendance, drinks, ping
+- Cost logic: `server/src/utils/costCalculator.ts` — pure functions (also `utils/drinkOrderStatus.ts`, `utils/currency.ts`, `utils/date.ts`)
 - Types: `server/src/types.ts` (duplicated on client)
 
 Deep docs: `docs/architecture/backend-architecture.md`, `docs/standards/BACKEND_STANDARDS.md`
@@ -81,14 +81,17 @@ Deep docs: `docs/architecture/backend-architecture.md`, `docs/standards/BACKEND_
 
 All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
-Auth: bearer token (24h TTL, in-memory, cleared on restart). Public routes: `/socials/:id/public`, `/socials/:id/register`.
+Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. `GET /payments` is unauthenticated (known issue).
+
+Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`.
 
 ### Storage Architecture
 
 Full details: `docs/architecture/storage.md`
 
 - **Dev**: JSON files in `data/` directory
-- **Prod**: S3 JSON objects (`socials.json`, `{socialId}.json`, `attendances.json`)
+- **Prod**: S3 JSON objects (`socials.json`, `payments/{socialId}.json`, `attendances.json`, `drinks/catalog.json`, `drinks/menus/{socialId}.json`, `drinks/orders/{socialId}.json`)
+- **Legacy data** migrates on read (old root `{socialId}.json` payments, `paidAt` → `paidUTC`); see the storage doc
 - **Interface**: Abstract store (`server/src/store/index.ts`) — routes are backend-agnostic
 - **Target**: DynamoDB (planned) — flat items, no nesting. Migration path documented in storage architecture doc.
 - **Concurrency**: Optimistic locking via `Payment.version` field in `updateStore` (retry loop, up to 3 attempts)
@@ -159,11 +162,11 @@ State lives in React Query (`hooks/useSocials.ts`). All mutations use optimistic
 
 ### Data files
 
-Local dev stores data as JSON files in the project-root `data/` directory (`socials.json` + `{socialId}.json`). Prod uses S3 bucket `yoyo-social-data-dev` (or `...-prod`).
+Local dev stores data as JSON files in the project-root `data/` directory, with the same layout as S3 (`socials.json`, `attendances.json`, `payments/{socialId}.json`, `drinks/…`). Prod uses S3 bucket `yoyo-social-data-dev` (or `...-prod`).
 
 ### Vite proxy
 
-Dev server on port 5173 proxies `/socials`, `/payments`, and `/attendances` to `localhost:4000`. No `/badminton/` prefix needed in the browser during development.
+Dev server on port 5173 proxies `/badminton/auth`, `/badminton/socials`, `/badminton/payments`, `/badminton/attendances` and `/badminton/drinks` to `localhost:4000`. The client calls the full `/badminton/...` paths.
 
 **When adding new backend routes:** Always add a matching proxy entry in `client/vite.config.ts`. Without it, requests from the dev frontend won't reach the local server and will return 404.
 
@@ -174,6 +177,7 @@ proxy: {
   '/badminton/socials': 'http://localhost:4000',
   '/badminton/payments': 'http://localhost:4000',
   '/badminton/attendances': 'http://localhost:4000',
+  '/badminton/drinks': 'http://localhost:4000',
 },
 ```
 
@@ -203,7 +207,7 @@ docs: add soft-delete convention to backend standards
 refactor: optimistically remove from cache on delete
 ```
 
-**Generated files:** Never commit generated/build artifacts. `infrastructure/lambda.zip` is already in `.gitignore` — if it gets tracked, remove it with `git rm --cached`.
+**Generated files:** Never commit generated/build artifacts. `infrastructure/terraform/lambda.zip` is already in `.gitignore` — if it gets tracked, remove it with `git rm --cached`.
 
 ```bash
 # Review what will be committed
@@ -217,7 +221,7 @@ git add <file3> <file4>
 git commit -m "docs: commit 2"
 
 # Remove accidentally tracked generated files
-git rm --cached infrastructure/lambda.zip
+git rm --cached infrastructure/terraform/lambda.zip
 git commit --amend --no-edit
 ```
 
@@ -250,8 +254,9 @@ Deep docs: `docs/deployment/deployment-guide.md`, `infrastructure/terraform/READ
 Deep docs: `docs/architecture/security.md`, `docs/aws-security.md`
 
 Key points:
-- Organiser auth: username/password → bearer token (24h sliding window)
+- Organiser auth: username/password → bearer token (24h sliding window, `requireAuth` preHandler)
 - Public registration: URL obscurity only (social ID in URL)
 - No rate limiting on login endpoint
 - CORS allows all origins (`origin: true`) — restrict in production
-- `GET /payments` is currently unprotected
+- `GET /payments` is currently unprotected; the public self-unregister route returns the full social summary (known issues in `docs/architecture/security.md`)
+- Money: drinks use integer minor units + ISO 4217 `currency`; court/payment money is still float AUD (migration is a tracked follow-up)
