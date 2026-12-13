@@ -72,6 +72,8 @@ export interface PublicSocialInfo {
   note?: string;
   headcountLimit?: number;
   currency: string; // ISO 4217 — for formatting drink prices
+  /** Distributed costs are only final after the session, so players aren't shown them early. */
+  pricingMode: PricingMode;
   durationHours: number;
   participants: number;
   attendees: Array<{ id: string; name: string; paid: boolean; waitlistPosition?: number | null }>;
@@ -114,6 +116,7 @@ function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
     note: summary.note,
     headcountLimit: summary.headcountLimit,
     currency: socialCurrency(summary),
+    pricingMode: summary.pricingMode,
     durationHours: summary.durationHours,
     participants: summary.participants,
     attendees: summary.payments.map((p) => ({

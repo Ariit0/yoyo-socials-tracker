@@ -165,6 +165,8 @@ export interface PublicSocialInfo {
   note?: string;
   headcountLimit?: number;
   currency: string; // ISO 4217 — for formatting drink prices
+  /** Distributed costs are only final after the session, so they're left out of cost breakdowns. */
+  pricingMode: PricingMode;
   durationHours: number;
   participants: number;
   attendees: Array<{ id: string; name: string; paid: boolean; waitlistPosition?: number | null }>;

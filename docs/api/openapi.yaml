@@ -194,6 +194,10 @@ components:
           pattern: '^[A-Z]{3}$'
           example: AUD
           description: ISO 4217 currency for drink prices (AUD when unset on the social).
+        pricingMode:
+          type: string
+          enum: [distributed, fixed]
+          description: Distributed costs are only final after the session, so the register page leaves them out of "Your costs".
         durationHours:
           type: number
         participants:
