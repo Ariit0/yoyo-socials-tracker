@@ -584,7 +584,11 @@ paths:
                 properties:
                   token:
                     type: string
-                    description: Bearer token (24h TTL, cleared on server restart)
+                    description: "Signed bearer token `<expiresAtMs>.<role>.<signature>` (24h, sliding via the X-Auth-Token response header)"
+                  role:
+                    type: string
+                    enum: [admin, drinks]
+                    description: admin can use everything; drinks can only use the organiser drinks routes (other routes return 403)
         '401':
           description: Invalid credentials
           content:
@@ -1097,6 +1101,37 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Drinks: socials (organiser) ───────────────────────────────
+
+  /drinks/socials:
+    get:
+      summary: Socials for the drinks pages
+      description: Identity, date and currency only, so the drinks-only login can pick a social without seeing attendees or amounts. Open to the admin and drinks logins.
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Live (not soft-deleted) socials
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, date, currency]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    date: { type: string, format: date }
+                    currency: { type: string, pattern: '^[A-Z]{3}$' }
+        '401':
+          description: Authentication required
           content:
             application/json:
               schema:

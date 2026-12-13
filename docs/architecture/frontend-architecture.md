@@ -55,17 +55,21 @@ Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there 
 
 ## Routing
 
-`App.tsx` declares the routes with React Router v7. Organiser routes are children of a layout route: signed out it renders `LoginPage` (whatever the path, so logging in keeps the page); signed in it renders `OrganiserLayout` (header, nav, `useDashboard()`), which passes the dashboard data to child routes through `<Outlet context>` (`useDashboardContext()`).
+`App.tsx` declares the routes with React Router v7, chosen by the signed-in role (`getAuthRole()`, read from the token):
+
+- **Signed out:** every path but `/register` renders `LoginPage`, so logging in keeps the page.
+- **Admin:** `OrganiserLayout` (header, nav, `useDashboard()`) passes the dashboard data to child routes through `<Outlet context>` (`useDashboardContext()`).
+- **Drinks-only login:** `DrinksLayout` has only the Drinks nav and the two drinks routes; any other path redirects to `/drinks`. It never calls `useDashboard()` (the server refuses `GET /socials` for this role): the drinks pages load their socials from `GET /drinks/socials` (`useDrinkSocials()`) for both roles.
 
 | Path | Route element | Auth | Renders |
 |---|---|---|---|
-| `/` | `DashboardRoute` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
-| `/debt` | `DebtRoute` | ✓ | `DebtPage` |
-| `/drinks` | `DrinkCatalogRoute` | ✓ | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
-| `/drinks/:socialId` | `SocialDrinksRoute` | ✓ | `SocialDrinksPage` (Menu, Drink payments and Prep tabs; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
+| `/` | `DashboardRoute` | admin | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
+| `/debt` | `DebtRoute` | admin | `DebtPage` |
+| `/drinks` | `DrinkCatalogRoute` | admin, drinks | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
+| `/drinks/:socialId` | `SocialDrinksRoute` | admin, drinks | `SocialDrinksPage` (Menu, Drink payments and Prep tabs; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
 | `/register/:socialId?` | `RegisterRoute` | — | `SelfRegisterPage` (registration + drink ordering) |
-| any other path | — | ✓ | Redirects to `/` |
-| any organiser path, signed out | — | — | `LoginPage` |
+| any other path | — | signed in | Redirects to `/` (admin) or `/drinks` (drinks-only login) |
+| any path but `/register`, signed out | — | — | `LoginPage` |
 
 Route elements in `App.tsx` are thin adapters: they read params (`useParams`) and `useNavigate()` and pass plain props and callbacks to pages, so pages and templates don't depend on the router. Header buttons highlight with `useMatch` (Drinks stays highlighted on a social's drinks page). `ScrollToTop` scrolls up on forward navigation but keeps the position on back/forward. Logging in, including from the auth-expired modal, keeps the current page.
 

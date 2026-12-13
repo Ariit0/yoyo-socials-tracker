@@ -19,8 +19,21 @@ Credentials are configured via environment variables on the server:
 
 | Variable | Default | Description |
 |---|---|---|
-| `AUTH_USERNAME` | `admin` | Organiser username |
-| `AUTH_PASSWORD` | `admin` | Organiser password |
+| `AUTH_USERNAME` | `admin` | Organiser (admin) username |
+| `AUTH_PASSWORD` | `admin` | Organiser (admin) password |
+| `DRINKS_USERNAME` | `drinks` | Drinks-only username (local dev only) |
+| `DRINKS_PASSWORD` | `drinks` | Drinks-only password (local dev only) |
+
+On Lambda all of these come from the Secrets Manager secret `yoyo-admin-credentials-{env}` (`username`, `password`, `drinksUsername`, `drinksPassword`; Terraform generates both passwords, `secrets.tf`). A secret without the drinks fields disables the drinks login. If the secret can't be read, the server falls back to the admin env vars/defaults with the drinks login disabled.
+
+### Roles (interim, until multi-account)
+
+| Role | Login | Can use |
+|---|---|---|
+| `admin` | `username` / `password` | Everything |
+| `drinks` | `drinksUsername` / `drinksPassword` | Organiser drinks routes only (catalog, menus, orders, prep, `GET /drinks/socials`); everything else is `403` |
+
+The role is part of the signed token, so it can't be changed client-side. The UI also limits a drinks login to the Drinks section, but the server is what enforces it.
 
 **Never use the defaults in production.** Set strong, unique values via your deployment platform's environment variable configuration.
 
@@ -28,12 +41,12 @@ Credentials are configured via environment variables on the server:
 
 1. The organiser navigates to the app and sees the login page.
 2. They submit their username and password to `POST /auth/login`.
-3. The server validates credentials against the environment variables.
-4. On success, the server returns a signed token (see [Token Format](#token-format)).
+3. The server checks the admin credentials, then the drinks-only ones.
+4. On success, the server returns a signed token and the role (see [Token Format](#token-format) and [Roles](#roles-interim-until-multi-account)).
 5. The frontend stores the token in `localStorage` under the key `auth_token`.
 6. Every subsequent API request automatically includes `Authorization: Bearer <token>` (note: the HTTP header name `Authorization` is per the HTTP specification and is not localised).
 7. The token expires after **24 hours**. Sliding window: once a still-valid token is over an hour old, the response carries a fresh 24-hour token in the `X-Auth-Token` header (app-level `extendTokenExpiry` hook) and the client stores it. Expired tokens are never revived.
-8. Logging out clears the token from `localStorage`. Tokens are stateless, so `POST /auth/logout` can't revoke one server-side; a copied token stays valid until it expires (changing the admin password revokes all tokens).
+8. Logging out clears the token from `localStorage`. Tokens are stateless, so `POST /auth/logout` can't revoke one server-side; a copied token stays valid until it expires (changing either password revokes all tokens).
 
 ### Token Storage
 
@@ -42,13 +55,13 @@ Credentials are configured via environment variables on the server:
 
 ### Token Format
 
-`<expiresAtMs>.<signature>`: the signature is HMAC-SHA256 over `v1.<expiresAtMs>`, base64url. The HMAC key is SHA-256 of the admin username and password (Secrets Manager on Lambda), so changing the password invalidates every token. Signatures are compared in constant time.
+`<expiresAtMs>.<role>.<signature>`: the signature is HMAC-SHA256 over `v2.<expiresAtMs>.<role>`, base64url. The HMAC key is SHA-256 of both logins' usernames and passwords (Secrets Manager on Lambda), so changing either password invalidates every token. Signatures are compared in constant time. Tokens from before roles (`<expiresAtMs>.<signature>`) are rejected, so everyone signs in again once.
 
 ---
 
 ## Route Access Matrix
 
-All paths are under `/badminton`. Protected routes use the shared `requireAuth` preHandler (`server/src/routes/auth.ts`) and return `401 { error: 'Authentication required' }` without a valid token.
+All paths are under `/badminton`. Admin routes use the shared `requireAuth` preHandler (`server/src/routes/auth.ts`): `401 { error: 'Authentication required' }` without a valid token, `403` for a drinks-only login. Organiser drinks routes (`/drinks/…` below) use `requireDrinksAccess`, which accepts either login.
 
 ### Protected Routes (authentication required)
 
@@ -63,6 +76,7 @@ All paths are under `/badminton`. Protected routes use the shared `requireAuth` 
 | `PATCH` | `/payments/:id` | Update a payment (toggle paid, change amount, rename) |
 | `DELETE` | `/payments/:id` | Delete a payment |
 | `PATCH` | `/attendances/:paymentId` | Toggle attendance |
+| `GET` | `/drinks/socials` | Socials for the drinks pages (id, name, date, currency only) |
 | `GET` `POST` | `/drinks/catalog` | Drink catalog |
 | `PATCH` | `/drinks/catalog/:id` | Edit / soft-delete a catalog drink |
 | `GET` `POST` | `/drinks/socials/:socialId/menu` | A social's drink menu |
