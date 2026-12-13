@@ -16,6 +16,8 @@ interface DrinkOrderListProps {
   loading: boolean;
   updatingId: string | null;
   onSetStatus: (order: DrinkOrder, status: DrinkOrderStatus) => void;
+  /** Settle every open order of one attendee at once (drinks are paid separately from the social). */
+  onMarkAllPaid: (attendeeName: string, openOrders: DrinkOrder[]) => void;
 }
 
 type BadgeVariant = 'success' | 'danger' | 'warning' | 'info';
@@ -49,7 +51,7 @@ const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   </Box>
 );
 
-/** Organiser view of one social's drink orders: totals, then orders grouped by attendee. */
+/** Organiser view of one social's drink payments: totals, then orders grouped by attendee. */
 const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
   orders,
   drinkNames,
@@ -57,6 +59,7 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
   loading,
   updatingId,
   onSetStatus,
+  onMarkAllPaid,
 }) => {
   const byStatus = (statuses: DrinkOrderStatus[]) => orders.filter((o) => statuses.includes(o.status));
   const tab = byStatus([DrinkOrderStatus.tab]);
@@ -72,9 +75,12 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
   const sortedGroups = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <Box style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: `1px solid ${color.borderSecondary}` }}>
-      <Typography variant="h3" spacing="sm" style={{ fontSize: '1.05rem' }}>
-        Drink orders ({orders.length})
+    <Box>
+      <Typography variant="h3" spacing="xs" style={{ fontSize: '1.05rem' }}>
+        Drink payments ({orders.length} orders)
+      </Typography>
+      <Typography spacing="sm" style={muted}>
+        Tracked separately from the social cost, so drinks can be paid to someone else.
       </Typography>
 
       <Box style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
@@ -92,14 +98,19 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
           const open = group.orders.filter((o) => isOpenOrder(o.status));
           return (
             <Box key={group.name + group.orders[0].attendeeId} style={{ marginBottom: '0.75rem' }}>
-              <Typography variant="h4" spacing="xs" style={{ fontSize: '0.95rem' }}>
-                {group.name}
-                {open.length > 0 && (
+              <Box style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
+                <Typography variant="h4" spacing="none" style={{ fontSize: '0.95rem', flex: '1 1 auto' }}>
+                  {group.name}
                   <Typography variant="span" style={{ ...muted, fontWeight: 400 }}>
-                    {' '}· owes {formatMinor(sumMinor(open), currency)}
+                    {open.length > 0 ? ` · owes ${formatMinor(sumMinor(open), currency)}` : ' · drinks settled'}
                   </Typography>
+                </Typography>
+                {open.length > 1 && (
+                  <Button size="sm" variant="primary" onClick={() => onMarkAllPaid(group.name, open)} disabled={updatingId !== null}>
+                    Mark all paid
+                  </Button>
                 )}
-              </Typography>
+              </Box>
               {group.orders.map((order) => {
                 const settled = !isOpenOrder(order.status);
                 return (

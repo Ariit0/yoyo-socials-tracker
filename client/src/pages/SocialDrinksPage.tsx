@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import SocialDrinkMenu, { MenuSourceSocial } from '../components/organisms/SocialDrinkMenu';
 import DrinkOrderList from '../components/organisms/DrinkOrderList';
+import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
+import SocialDrinksView, { SocialDrinksTab } from '../components/templates/SocialDrinksView';
+import Box from '../components/atoms/Box';
+import Typography from '../components/atoms/Typography';
 import { DrinkFormValues } from '../components/molecules/DrinkForm';
 import { setError } from '../contexts/ErrorStore';
 import { addToast } from '../contexts/ToastStore';
 import { useDrinkCatalog, useSocialDrinkMenu, useSocialDrinkOrders } from '../hooks/useDrinks';
 import { DrinkOrder, DrinkOrderStatus, SocialDrink, SocialSummary } from '../types';
 import { ORDER_STATUS_LABEL } from '../utils/drinkOrderStatus';
+import { buildBreakdown, canCombine } from '../utils/costBreakdown';
 
 const DEFAULT_CURRENCY = 'AUD';
 
@@ -14,16 +19,33 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
-interface SocialDrinksPanelProps {
-  social: SocialSummary;
+interface SocialDrinksPageProps {
+  socialId: string;
+  /** The organiser's socials (from useDashboard); the page finds its own in here. */
   allSocials: SocialSummary[];
+  socialsLoading: boolean;
+  onNavigate: (path: string) => void;
 }
 
-/**
- * Data container for one social's drinks, rendered inside the organiser's expanded social
- * (SocialList's detail slot). Only mounted while expanded, so it fetches on demand.
- */
-const SocialDrinksPanel: React.FC<SocialDrinksPanelProps> = ({ social, allSocials }) => {
+/** Organiser page for one social's drinks (/drinks/:socialId). */
+const SocialDrinksPage: React.FC<SocialDrinksPageProps> = ({ socialId, allSocials, socialsLoading, onNavigate }) => {
+  const social = allSocials.find((s) => s.id === socialId);
+  if (!social) {
+    return (
+      <Box variant="card">
+        <Typography>{socialsLoading ? 'Loading social…' : 'Social not found.'}</Typography>
+      </Box>
+    );
+  }
+  return <SocialDrinks social={social} allSocials={allSocials} onNavigate={onNavigate} />;
+};
+
+const SocialDrinks: React.FC<{
+  social: SocialSummary;
+  allSocials: SocialSummary[];
+  onNavigate: (path: string) => void;
+}> = ({ social, allSocials, onNavigate }) => {
+  const [tab, setTab] = useState<SocialDrinksTab>('menu');
   const currency = social.currency ?? DEFAULT_CURRENCY;
   const { query, menu, add, update, copyFrom } = useSocialDrinkMenu(social.id);
   const catalog = useDrinkCatalog();
@@ -112,6 +134,33 @@ const SocialDrinksPanel: React.FC<SocialDrinksPanelProps> = ({ social, allSocial
     );
   };
 
+  const handleMarkAllPaid = async (attendeeName: string, openOrders: DrinkOrder[]) => {
+    if (!window.confirm(`Mark all ${openOrders.length} of ${attendeeName}'s open drink orders as paid?`)) return;
+    setUpdatingOrderId(openOrders[0].id);
+    try {
+      // One at a time: each is a separate read-modify-write of the orders file.
+      for (const order of openOrders) {
+        await orders.setStatus.mutateAsync({ orderId: order.id, status: DrinkOrderStatus.paid });
+      }
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to mark drinks paid'));
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
+  const breakdown = buildBreakdown(
+    social.payments.map((p) => ({
+      id: p.id,
+      name: p.participantName,
+      amount: p.amount,
+      paid: p.paid,
+      waitlisted: p.waitlistPosition != null,
+    })),
+    orders.orders,
+    currency
+  );
+
   const handleCopyFrom = (fromSocialId: string) => {
     const source = copySources.find((s) => s.id === fromSocialId);
     const replace = menu.length > 0;
@@ -138,31 +187,53 @@ const SocialDrinksPanel: React.FC<SocialDrinksPanelProps> = ({ social, allSocial
   };
 
   return (
-    <>
-      <SocialDrinkMenu
-        socialId={social.id}
-        currency={currency}
-        menu={menu}
-        catalog={catalog.drinks}
-        copySources={copySources}
-        loading={query.isLoading}
-        busy={busy}
-        onAddFromCatalog={handleAddFromCatalog}
-        onAddCustom={handleAddCustom}
-        onUpdate={handleUpdate}
-        onRemove={handleRemove}
-        onCopyFrom={handleCopyFrom}
-      />
-      <DrinkOrderList
-        orders={orders.orders}
-        drinkNames={drinkNames}
-        currency={currency}
-        loading={orders.query.isLoading}
-        updatingId={updatingOrderId}
-        onSetStatus={handleSetStatus}
-      />
-    </>
+    <SocialDrinksView
+      socialName={social.name}
+      socialDate={social.date}
+      currency={currency}
+      activeTab={tab}
+      onTabChange={setTab}
+      onBack={() => onNavigate('/')}
+      onOpenCatalog={() => onNavigate('/drinks')}
+      menuSection={
+        <SocialDrinkMenu
+          socialId={social.id}
+          currency={currency}
+          menu={menu}
+          catalog={catalog.drinks}
+          copySources={copySources}
+          loading={query.isLoading}
+          busy={busy}
+          onAddFromCatalog={handleAddFromCatalog}
+          onAddCustom={handleAddCustom}
+          onUpdate={handleUpdate}
+          onRemove={handleRemove}
+          onCopyFrom={handleCopyFrom}
+        />
+      }
+      paymentsSection={
+        <DrinkOrderList
+          orders={orders.orders}
+          drinkNames={drinkNames}
+          currency={currency}
+          loading={orders.query.isLoading}
+          updatingId={updatingOrderId}
+          onSetStatus={handleSetStatus}
+          onMarkAllPaid={(name, open) => void handleMarkAllPaid(name, open)}
+        />
+      }
+      breakdownSection={
+        <AttendeeCostBreakdown
+          rows={breakdown.rows}
+          totals={breakdown.totals}
+          currency={currency}
+          combined={canCombine(currency)}
+          showOrders
+          drinkNames={drinkNames}
+        />
+      }
+    />
   );
 };
 
-export default SocialDrinksPanel;
+export default SocialDrinksPage;

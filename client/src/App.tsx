@@ -6,7 +6,7 @@ import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
 import DebtPage from './pages/DebtPage';
 import DrinkCatalogPage from './pages/DrinkCatalogPage';
-import SocialDrinksPanel from './pages/SocialDrinksPanel';
+import SocialDrinksPage from './pages/SocialDrinksPage';
 import ErrorBanner from './components/molecules/ErrorBanner';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import LoginPage from './pages/LoginPage';
@@ -19,7 +19,7 @@ import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 import { ToastProvider } from './contexts/ToastStore';
 
-type Route = 'dashboard' | 'debt' | 'drinks' | 'register' | 'login';
+type Route = 'dashboard' | 'debt' | 'drinks' | 'socialDrinks' | 'register';
 
 function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socialId: string | null } {
   if (pathname === '/register' || pathname === '/register/') {
@@ -32,9 +32,16 @@ function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socia
   return { isRegisterRoute: false, socialId: null };
 }
 
+/** `/drinks/:socialId` → the social's ID, else null. */
+function parseSocialDrinksRoute(pathname: string): string | null {
+  const match = pathname.match(/^\/drinks\/([^/]+)\/?$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 function parseRoute(pathname: string): Route {
   if (pathname === '/debt' || pathname === '/debt/') return 'debt';
   if (pathname === '/drinks' || pathname === '/drinks/') return 'drinks';
+  if (parseSocialDrinksRoute(pathname)) return 'socialDrinks';
   const { isRegisterRoute } = parseRegisterRoute(pathname);
   if (isRegisterRoute) return 'register';
   return 'dashboard';
@@ -50,10 +57,11 @@ const queryClient = new QueryClient({
 // DashboardView — only rendered when authenticated; owns useDashboard() hook
 // ---------------------------------------------------------------------------
 const DashboardView: React.FC<{
-  currentRoute: Route;
+  pathname: string;
   onLogout: () => void;
-  onNavigate: (route: Route, path: string) => void;
-}> = ({ currentRoute, onLogout, onNavigate }) => {
+  onNavigate: (path: string) => void;
+}> = ({ pathname, onLogout, onNavigate }) => {
+  const currentRoute = parseRoute(pathname);
   const dashboard = useDashboard();
 
   // Clear stale token on mount — if the server was restarted, in-memory tokens
@@ -97,8 +105,8 @@ const DashboardView: React.FC<{
 
   const navLink = (route: Route, label: string, path: string) => (
     <Button
-      variant={currentRoute === route ? 'primary' : 'secondary'}
-      onClick={() => onNavigate(route, path)}
+      variant={currentRoute === route || (route === 'drinks' && currentRoute === 'socialDrinks') ? 'primary' : 'secondary'}
+      onClick={() => onNavigate(path)}
     >
       {label}
     </Button>
@@ -126,17 +134,17 @@ const DashboardView: React.FC<{
         </div>
       </header>
 
-      {currentRoute === 'drinks' ? (
-        <DrinkCatalogPage />
-      ) : currentRoute === 'debt' ? (
-        <DebtPage
-          socials={dashboard.socials}
-          onTogglePaid={dashboard.togglePaid}
-          onBack={() => {
-            window.history.pushState({}, '', '/');
-            window.dispatchEvent(new PopStateEvent('popstate'));
-          }}
+      {currentRoute === 'socialDrinks' ? (
+        <SocialDrinksPage
+          socialId={parseSocialDrinksRoute(pathname) ?? ''}
+          allSocials={dashboard.socials}
+          socialsLoading={dashboard.socialsQuery.isLoading}
+          onNavigate={onNavigate}
         />
+      ) : currentRoute === 'drinks' ? (
+        <DrinkCatalogPage socials={dashboard.socials} onOpenSocial={(id) => onNavigate(`/drinks/${id}`)} />
+      ) : currentRoute === 'debt' ? (
+        <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} onBack={() => onNavigate('/')} />
       ) : (
         <>
           <OwedSummary socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
@@ -153,7 +161,9 @@ const DashboardView: React.FC<{
                 onUpdateSocial={dashboard.updateSocial}
                 onToggleAttendance={dashboard.toggleAttendance}
                 renderDetailExtras={(social) => (
-                  <SocialDrinksPanel social={social} allSocials={dashboard.socials} />
+                  <Button variant="secondary" onClick={() => onNavigate(`/drinks/${social.id}`)} style={{ marginTop: '1rem' }}>
+                    Manage drinks →
+                  </Button>
                 )}
                 onIssueReturnLink={async (socialId, paymentId) => {
                   const { path } = await issueReturnLink(socialId, paymentId);
@@ -172,15 +182,18 @@ const DashboardView: React.FC<{
 // App — top-level component; no hooks called unconditionally
 // ---------------------------------------------------------------------------
 const App: React.FC = () => {
-  const [currentRoute, setCurrentRoute] = useState<Route>(parseRoute(window.location.pathname));
-  const { socialId } = parseRegisterRoute(window.location.pathname);
+  // The pathname is the routing state; the route is derived from it, so moving between two
+  // pages of the same kind (e.g. two socials' drinks pages) still re-renders.
+  const [pathname, setPathname] = useState(window.location.pathname);
+  const currentRoute = parseRoute(pathname);
+  const { socialId } = parseRegisterRoute(pathname);
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
   const [authExpired, setAuthExpired] = useState(isAuthExpired());
   const { error, dismiss } = useErrorBanner();
 
   useEffect(() => {
     const onPopState = () => {
-      setCurrentRoute(parseRoute(window.location.pathname));
+      setPathname(window.location.pathname);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -202,8 +215,7 @@ const App: React.FC = () => {
       clearAuthExpired();
       setAuthExpired(false);
       setIsAuthenticated(true);
-      setCurrentRoute('dashboard');
-      window.history.pushState({}, '', '/');
+      // Stay on the current page (e.g. re-login from the auth-expired modal on /drinks/:id).
       // Refetch all queries with the fresh token so the UI shows up-to-date data.
       void queryClient.invalidateQueries();
     },
@@ -218,13 +230,14 @@ const App: React.FC = () => {
     }
     setAuthToken(null);
     setIsAuthenticated(false);
-    setCurrentRoute('login');
     window.history.pushState({}, '', '/');
+    setPathname('/');
   }, []);
 
-  const navigate = useCallback((route: Route, path: string) => {
+  const navigate = useCallback((path: string) => {
     window.history.pushState({}, '', path);
-    setCurrentRoute(route);
+    setPathname(path);
+    window.scrollTo(0, 0);
   }, []);
 
   if (currentRoute === 'register') {
@@ -238,7 +251,7 @@ const App: React.FC = () => {
   return (
     <>
       <DashboardView
-        currentRoute={currentRoute}
+        pathname={pathname}
         onLogout={handleLogout}
         onNavigate={navigate}
       />
