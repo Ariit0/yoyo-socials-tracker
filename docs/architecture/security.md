@@ -5,7 +5,7 @@
 The Badminton Social Tracker uses a simple, dual-mode access model:
 
 - **Organiser dashboard** — protected by username/password authentication.
-- **Self-registration and drink ordering** — intentionally public, accessible via a direct link containing the social event ID.
+- **Self-registration and drink ordering** — intentionally public, accessible via a direct link containing the social event ID. Changing a registration or ordering drinks needs that player's private **return link** (see below).
 
 This document describes the authentication flow, which routes are protected, and deployment considerations.
 
@@ -72,20 +72,22 @@ All paths are under `/badminton`. Protected routes use the shared `requireAuth` 
 | `POST` | `/drinks/socials/:socialId/menu/copy` | Copy a menu between socials |
 | `GET` | `/drinks/socials/:socialId/orders` | All drink orders for a social |
 | `PATCH` | `/drinks/socials/:socialId/orders/:orderId` | Change an order's status |
+| `POST` | `/socials/:socialId/payments/:paymentId/return-link` | Issue or rotate an attendee's return link |
 
 ### Public Routes (no authentication)
 
-These endpoints are intentionally open. Protection relies on **URL obscurity** — the social event ID, and for some routes an attendee's payment ID (which the public social page lists).
+These endpoints need no organiser login. Viewing and registering rely on **URL obscurity** (the social event ID). Anything that acts on a particular player needs their **registration token** in the `X-Registration-Token` header (see [Return links](#return-links-registration-tokens)); a missing or wrong token gets `403 { error: 'Invalid registration token' }`.
 
 | Method | Endpoint | Description | Guard |
 |---|---|---|---|
 | `GET` | `/socials/:id/public` | View public social info | Social must exist and not be deleted |
-| `POST` | `/socials/:id/register` | Self-register | Closes after the social's date |
-| `DELETE` | `/socials/:socialId/payments/:paymentId` | Remove your own registration | Needs the payment ID; returns `PublicSocialInfo` only |
+| `POST` | `/socials/:id/register` | Self-register | Closes after the social's date. No token: starts a new group and returns its token once. Valid token: joins that group (+1s). Invalid token: 403 |
+| `GET` | `/socials/:id/registration` | List your own registrations | Token required; returns only `id`, `name`, `waitlistPosition` of the token's group |
+| `DELETE` | `/socials/:socialId/payments/:paymentId` | Remove your own registration | Token required and its group must contain the payment; returns `PublicSocialInfo` only |
 | `GET` | `/drinks/public/:socialId/menu` | View the drink menu | — |
-| `GET` | `/drinks/public/:socialId/orders?attendeeId=` | View one attendee's orders | Filtered to that attendee |
-| `POST` | `/drinks/public/:socialId/orders` | Place a drink order | Attendee must be a non-waitlisted payment on the social; closes after the social's date; `attendeeName` set server-side |
-| `PATCH` | `/drinks/public/:socialId/orders/:orderId` | Cancel your own order | Only `cancelled`, only the order's own `attendeeId` (else 404), only open orders, closes after the social's date |
+| `GET` | `/drinks/public/:socialId/orders` | View your group's orders | Token required; orders of everyone in the group |
+| `POST` | `/drinks/public/:socialId/orders` | Place a drink order | Token required; `attendeeId` must be in the token's group and non-waitlisted; closes after the social's date; `attendeeName` set server-side |
+| `PATCH` | `/drinks/public/:socialId/orders/:orderId` | Cancel your own order | Token required; only `cancelled`, only the group's orders (else 404), only open orders, closes after the social's date |
 
 ### Unprotected Routes
 
@@ -94,6 +96,19 @@ These endpoints are intentionally open. Protection relies on **URL obscurity** �
 | `GET` | `/` | API root |
 | `GET` | `/ping` | Health check |
 | `POST` | `/auth/login`, `/auth/logout` | Authentication |
+
+## Return Links (Registration Tokens)
+
+Design: `docs/plan/registration-tokens.md`. Code: `server/src/utils/registrationToken.ts`, `client/src/utils/returnLink.ts`.
+
+- **Two links.** The signup link `/register/{socialId}` is public and shareable. The private return link `/register/{socialId}#t={token}` manages one person's registrations.
+- **Groups.** Registering without a token creates a group and returns a 256-bit random token once. Names registered with that token (+1s) join the group. The token authorises actions for every payment in its group, and nothing else.
+- **Only the hash is stored.** Each payment in the group stores `registrationTokenHash` (SHA-256); comparison is constant-time. An app-level `preSerialization` hook strips `registrationTokenHash` from every JSON response.
+- **The token stays out of logs.** It lives in the URL fragment, which browsers never send to the server; the page moves it into `localStorage` (per social), strips it from the address bar, and sends it as a header.
+- **Organiser fallback.** For attendees the organiser added or players who lost their link, the organiser issues a new link, which rotates the token for the whole group (old links stop working).
+- **Legacy payments** (created before return links) have no hash, so public actions on them are refused until the organiser issues a link.
+
+A return link is a bearer credential: anyone it's forwarded to can act for that group. The page warns players not to share it.
 
 ## Registration Date Enforcement
 
@@ -125,7 +140,7 @@ Before deploying to production:
 ### What this protects against
 
 - Unauthorised organisers from creating, editing, or deleting social events, payments, attendance and drinks data.
-- Players ordering as someone else's name (names come from the payment record) or changing other players' orders.
+- Players unregistering someone else, ordering on someone else's tab, or seeing or cancelling other players' orders (return-link tokens; names come from the payment record).
 - Late registrations after an event has passed.
 - Automated credential guessing (rate limiting is not implemented; see below).
 
@@ -136,12 +151,12 @@ Before deploying to production:
 - **CORS allows all origins** (`origin: true`). In production, restrict this to your frontend domain.
 - **In-memory token store** means all sessions are invalidated on server restart. For a production deployment with high availability, consider a persistent token store (e.g., Redis).
 - **URL obscurity** is the only protection for public registration links. Anyone who guesses or obtains a valid social event ID can register.
-
-### Known issues
-
-- **Payment IDs are public.** The public social page lists attendee IDs, so anyone with the social link can unregister another attendee or cancel their open drink orders. This is the same URL-obscurity trade-off as registration.
+- **Return links are bearer credentials.** Anyone holding one can act for that registration group until the organiser rotates it. Tokens don't expire, but the date cutoffs end self-service changes once the social has passed.
+- **Attendee names and paid status are public** to anyone with the signup link. Return links protect actions, not visibility.
 
 ### Fixed (2026-12-13)
+
+- Public self-unregister and drink ordering/cancelling were authorised by payment ID alone, and the public social page lists every payment ID, so anyone with the signup link could unregister other players or order on their tab. These now need the player's return-link token.
 
 - `GET /payments` returned payment data for every event without a token; it now requires auth.
 - Public self-unregister returned the full `SocialSummary` (every attendee's amount and paid status); it now returns `PublicSocialInfo`, and also rejects soft-deleted socials.

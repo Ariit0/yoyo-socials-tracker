@@ -27,7 +27,8 @@ client/
 │   ├── api.ts              # API client (fetch wrapper + endpoint functions)
 │   ├── types.ts            # Frontend TypeScript types
 │   ├── utils/
-│   │   └── format.ts       # Currency formatting, rounding, participant parsing
+│   │   ├── format.ts       # Currency formatting, rounding, participant parsing
+│   │   └── returnLink.ts   # Return-link URL building, #t= parsing, per-social token storage
 │   ├── components/
 │   │   ├── SocialForm.tsx       # Create new social session form
 │   │   ├── SocialList.tsx       # Sessions table with expandable detail panels
@@ -129,7 +130,10 @@ The wrapper:
 | `updateSocial(id, payload)` | PATCH | `/socials/:id` |
 | `deleteSocial(id)` | DELETE | `/socials/:id` |
 | `addPayments(socialId, payload)` | POST | `/socials/:id/payments` |
-| `selfRegisterForSocial(socialId, name)` | POST | `/socials/:id/register` |
+| `selfRegisterForSocial(socialId, name, token?)` | POST | `/socials/:id/register` |
+| `getMyRegistration(socialId, token)` | GET | `/socials/:id/registration` |
+| `deletePaymentFromSocial(socialId, paymentId, token)` | DELETE | `/socials/:socialId/payments/:paymentId` |
+| `issueReturnLink(socialId, paymentId)` | POST | `/socials/:socialId/payments/:paymentId/return-link` |
 | `updatePayment(id, payload)` | PATCH | `/payments/:id` |
 | `deletePayment(id)` | DELETE | `/payments/:id` |
 
@@ -165,7 +169,7 @@ App
 | Component | Props | Key Features |
 |---|---|---|
 | `App` | — | Routing, global state, error handling, navigation bar. |
-| `SelfRegisterPage` | `socialId: string \| null` | Public-facing registration; fetches session info, submits name to create a payment. |
+| `SelfRegisterPage` | `socialId: string \| null` | Public-facing registration; fetches session info, submits name to create a payment. Takes the return-link token from `#t=` (or `localStorage`), shows the private link, and lets the visitor add +1s and remove their own registrations. |
 | `OwedSummary` | `socials`, `onTogglePaid`, `showDebtList` | Dashboard widget showing total owed/collected, per-person breakdown, and unpaid count. Hides debt list when `showDebtList` is true (used on `/debt` page). |
 | `SocialForm` | `onCreated` | Full creation form with live cost preview, pricing mode toggle, and multi-attendee support. |
 | `SocialList` | `socials`, `onChanged`, `onTogglePaid` | Table of sessions with expandable detail panels, icon-only action buttons (chevron, trash). |

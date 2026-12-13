@@ -109,9 +109,11 @@ All under `/badminton/drinks`. Full request/response detail: `docs/api/openapi.y
 | organiser | GET | `/socials/:socialId/orders` | All orders |
 | organiser | PATCH | `/socials/:socialId/orders/:orderId` | `{ status }`, subject to transition rules |
 | public | GET | `/public/:socialId/menu` | Excludes soft-deleted |
-| public | GET | `/public/:socialId/orders?attendeeId=` | That attendee's orders only |
-| public | POST | `/public/:socialId/orders` | `{ attendeeId, drinkId, qty, status: 'tab' \| 'unpaid', note? }` |
-| public | PATCH | `/public/:socialId/orders/:orderId` | `{ attendeeId, status: 'cancelled' }` — own orders only |
+| public | GET | `/public/:socialId/orders` | Orders of everyone in the caller's registration group |
+| public | POST | `/public/:socialId/orders` | `{ attendeeId, drinkId, qty, status: 'tab' \| 'unpaid', note? }` — `attendeeId` must be in the caller's group |
+| public | PATCH | `/public/:socialId/orders/:orderId` | `{ status: 'cancelled' }` — the group's own orders only |
+
+The order routes need the player's return-link token in `X-Registration-Token` (403 otherwise); see `docs/plan/registration-tokens.md`. The ordering page should only offer the people in that group ("Ordering for: You / Friend 1 / …").
 
 Every route checks the social exists and isn't soft-deleted (404). Organiser routes use the shared `requireAuth` preHandler.
 
@@ -164,7 +166,7 @@ Anything else returns 409 (including setting the same status). A player cancelli
 - [ ] React Query hooks: `useDrinkCatalog()`, `useSocialDrinkMenu(socialId)`, `useSocialDrinkOrders(socialId)`, `usePublicDrinks(socialId)`
 - [ ] Organisms: `DrinkCard`, `DrinkMenu`, `DrinkOrderList`, `DrinkConfigTable`, `DrinkStats`, `DrinkKindFilter`
 - [ ] Templates: `AdminDrinksView` (catalog + social menu tabs), `PublicDrinkOrderView`
-- [ ] Pages: `AdminDrinksPage` (`/manage/drinks`), `PublicDrinkOrderPage` (`/socials/:socialId/drinks`)
+- [ ] Pages: `AdminDrinksPage` (`/manage/drinks`), `PublicDrinkOrderPage` (`/socials/:socialId/drinks`) — takes the return-link token like `SelfRegisterPage` (`utils/returnLink.ts`) and offers only the token's group as "Ordering for"
 - [ ] React Router v7 + navigation links (social detail → drinks, public page → drinks)
 - [ ] Price formatting by currency (`Intl.NumberFormat` with the currency's minor-unit exponent)
 

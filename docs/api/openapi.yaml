@@ -20,8 +20,31 @@ components:
       scheme: bearer
       bearerFormat: token
       description: In-memory token issued by /auth/login. Cleared on server restart.
+    registrationToken:
+      type: apiKey
+      in: header
+      name: X-Registration-Token
+      description: |
+        A player's return-link token (64 lowercase hex chars), from the register response or an
+        organiser-issued return link (`/register/{socialId}#t={token}`). Authorises actions for
+        every payment in its registration group. See docs/architecture/security.md.
 
   schemas:
+    MyRegistration:
+      type: object
+      required: [id, name, waitlistPosition]
+      properties:
+        id: { type: string, format: uuid, description: Payment ID }
+        name: { type: string }
+        waitlistPosition: { type: integer, nullable: true }
+    ReturnLinkResponse:
+      type: object
+      required: [registrationToken, path]
+      properties:
+        registrationToken: { type: string, pattern: '^[0-9a-f]{64}$' }
+        path:
+          type: string
+          description: '`/register/{socialId}#t={token}`; prefix with the frontend origin.'
     # ── Core types ──────────────────────────────────────────────
 
     Social:
@@ -296,7 +319,7 @@ components:
       type: object
       required: [attendeeId, drinkId, qty, status]
       properties:
-        attendeeId: { type: string, format: uuid, description: Payment.id of a registered, non-waitlisted attendee }
+        attendeeId: { type: string, format: uuid, description: Payment.id of a registered, non-waitlisted attendee in the caller's registration group }
         drinkId: { type: string, format: uuid }
         qty: { type: integer, minimum: 1 }
         status: { type: string, enum: [tab, unpaid], description: Payment mode }
@@ -664,7 +687,13 @@ paths:
   /socials/{id}/register:
     post:
       summary: Register a name for an upcoming social session
+      description: |
+        Without a token, starts a new registration group and returns its `registrationToken`
+        once. With a valid token, the names join that group (+1s) and no token is returned.
       tags: [Socials]
+      security:
+        - {}
+        - registrationToken: []
       parameters:
         - name: id
           in: path
@@ -687,6 +716,15 @@ paths:
                 properties:
                   payment:
                     $ref: '#/components/schemas/Payment'
+                  payments:
+                    type: array
+                    description: Every payment created by this request
+                    items:
+                      $ref: '#/components/schemas/Payment'
+                  registrationToken:
+                    type: string
+                    pattern: '^[0-9a-f]{64}$'
+                    description: Only when a new group was created. Shown once; build the return link from it.
                   social:
                     $ref: '#/components/schemas/PublicSocialInfo'
         '400':
@@ -696,13 +734,86 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Registration closed (event date has passed)
+          description: Registration closed (event date has passed), or an invalid registration token was sent
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
           description: Duplicate name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /socials/{id}/registration:
+    get:
+      summary: Your own registrations (the token's group)
+      tags: [Socials]
+      security:
+        - registrationToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The registration group
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MyRegistration'
+        '403':
+          description: Missing or invalid registration token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social not found (or soft-deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /socials/{socialId}/payments/{paymentId}/return-link:
+    post:
+      summary: Issue or rotate an attendee's return link
+      description: |
+        Gives the attendee's whole registration group a new token, so any previous link stops
+        working. An attendee without a group (organiser-added or legacy) becomes a group of one.
+      tags: [Payments]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: New return link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnLinkResponse'
+        '401':
+          description: Not authenticated
+        '404':
+          description: Social or payment not found
           content:
             application/json:
               schema:
@@ -846,8 +957,10 @@ paths:
   /socials/{socialId}/payments/{paymentId}:
     delete:
       summary: Remove a registration (self-unregister)
-      description: Intentionally public. The self-register page uses it so players can remove their own registration.
+      description: Public, but needs the return-link token of the group the payment belongs to. Payments created before return links can only be removed by the organiser.
       tags: [Payments]
+      security:
+        - registrationToken: []
       parameters:
         - name: socialId
           in: path
@@ -870,6 +983,12 @@ paths:
                   deleted: { type: boolean }
                   social:
                     $ref: '#/components/schemas/PublicSocialInfo'
+        '403':
+          description: Missing or invalid registration token, or the payment is not in the token's group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: Social (or soft-deleted social) or payment not found
           content:
@@ -1339,30 +1458,27 @@ paths:
 
   /drinks/public/{socialId}/orders:
     get:
-      summary: One attendee's own orders (public)
+      summary: Your group's orders (public)
       tags: [Drinks (public)]
+      security:
+        - registrationToken: []
       parameters:
         - name: socialId
           in: path
           required: true
           schema:
             type: string
-        - name: attendeeId
-          in: query
-          required: true
-          schema:
-            type: string
       responses:
         '200':
-          description: Orders for that attendee
+          description: Orders for everyone in the token's registration group
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/DrinkOrder'
-        '400':
-          description: attendeeId is required
+        '403':
+          description: Missing or invalid registration token
           content:
             application/json:
               schema:
@@ -1375,8 +1491,10 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       summary: Place a drink order (public)
-      description: attendeeName is taken from the attendee's payment and any client value is ignored. Same date cutoff as registration (same-day allowed).
+      description: attendeeId must be in the token's registration group. attendeeName is taken from the attendee's payment and any client value is ignored. Same date cutoff as registration (same-day allowed).
       tags: [Drinks (public)]
+      security:
+        - registrationToken: []
       parameters:
         - name: socialId
           in: path
@@ -1403,7 +1521,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Social date has passed, or the attendee is waitlisted
+          description: Missing or invalid registration token, attendee not in the token's group, social date has passed, or the attendee is waitlisted
           content:
             application/json:
               schema:
@@ -1419,6 +1537,8 @@ paths:
     patch:
       summary: Cancel your own order (public)
       tags: [Drinks (public)]
+      security:
+        - registrationToken: []
       parameters:
         - name: socialId
           in: path
@@ -1436,9 +1556,8 @@ paths:
           application/json:
             schema:
               type: object
-              required: [attendeeId, status]
+              required: [status]
               properties:
-                attendeeId: { type: string, format: uuid }
                 status: { type: string, enum: [cancelled] }
       responses:
         '200':
@@ -1448,19 +1567,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/DrinkOrder'
         '400':
-          description: status must be 'cancelled' and attendeeId is required
+          description: status must be 'cancelled'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Social date has passed
+          description: Missing or invalid registration token, or the social date has passed
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: Order not found, or it belongs to another attendee
+          description: Order not found, or it is outside the token's registration group
           content:
             application/json:
               schema:

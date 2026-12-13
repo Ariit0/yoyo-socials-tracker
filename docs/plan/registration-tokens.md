@@ -1,6 +1,6 @@
 # Return Links (Registration Tokens)
 
-**Status:** design agreed 2026-12-13 — not implemented.
+**Status:** implemented 2026-12-13 (`80449b7`, `22c683d`, `6d3c069`, `cb1688c`, `55fa257`, `217a2cf`). The drinks ordering page (client) will use it when built. Current behaviour is summarised in `docs/architecture/security.md`.
 
 ## Problem
 
@@ -72,7 +72,7 @@ The drinks page (`/socials/:socialId/drinks#t=…`, or the return link from `loc
 
 ```
 POST /socials/:socialId/payments/:paymentId/return-link   (requireAuth)
-→ { registrationToken, link: "https://socials.ariito.com/register/{socialId}#t=…" }
+→ { registrationToken, path: "/register/{socialId}#t=…" }   // the client prefixes its own origin
 ```
 
 - If the payment is in a group, the **whole group** gets the new hash (the group stays together and the old link stops working).
@@ -120,7 +120,7 @@ All 403s use `{ error: 'Invalid registration token' }`. Date cutoffs, the waitli
 |---|---|
 | `client/src/api.ts` | `selfRegisterForSocial(socialId, name, token?)`; new `getMyRegistration(socialId, token)`; `deletePaymentFromSocial(…, token)`; drinks public calls take the token; organiser `issueReturnLink(socialId, paymentId)` |
 | `client/src/types.ts` | Register response gains `registrationToken` and `payments` |
-| `client/src/pages/SelfRegisterPage.tsx` | Read `#t=`; show the return-link panel after registering; "Your registrations" view; store the return link under `selfRegister_returnLink_{socialId}` (replacing `selfRegister_paymentIds_{socialId}`) |
+| `client/src/pages/SelfRegisterPage.tsx` | Read `#t=`; show the return-link panel after registering; "Your registrations" view; store the token under `selfRegister_returnToken_{socialId}` (the old `selfRegister_paymentIds_{socialId}` key is deleted on load) |
 | Organiser attendee list | "Copy return link" action |
 | Future `PublicDrinkOrderPage` | "Ordering for" picker limited to the token's group |
 
@@ -130,7 +130,7 @@ Atomic Design rules apply: the template gets the return link and the group as pr
 
 1. Server and client ship together (the register response and the public routes change shape).
 2. On deploy, every existing payment is legacy: its players can't unregister themselves or order drinks until the organiser issues a return link. Socials whose date has passed are unaffected (cutoffs already apply).
-3. Update security.md (route matrix; remove the "payment IDs are public" known issue), openapi.yaml, the drinks plan, and AGENTS.md.
+3. Docs updated: security.md, openapi.yaml, backend/frontend architecture, BACKEND_STANDARDS, the drinks plan and AGENTS.md.
 
 ## Security Notes
 

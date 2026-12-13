@@ -41,7 +41,8 @@ server/
 │       ├── costCalculator.ts     # Cost splitting, charge calculation, summaries
 │       ├── currency.ts           # Currency defaults and validation (drinks)
 │       ├── date.ts               # getTodayInTimezone (registration/ordering cutoff)
-│       └── drinkOrderStatus.ts   # Drink order status transition rules
+│       ├── drinkOrderStatus.ts   # Drink order status transition rules
+│       └── registrationToken.ts  # Return-link tokens: generate, hash, find group, strip from responses
 └── package.json
 
 data/                         # Project root — local dev data (gitignored)
@@ -86,8 +87,12 @@ All routes are prefixed with `/badminton`. Full spec: [`docs/api/openapi.yaml`](
 | `PATCH` | `/socials/:id` | ✓ | Update details, or soft-delete/restore via `deletedUTC`. |
 | `POST` | `/socials/:id/payments` | ✓ | Add attendees. |
 | `GET` | `/socials/:id/public` | — | Public info (no amounts). |
-| `POST` | `/socials/:id/register` | — | Self-registration (creates payments; closes after the social's date). |
-| `DELETE` | `/socials/:socialId/payments/:paymentId` | — | Self-unregister. Intentionally public; returns `PublicSocialInfo`. |
+| `POST` | `/socials/:id/register` | token* | Self-registration (creates payments; closes after the social's date). Issues a return-link token, or joins the group of the token sent. |
+| `GET` | `/socials/:id/registration` | token | The token's registration group. |
+| `DELETE` | `/socials/:socialId/payments/:paymentId` | token | Self-unregister; the token's group must contain the payment. Returns `PublicSocialInfo`. |
+| `POST` | `/socials/:socialId/payments/:paymentId/return-link` | ✓ | Issue or rotate an attendee's return link. |
+
+*token* = the player's return-link token in `X-Registration-Token` (`utils/registrationToken.ts`); *token\** = optional. See `docs/architecture/security.md`.
 
 ### Payments (`/payments`) and attendance (`/attendances`)
 

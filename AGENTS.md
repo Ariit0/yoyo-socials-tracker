@@ -81,7 +81,7 @@ Deep docs: `docs/architecture/backend-architecture.md`, `docs/standards/BACKEND_
 
 All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
-Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`.
+Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `/socials/:id/registration`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. Public routes that act on a player need their return-link token in `X-Registration-Token`. Design: `docs/plan/registration-tokens.md`.
 
 Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`.
 
@@ -255,8 +255,8 @@ Deep docs: `docs/architecture/security.md`, `docs/aws-security.md`
 
 Key points:
 - Organiser auth: username/password → bearer token (24h sliding window, `requireAuth` preHandler)
-- Public registration: URL obscurity only (social ID in URL)
+- Public registration: URL obscurity (social ID in URL); acting on a registration (unregister, +1s, drink orders) needs the player's private return link `/register/{id}#t=token`
 - No rate limiting on login endpoint
 - CORS allows all origins (`origin: true`) — restrict in production
-- Public routes rely on URL obscurity; attendee (payment) IDs are visible on the public social page — see known issues in `docs/architecture/security.md`
+- `registrationTokenHash` is server-only: a `preSerialization` hook strips it from every response — never add it to client types
 - Money: drinks use integer minor units + ISO 4217 `currency`; court/payment money is still float AUD (migration is a tracked follow-up)

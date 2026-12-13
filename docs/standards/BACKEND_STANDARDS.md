@@ -131,7 +131,8 @@ A cast tells the compiler to stop checking, so it hides exactly the bugs types a
 ### Auth
 
 - All admin routes require a bearer token via `preHandler: requireAuth`.
-- Public routes (`/:id/public`, `/:id/register`) are unauthenticated.
+- Public routes (`/:id/public`, `/:id/register`, `/drinks/public/*`, …) need no organiser login.
+- A public route that acts on a particular player must check their return-link token with `findTokenGroup` (`utils/registrationToken.ts`) and return 403 `Invalid registration token` otherwise — never trust a payment ID alone, since the public page lists them.
 - Auth is in-memory (Map) — server restart invalidates all sessions.
 
 ### Naming
