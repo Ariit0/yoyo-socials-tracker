@@ -24,7 +24,7 @@ const ORGANISER_TRANSITIONS: Record<DrinkOrderStatus, readonly DrinkOrderStatus[
   tab: [DrinkOrderStatus.paid, DrinkOrderStatus.cancelled],
   unpaid: [DrinkOrderStatus.paid, DrinkOrderStatus.cancelled],
   paid: [DrinkOrderStatus.refunded, DrinkOrderStatus.tab, DrinkOrderStatus.unpaid], // refund, or un-mark paid
-  cancelled: [DrinkOrderStatus.unpaid], // undo a cancellation
+  cancelled: [DrinkOrderStatus.unpaid, DrinkOrderStatus.tab], // undo a cancellation, back to its payment mode
   refunded: [],
 };
 

@@ -230,7 +230,7 @@ components:
       enum: [tab, unpaid, paid, refunded, cancelled]
       description: |
         Orders are placed as `tab` (card, charged with court share later) or `unpaid` (pay in person).
-        Organiser transitions: tab/unpaid → paid or cancelled; paid → refunded, or back to tab/unpaid (un-mark paid); cancelled → unpaid.
+        Organiser transitions: tab/unpaid → paid or cancelled; paid → refunded, or back to tab/unpaid (un-mark paid); cancelled → unpaid or tab (undo).
         Players may cancel their own tab/unpaid orders until the social's date passes.
         Any other transition returns 409.
 
