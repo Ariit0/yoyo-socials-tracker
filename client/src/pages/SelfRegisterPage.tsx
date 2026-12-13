@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial, getMyRegistration } from '../api';
 import { setError } from '../contexts/ErrorStore';
-import { DrinkOrder, PublicSocialInfo } from '../types';
+import { DrinkOrder, MyRegistration, Payment, PublicSocialInfo } from '../types';
+import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
+import { buildBreakdown, canCombine } from '../utils/costBreakdown';
 import { usePublicDrinks } from '../hooks/useDrinks';
 import PublicDrinkOrder, { OrderingPerson, PublicOrderValues } from '../components/organisms/PublicDrinkOrder';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
@@ -28,6 +30,10 @@ function takeInitialToken(socialId: string | null): { token: string | null; from
   return { token: loadStoredToken(socialId), fromUrl: false };
 }
 
+function toMyRegistration(p: Payment): MyRegistration {
+  return { id: p.id, name: p.participantName, waitlistPosition: p.waitlistPosition ?? null, amount: p.amount, paid: p.paid };
+}
+
 const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [social, setSocial] = useState<PublicSocialInfo | null>(null);
   const [loading, setLoading] = useState(Boolean(socialId));
@@ -37,7 +43,9 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [myPaymentIds, setMyPaymentIds] = useState<string[]>([]);
+  // The visitor's own registration group (with their court-share amounts), from the return link.
+  const [mine, setMine] = useState<MyRegistration[]>([]);
+  const myPaymentIds = mine.map((r) => r.id);
   const [returnLinkCopied, setReturnLinkCopied] = useState(false);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const drinks = usePublicDrinks(socialId ?? '', token);
@@ -88,7 +96,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
 
   // Resolve which registrations this visitor manages, from their return link or this device.
   useEffect(() => {
-    setMyPaymentIds([]);
+    setMine([]);
     setToken(null);
     if (initialTokenRef.current?.socialId !== socialId) {
       initialTokenRef.current = { socialId, ...takeInitialToken(socialId) };
@@ -101,7 +109,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       .then((result) => {
         if (cancelled) return;
         saveToken(initial.token);
-        setMyPaymentIds(result.payments.map((p) => p.id));
+        setMine(result.payments);
       })
       .catch(() => {
         if (cancelled) return;
@@ -154,7 +162,9 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
         setName('');
         setRegisteredMessage(`You're registered, ${result.payment.participantName}!`);
         if (result.registrationToken) saveToken(result.registrationToken);
-        setMyPaymentIds((ids) => [...ids, ...result.payments.map((p) => p.id)]);
+        setMine((prev) => [...prev, ...result.payments.map(toMyRegistration)]);
+        // Shares can change for everyone (distributed pricing, waitlist), so reload the group.
+        void refreshMine(result.registrationToken ?? token);
 
         if (regName !== trimmed) {
           setError(`"${trimmed}" was already registered — added as "${regName}"`);
@@ -172,7 +182,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           if (message === 'Invalid registration token') {
             // The stored link was rotated; forget it so the next attempt starts a new group.
             saveToken(null);
-            setMyPaymentIds([]);
+            setMine([]);
             setError('Your return link is no longer valid. Please register again.');
             return;
           }
@@ -200,15 +210,26 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     try {
       const result = await deletePaymentFromSocial(socialId, paymentId, token);
       setSocial(result.social);
-      const remaining = myPaymentIds.filter((id) => id !== paymentId);
-      setMyPaymentIds(remaining);
+      const remaining = mine.filter((r) => r.id !== paymentId);
+      setMine(remaining);
       // The token only lives on the group's payments: once all are gone it is worthless.
       if (remaining.length === 0) saveToken(null);
+      else void refreshMine(token);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to remove entry';
       setError(message);
     } finally {
       setRemovingId(null);
+    }
+  };
+
+  /** Reload the visitor's group (amounts, waitlist) after a change. Failures keep the current list. */
+  const refreshMine = async (withToken: string | null) => {
+    if (!socialId || !withToken) return;
+    try {
+      setMine((await getMyRegistration(socialId, withToken)).payments);
+    } catch {
+      // Keep what we have; the next page load will resolve it.
     }
   };
 
@@ -270,6 +291,27 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     .filter((a) => myPaymentIds.includes(a.id))
     .map((a) => ({ id: a.id, name: a.name, waitlisted: a.waitlistPosition != null }));
 
+  // Social cost and drinks for the visitor's group (paid separately, possibly to different people).
+  const breakdown = buildBreakdown(
+    mine.map((r) => ({ id: r.id, name: r.name, amount: r.amount, paid: r.paid, waitlisted: r.waitlistPosition != null })),
+    drinks.orders,
+    social.currency
+  );
+  const costsSection =
+    mine.length > 0 ? (
+      <Box style={{ marginBottom: '1rem' }}>
+        <Typography variant="h3" spacing="xs" style={{ fontSize: '1rem' }}>
+          Your costs
+        </Typography>
+        <AttendeeCostBreakdown
+          rows={breakdown.rows}
+          totals={breakdown.totals}
+          currency={social.currency}
+          combined={canCombine(social.currency)}
+        />
+      </Box>
+    ) : null;
+
   // Shown once the social has a menu (or the visitor already has orders).
   const drinksSection =
     drinks.menu.length > 0 || drinks.orders.length > 0 ? (
@@ -289,6 +331,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   return (
     <SelfRegisterView
       drinksSection={drinksSection}
+      costsSection={costsSection}
       social={social}
       loading={loading}
       name={name}

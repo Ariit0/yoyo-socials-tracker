@@ -19,6 +19,8 @@ interface SelfRegisterViewProps {
   returnLinkCopied: boolean;
   /** Slot for the drinks menu and ordering (rendered at the bottom of the card). */
   drinksSection?: React.ReactNode;
+  /** Slot for the visitor's own cost breakdown (below their private link). */
+  costsSection?: React.ReactNode;
   onNameChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onRemove: (paymentId: string, attendeeName: string) => void;
@@ -96,6 +98,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   returnLink,
   returnLinkCopied,
   drinksSection,
+  costsSection,
   onNameChange,
   onSubmit,
   onRemove,
@@ -156,6 +159,8 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
         {returnLink && (
           <ReturnLinkPanel link={returnLink} copied={returnLinkCopied} onCopy={onCopyReturnLink} />
         )}
+
+        {costsSection}
 
         {isRegistrationClosed ? (
           <div className="error-banner" style={{ marginBottom: '1rem', textAlign: 'center' }}>
