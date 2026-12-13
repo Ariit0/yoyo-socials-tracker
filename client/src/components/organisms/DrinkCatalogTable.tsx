@@ -29,48 +29,54 @@ const DrinkCatalogTable: React.FC<DrinkCatalogTableProps> = ({ drinks, onUpdate,
 
   return (
     <Box>
-      {sortDrinks(drinks).map((drink) => (
-        <Box
-          key={drink.id}
-          style={{ padding: '0.6rem 0', borderBottom: `1px solid ${color.borderSecondary}` }}
-        >
-          {editingId === drink.id ? (
-            <DrinkForm
-              idPrefix={`edit-${drink.id}`}
-              currency={drink.currency}
-              currencyEditable
-              initial={drink}
-              submitLabel="Save"
-              busy={savingId === drink.id}
-              onCancel={() => setEditingId(null)}
-              onSubmit={async (values) => {
-                setSavingId(drink.id);
-                const ok = await onUpdate(drink, values);
-                setSavingId(null);
-                if (ok) setEditingId(null);
-                return ok;
-              }}
-            />
-          ) : (
-            <Box style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <Typography variant="span" style={{ fontWeight: 600, flex: '1 1 10rem' }}>
-                {drink.name}
-              </Typography>
-              <Badge variant={drink.kind === 'topping' ? 'warning' : 'info'}>
-                {drink.kind === 'topping' ? 'Topping' : 'Drink'}
-              </Badge>
-              <Typography variant="span" style={{ minWidth: '5rem', textAlign: 'right' }}>
-                {formatMinor(drink.priceMinor, drink.currency)}
-              </Typography>
-              <Button variant="icon" title="Edit" onClick={() => setEditingId(drink.id)}>
-                <Typography variant="span" className="material-symbols-outlined">edit</Typography>
-              </Button>
-              <Button variant="iconDanger" title="Remove" onClick={() => onRemove(drink)}>
-                <Typography variant="span" className="material-symbols-outlined">delete</Typography>
-              </Button>
-            </Box>
+      {sortDrinks(drinks).map((drink, i, sorted) => (
+        <React.Fragment key={drink.id}>
+          {(i === 0 || sorted[i - 1].kind !== drink.kind) && (
+            <Typography variant="h4" spacing="xs" style={{ fontSize: '0.9rem', color: color.textSecondary, marginTop: i === 0 ? 0 : '1rem' }}>
+              {drink.kind === 'topping' ? 'Toppings — add-ons to a drink' : 'Drinks'}
+            </Typography>
           )}
-        </Box>
+          <Box
+            style={{ padding: '0.6rem 0', borderBottom: `1px solid ${color.borderSecondary}` }}
+          >
+            {editingId === drink.id ? (
+              <DrinkForm
+                idPrefix={`edit-${drink.id}`}
+                currency={drink.currency}
+                currencyEditable
+                initial={drink}
+                submitLabel="Save"
+                busy={savingId === drink.id}
+                onCancel={() => setEditingId(null)}
+                onSubmit={async (values) => {
+                  setSavingId(drink.id);
+                  const ok = await onUpdate(drink, values);
+                  setSavingId(null);
+                  if (ok) setEditingId(null);
+                  return ok;
+                }}
+              />
+            ) : (
+              <Box style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <Typography variant="span" style={{ fontWeight: 600, flex: '1 1 10rem' }}>
+                  {drink.name}
+                </Typography>
+                <Badge variant={drink.kind === 'topping' ? 'warning' : 'info'}>
+                  {drink.kind === 'topping' ? 'Topping' : 'Drink'}
+                </Badge>
+                <Typography variant="span" style={{ minWidth: '5rem', textAlign: 'right' }}>
+                  {formatMinor(drink.priceMinor, drink.currency)}
+                </Typography>
+                <Button variant="icon" title="Edit" onClick={() => setEditingId(drink.id)}>
+                  <Typography variant="span" className="material-symbols-outlined">edit</Typography>
+                </Button>
+                <Button variant="iconDanger" title="Remove" onClick={() => onRemove(drink)}>
+                  <Typography variant="span" className="material-symbols-outlined">delete</Typography>
+                </Button>
+              </Box>
+            )}
+          </Box>
+        </React.Fragment>
       ))}
     </Box>
   );

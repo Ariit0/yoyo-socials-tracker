@@ -61,9 +61,9 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
   const otherCurrencyCount = catalog.filter((d) => d.currency !== currency).length;
 
   return (
-    <Box style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: `1px solid ${color.borderSecondary}` }}>
+    <Box>
       <Typography variant="h3" spacing="xs" style={{ fontSize: '1.05rem' }}>
-        Drinks menu ({menu.length})
+        Menu ({menu.length})
       </Typography>
       <Typography spacing="sm" style={muted}>
         Prices in {currency}. Players order from this menu with their private link.
@@ -74,44 +74,55 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
       ) : menu.length === 0 ? (
         <Typography style={muted}>No drinks on this social's menu yet.</Typography>
       ) : (
-        <Box>
-          {sortDrinks(menu).map((drink) => (
-            <Box key={drink.id} style={{ padding: '0.45rem 0', borderBottom: `1px solid ${color.borderSecondary}` }}>
-              {editingId === drink.id ? (
-                <DrinkForm
-                  idPrefix={`menu-${drink.id}`}
-                  currency={currency}
-                  initial={drink}
-                  submitLabel="Save"
-                  busy={busy}
-                  onCancel={() => setEditingId(null)}
-                  onSubmit={async (values) => {
-                    const ok = await onUpdate(drink, values);
-                    if (ok) setEditingId(null);
-                    return ok;
-                  }}
-                />
-              ) : (
-                <Box style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <Typography variant="span" style={{ fontWeight: 600, flex: '1 1 10rem' }}>
-                    {drink.name}
-                  </Typography>
-                  {drink.catalogDrinkId === null && <Badge variant="info">Custom</Badge>}
-                  {drink.kind === 'topping' && <Badge variant="warning">Topping</Badge>}
-                  <Typography variant="span" style={{ minWidth: '4.5rem', textAlign: 'right' }}>
-                    {formatMinor(drink.priceMinor, drink.currency)}
-                  </Typography>
-                  <Button variant="icon" title="Edit" onClick={() => setEditingId(drink.id)} disabled={busy}>
-                    <Typography variant="span" className="material-symbols-outlined">edit</Typography>
-                  </Button>
-                  <Button variant="iconDanger" title="Remove from menu" onClick={() => onRemove(drink)} disabled={busy}>
-                    <Typography variant="span" className="material-symbols-outlined">delete</Typography>
-                  </Button>
-                </Box>
+        (['drink', 'topping'] as const).map((kind) => {
+          const items = sortDrinks(menu.filter((d) => d.kind === kind));
+          return (
+            <Box key={kind} style={{ marginBottom: '0.75rem' }}>
+              <Typography variant="h4" spacing="xs" style={{ fontSize: '0.9rem', color: color.textSecondary }}>
+                {kind === 'drink' ? `Drinks (${items.length})` : `Toppings — add-ons to a drink (${items.length})`}
+              </Typography>
+              {items.length === 0 && (
+                <Typography style={muted}>{kind === 'drink' ? 'No drinks yet.' : 'No toppings yet.'}</Typography>
               )}
+              {items.map((drink) => (
+                <Box key={drink.id} style={{ padding: '0.45rem 0', borderBottom: `1px solid ${color.borderSecondary}` }}>
+                  {editingId === drink.id ? (
+                    <DrinkForm
+                      idPrefix={`menu-${drink.id}`}
+                      currency={currency}
+                      initial={drink}
+                      submitLabel="Save"
+                      busy={busy}
+                      onCancel={() => setEditingId(null)}
+                      onSubmit={async (values) => {
+                        const ok = await onUpdate(drink, values);
+                        if (ok) setEditingId(null);
+                        return ok;
+                      }}
+                    />
+                  ) : (
+                    <Box style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      <Typography variant="span" style={{ fontWeight: 600, flex: '1 1 10rem' }}>
+                        {drink.name}
+                      </Typography>
+                      {drink.catalogDrinkId === null && <Badge variant="info">Custom</Badge>}
+                      <Typography variant="span" style={{ minWidth: '4.5rem', textAlign: 'right' }}>
+                        {kind === 'topping' ? '+' : ''}
+                        {formatMinor(drink.priceMinor, drink.currency)}
+                      </Typography>
+                      <Button variant="icon" title="Edit" onClick={() => setEditingId(drink.id)} disabled={busy}>
+                        <Typography variant="span" className="material-symbols-outlined">edit</Typography>
+                      </Button>
+                      <Button variant="iconDanger" title="Remove from menu" onClick={() => onRemove(drink)} disabled={busy}>
+                        <Typography variant="span" className="material-symbols-outlined">delete</Typography>
+                      </Button>
+                    </Box>
+                  )}
+                </Box>
+              ))}
             </Box>
-          ))}
-        </Box>
+          );
+        })
       )}
 
       <Typography variant="h4" spacing="xs" style={sectionTitle}>Add from catalog</Typography>
@@ -131,7 +142,7 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
               disabled={busy}
               onClick={() => onAddFromCatalog(drink.id)}
             >
-              + {drink.name} · {formatMinor(drink.priceMinor, drink.currency)}
+              + {drink.name}{drink.kind === 'topping' ? ' (topping)' : ''} · {formatMinor(drink.priceMinor, drink.currency)}
             </Button>
           ))}
         </Box>
