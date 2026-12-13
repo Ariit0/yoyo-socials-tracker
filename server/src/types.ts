@@ -21,7 +21,8 @@ export type DrinkKind = 'drink' | 'topping';
 export interface CatalogDrink {
   id: string;
   name: string;
-  priceCents: number; // base price in integer cents
+  priceMinor: number; // base price in integer minor units of `currency` (650 = $6.50 AUD)
+  currency: string; // ISO 4217 code, e.g. 'AUD'
   kind: DrinkKind;
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
@@ -34,7 +35,8 @@ export interface SocialDrink {
   socialId: string;
   catalogDrinkId: string | null; // catalog drink it was copied from; null = custom one-off drink
   name: string; // snapshot of the catalog name, or a custom name
-  priceCents: number; // price snapshot in integer cents, frozen at assignment
+  priceMinor: number; // price snapshot in integer minor units, frozen at assignment
+  currency: string; // ISO 4217 code — always the social's currency
   kind: DrinkKind;
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
@@ -49,7 +51,8 @@ export interface DrinkOrder {
   attendeeName: string; // snapshot of Payment.participantName at order time
   drinkId: string; // references SocialDrink.id
   qty: number; // positive integer
-  unitCents: number; // price snapshot in integer cents at order time
+  unitPriceMinor: number; // price snapshot in integer minor units at order time
+  currency: string; // ISO 4217 code — snapshot of the drink's currency
   status: DrinkOrderStatus;
   note?: string; // e.g. "less sugar"
   createdUTC: string; // ISO 8601 — set once at creation
@@ -74,6 +77,7 @@ export interface Social {
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
   deletedUTC?: string | null; // ISO 8601 — set on soft delete
+  currency?: string; // ISO 4217 code for drink prices; missing = 'AUD' (see utils/currency.ts)
 }
 
 export interface Attendance {

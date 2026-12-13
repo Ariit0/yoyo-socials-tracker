@@ -11,6 +11,7 @@ import {
   updateDrinkOrders,
 } from '../store/index.js';
 import { CatalogDrink, DrinkKind, DrinkOrder, DrinkOrderStatus, Social, SocialDrink } from '../types.js';
+import { DEFAULT_CURRENCY, isCurrencyCode, isValidMinorAmount, socialCurrency } from '../utils/currency.js';
 import { getTodayInTimezone } from '../utils/date.js';
 import {
   canOrganiserTransition,
@@ -26,23 +27,32 @@ import { requireAuth } from './auth.js';
 
 interface CreateCatalogDrinkBody {
   name: string;
-  priceCents: number;
+  priceMinor: number; // integer minor units of `currency`
+  currency?: string; // ISO 4217; defaults to AUD
   kind?: DrinkKind;
 }
 
 /** Shared by catalog and menu PATCH. `deletedUTC` (any string) soft-deletes; `null` restores. */
 interface UpdateDrinkBody {
   name?: string;
-  priceCents?: number;
+  priceMinor?: number;
   kind?: DrinkKind;
   deletedUTC?: string | null;
 }
 
-/** Either `catalogDrinkId` (copies name/price/kind from the catalog) or a custom `name` + `priceCents`. */
+/** Catalog drinks may also change currency; menu drinks always use the social's. */
+interface UpdateCatalogDrinkBody extends UpdateDrinkBody {
+  currency?: string;
+}
+
+/**
+ * Either `catalogDrinkId` (copies name/price/kind from the catalog; its currency must match the
+ * social's) or a custom `name` + `priceMinor`, priced in the social's currency.
+ */
 interface CreateMenuDrinkBody {
   catalogDrinkId?: string;
   name?: string;
-  priceCents?: number;
+  priceMinor?: number;
   kind?: DrinkKind;
 }
 
@@ -79,10 +89,6 @@ type SocialParams = { Params: { socialId: string } };
 const DRINK_KINDS: readonly DrinkKind[] = ['drink', 'topping'];
 const MAX_NOTE_LENGTH = 200;
 
-function isValidPrice(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
-}
-
 function isValidKind(value: unknown): value is DrinkKind {
   return DRINK_KINDS.some((kind) => kind === value);
 }
@@ -92,8 +98,8 @@ function validateDrinkUpdate(body: UpdateDrinkBody): string | null {
   if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim())) {
     return 'name must be a non-empty string';
   }
-  if (body.priceCents !== undefined && !isValidPrice(body.priceCents)) {
-    return 'priceCents must be a non-negative integer';
+  if (body.priceMinor !== undefined && !isValidMinorAmount(body.priceMinor)) {
+    return 'priceMinor must be a non-negative integer';
   }
   if (body.kind !== undefined && !isValidKind(body.kind)) {
     return "kind must be 'drink' or 'topping'";
@@ -108,7 +114,7 @@ function validateDrinkUpdate(body: UpdateDrinkBody): string | null {
 function applyDrinkUpdate(drink: CatalogDrink | SocialDrink, body: UpdateDrinkBody): void {
   const now = new Date().toISOString();
   if (body.name !== undefined) drink.name = body.name.trim();
-  if (body.priceCents !== undefined) drink.priceCents = body.priceCents;
+  if (body.priceMinor !== undefined) drink.priceMinor = body.priceMinor;
   if (body.kind !== undefined) drink.kind = body.kind;
   if ('deletedUTC' in body) drink.deletedUTC = body.deletedUTC === null ? null : now;
   drink.updatedUTC = now;
@@ -143,12 +149,15 @@ export default async function drinksPlugin(f: FastifyInstance) {
   });
 
   f.post<{ Body: CreateCatalogDrinkBody }>('/catalog', organiser, async (request, reply) => {
-    const { name, priceCents, kind } = request.body ?? {};
+    const { name, priceMinor, currency, kind } = request.body ?? {};
     if (typeof name !== 'string' || !name.trim()) {
       return reply.code(400).send({ error: 'name is required' });
     }
-    if (!isValidPrice(priceCents)) {
-      return reply.code(400).send({ error: 'priceCents must be a non-negative integer' });
+    if (!isValidMinorAmount(priceMinor)) {
+      return reply.code(400).send({ error: 'priceMinor must be a non-negative integer' });
+    }
+    if (currency !== undefined && !isCurrencyCode(currency)) {
+      return reply.code(400).send({ error: 'currency must be an ISO 4217 code, e.g. AUD' });
     }
     if (kind !== undefined && !isValidKind(kind)) {
       return reply.code(400).send({ error: "kind must be 'drink' or 'topping'" });
@@ -158,7 +167,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
     const drink: CatalogDrink = {
       id: uuidv4(),
       name: name.trim(),
-      priceCents,
+      priceMinor,
+      currency: currency ?? DEFAULT_CURRENCY,
       kind: kind ?? 'drink',
       createdUTC: now,
       updatedUTC: now,
@@ -170,19 +180,23 @@ export default async function drinksPlugin(f: FastifyInstance) {
     return reply.code(201).send(drink);
   });
 
-  f.patch<{ Params: { id: string }; Body: UpdateDrinkBody }>(
+  f.patch<{ Params: { id: string }; Body: UpdateCatalogDrinkBody }>(
     '/catalog/:id',
     organiser,
     async (request, reply) => {
       const body = request.body ?? {};
       const error = validateDrinkUpdate(body);
       if (error) return reply.code(400).send({ error });
+      if (body.currency !== undefined && !isCurrencyCode(body.currency)) {
+        return reply.code(400).send({ error: 'currency must be an ISO 4217 code, e.g. AUD' });
+      }
 
       const updated = await updateCatalogDrinks((drinks) => {
         const drink = drinks.find((d) => d.id === request.params.id);
         // Deleted drinks can only be restored, not edited.
         if (!drink || (drink.deletedUTC && body.deletedUTC !== null)) return null;
         applyDrinkUpdate(drink, body);
+        if (body.currency !== undefined) drink.currency = body.currency;
         return drink;
       });
 
@@ -205,27 +219,35 @@ export default async function drinksPlugin(f: FastifyInstance) {
       const { socialId } = request.params;
       const body = request.body ?? {};
       const now = new Date().toISOString();
+      const social = await findSocial(socialId);
+      if (!social) return reply.code(404).send({ error: 'Social not found' });
+      const currency = socialCurrency(social);
 
-      let fields: Pick<SocialDrink, 'catalogDrinkId' | 'name' | 'priceCents' | 'kind'>;
+      let fields: Pick<SocialDrink, 'catalogDrinkId' | 'name' | 'priceMinor' | 'kind'>;
       if (body.catalogDrinkId) {
         const catalog = await readCatalogDrinks();
         const source = catalog.find((d) => d.id === body.catalogDrinkId && !d.deletedUTC);
         if (!source) return reply.code(404).send({ error: 'Catalog drink not found' });
-        fields = { catalogDrinkId: source.id, name: source.name, priceCents: source.priceCents, kind: source.kind };
+        if (source.currency !== currency) {
+          return reply.code(409).send({
+            error: `Catalog drink is priced in ${source.currency} but this social uses ${currency}`,
+          });
+        }
+        fields = { catalogDrinkId: source.id, name: source.name, priceMinor: source.priceMinor, kind: source.kind };
       } else {
         if (typeof body.name !== 'string' || !body.name.trim()) {
           return reply.code(400).send({ error: 'name is required for a custom drink' });
         }
-        if (!isValidPrice(body.priceCents)) {
-          return reply.code(400).send({ error: 'priceCents must be a non-negative integer' });
+        if (!isValidMinorAmount(body.priceMinor)) {
+          return reply.code(400).send({ error: 'priceMinor must be a non-negative integer' });
         }
         if (body.kind !== undefined && !isValidKind(body.kind)) {
           return reply.code(400).send({ error: "kind must be 'drink' or 'topping'" });
         }
-        fields = { catalogDrinkId: null, name: body.name.trim(), priceCents: body.priceCents, kind: body.kind ?? 'drink' };
+        fields = { catalogDrinkId: null, name: body.name.trim(), priceMinor: body.priceMinor, kind: body.kind ?? 'drink' };
       }
 
-      const drink: SocialDrink = { id: uuidv4(), socialId, ...fields, createdUTC: now, updatedUTC: now };
+      const drink: SocialDrink = { id: uuidv4(), socialId, ...fields, currency, createdUTC: now, updatedUTC: now };
       await updateDrinkMenu(socialId, (menu) => {
         menu.push(drink);
       });
@@ -269,8 +291,13 @@ export default async function drinksPlugin(f: FastifyInstance) {
       if (fromSocialId === socialId) {
         return reply.code(400).send({ error: 'Cannot copy a menu onto itself' });
       }
-      if (!(await socialExists(fromSocialId))) {
-        return reply.code(404).send({ error: 'Source social not found' });
+      const [target, sourceSocial] = await Promise.all([findSocial(socialId), findSocial(fromSocialId)]);
+      if (!target) return reply.code(404).send({ error: 'Social not found' });
+      if (!sourceSocial) return reply.code(404).send({ error: 'Source social not found' });
+      if (socialCurrency(sourceSocial) !== socialCurrency(target)) {
+        return reply.code(409).send({
+          error: `Source social uses ${socialCurrency(sourceSocial)} but this social uses ${socialCurrency(target)}`,
+        });
       }
 
       const source = (await readDrinkMenu(fromSocialId)).filter((d) => !d.deletedUTC);
@@ -289,7 +316,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
           socialId,
           catalogDrinkId: d.catalogDrinkId,
           name: d.name,
-          priceCents: d.priceCents,
+          priceMinor: d.priceMinor,
+          currency: d.currency,
           kind: d.kind,
           createdUTC: now,
           updatedUTC: now,
@@ -418,7 +446,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
       attendeeName: attendee.participantName, // from the server, never the client
       drinkId: drink.id,
       qty,
-      unitCents: drink.priceCents,
+      unitPriceMinor: drink.priceMinor,
+      currency: drink.currency,
       status,
       ...(trimmedNote ? { note: trimmedNote } : {}),
       createdUTC: now,

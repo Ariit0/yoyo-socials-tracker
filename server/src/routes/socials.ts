@@ -1,6 +1,14 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { readStore, updateStore, updatePayments, readAttendances, updateAttendances } from '../store/index.js';
+import {
+  readStore,
+  updateStore,
+  updatePayments,
+  readAttendances,
+  updateAttendances,
+  readDrinkMenu,
+  readDrinkOrders,
+} from '../store/index.js';
 import { Payment, PricingMode, Social, SocialSummary } from '../types.js';
 import {
   buildSocialSummary,
@@ -10,6 +18,7 @@ import {
   roundCurrency,
   syncUnpaidDistributedPayments,
 } from '../utils/costCalculator.js';
+import { DEFAULT_CURRENCY, isCurrencyCode, socialCurrency } from '../utils/currency.js';
 import { getTodayInTimezone } from '../utils/date.js';
 import { requireAuth } from './auth.js';
 
@@ -27,6 +36,7 @@ interface CreateSocialBody {
   pricingMode?: PricingMode;
   fixedPrice?: number;
   headcountLimit?: number;
+  currency?: string; // ISO 4217; defaults to AUD
   participantNames?: string[];
 }
 
@@ -56,6 +66,7 @@ export interface PublicSocialInfo {
   timezone?: string;
   note?: string;
   headcountLimit?: number;
+  currency: string; // ISO 4217 — for formatting drink prices
   durationHours: number;
   participants: number;
   attendees: Array<{ id: string; name: string; paid: boolean; waitlistPosition?: number | null }>;
@@ -97,6 +108,7 @@ function toPublicSocialInfo(summary: SocialSummary): PublicSocialInfo {
     timezone: summary.timezone,
     note: summary.note,
     headcountLimit: summary.headcountLimit,
+    currency: socialCurrency(summary),
     durationHours: summary.durationHours,
     participants: summary.participants,
     attendees: summary.payments.map((p) => ({
@@ -294,6 +306,9 @@ export default async function socialsPlugin(f: FastifyInstance) {
   f.post<{ Body: CreateSocialBody }>('/', { preHandler: requireAuth }, async (request, reply) => {
     const data = request.body ?? {};
     const names = cleanUniqueNames(data.participantNames);
+    if (data.currency !== undefined && !isCurrencyCode(data.currency)) {
+      return reply.code(400).send({ error: 'currency must be an ISO 4217 code, e.g. AUD' });
+    }
 
     const pricingMode = resolvePricingMode(data);
     const fixedPrice =
@@ -319,6 +334,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
         typeof data.headcountLimit === 'number' && data.headcountLimit > 0
           ? data.headcountLimit
           : undefined,
+      currency: data.currency ?? DEFAULT_CURRENCY,
       createdUTC: now,
       updatedUTC: now,
     };
@@ -393,6 +409,26 @@ export default async function socialsPlugin(f: FastifyInstance) {
       }
 
       // ── Normal update ────────────────────────────────────────────
+      if (data.currency !== undefined) {
+        if (!isCurrencyCode(data.currency)) {
+          return reply.code(400).send({ error: 'currency must be an ISO 4217 code, e.g. AUD' });
+        }
+        // Drink prices are snapshotted in the social's currency, so it is locked once drinks exist.
+        const [menu, orders] = await Promise.all([
+          readDrinkMenu(request.params.id),
+          readDrinkOrders(request.params.id),
+        ]);
+        const store = await readStore();
+        const current = store.socials.find((s) => s.id === request.params.id);
+        if (
+          current &&
+          data.currency !== socialCurrency(current) &&
+          (menu.some((d) => !d.deletedUTC) || orders.length > 0)
+        ) {
+          return reply.code(409).send({ error: 'Cannot change currency once the social has drinks or drink orders' });
+        }
+      }
+
       const updated = await updateStore((store) => {
         const idx = store.socials.findIndex((s) => s.id === request.params.id);
         if (idx === -1) return null;
@@ -440,6 +476,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
             data.headcountLimit !== undefined && data.headcountLimit > 0
               ? data.headcountLimit
               : existing.headcountLimit,
+          currency: data.currency ?? existing.currency,
           updatedUTC: new Date().toISOString(),
         };
 
