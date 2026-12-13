@@ -20,8 +20,8 @@ interface SocialListProps {
   onToggleAttendance: (paymentId: string, attended: boolean) => Promise<void>;
   /** Issues (rotates) an attendee's return link and resolves to the full URL. */
   onIssueReturnLink: (socialId: string, paymentId: string) => Promise<string>;
-  /** Slot rendered below an expanded social's details (e.g. its drinks). */
-  renderDetailExtras?: (social: SocialSummary) => React.ReactNode;
+  /** Opens the social's drinks page (menu, drink payments, cost breakdown). */
+  onManageDrinks: (socialId: string) => void;
 }
 
 interface SocialDetailPanelProps {
@@ -33,6 +33,7 @@ interface SocialDetailPanelProps {
   onToggleAttendance: (paymentId: string, attended: boolean) => Promise<void>;
   /** Issues (rotates) an attendee's return link and resolves to the full URL. */
   onIssueReturnLink: (socialId: string, paymentId: string) => Promise<string>;
+  onManageDrinks: (socialId: string) => void;
 }
 
 const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
@@ -43,6 +44,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   onUpdateSocial,
   onToggleAttendance,
   onIssueReturnLink,
+  onManageDrinks,
 }) => {
   const [attendeeName, setAttendeeName] = useState('');
   const [copiedReturnLinkId, setCopiedReturnLinkId] = useState<string | null>(null);
@@ -470,6 +472,14 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         </Button>
       </Box>
 
+      <Box variant="plain" className="pricing-bar">
+        <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Drinks:</Typography>
+        <Typography variant="span" style={{ flex: '1 1 auto' }}>Menu, drink payments and cost breakdown</Typography>
+        <Button variant="primary" onClick={() => onManageDrinks(social.id)}>
+          Manage drinks
+        </Button>
+      </Box>
+
       <div className="payments-section">
         <form className="add-payment-form" onSubmit={handleAddAttendee}>
           <input
@@ -563,7 +573,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
 };
 
-const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial, onToggleAttendance, onIssueReturnLink, renderDetailExtras }) => {
+const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial, onToggleAttendance, onIssueReturnLink, onManageDrinks }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -738,8 +748,8 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           onUpdateSocial={onUpdateSocial}
                           onToggleAttendance={onToggleAttendance}
                           onIssueReturnLink={onIssueReturnLink}
+                          onManageDrinks={onManageDrinks}
                         />
-                        {renderDetailExtras?.(social)}
                       </td>
                     </tr>
                   )}

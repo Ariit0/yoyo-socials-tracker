@@ -57,7 +57,7 @@ Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there 
 
 | Path | Route | Auth | Renders |
 |---|---|---|---|
-| `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a "Manage drinks" button) |
+| `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
 | `/debt` | `debt` | ✓ | `DebtPage` |
 | `/drinks` | `drinks` | ✓ | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
 | `/drinks/:socialId` | `socialDrinks` | ✓ | `SocialDrinksPage` (Menu, Drink payments, Cost breakdown tabs) |
@@ -79,7 +79,7 @@ templates/organisms/molecules/atoms  (no API calls, no setError)
 ```
 
 - **Pages** own data and side effects: they call hooks, route errors to `setError`, show toasts, and pass data and callbacks down.
-- **Slots** keep organisms and templates presentational: `SocialList`'s `renderDetailExtras` (App passes the "Manage drinks" button), `SelfRegisterView`'s `costsSection` and `drinksSection`, and `SocialDrinksView`'s `menuSection`, `paymentsSection` and `breakdownSection`, which the pages fill with organisms.
+- **Slots** keep organisms and templates presentational: `SelfRegisterView`'s `costsSection` and `drinksSection`, and `SocialDrinksView`'s `menuSection`, `paymentsSection` and `breakdownSection`, which the pages fill with organisms.
 
 ### React Query keys
 

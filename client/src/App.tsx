@@ -160,11 +160,7 @@ const DashboardView: React.FC<{
                 onAddAttendee={dashboard.addAttendee}
                 onUpdateSocial={dashboard.updateSocial}
                 onToggleAttendance={dashboard.toggleAttendance}
-                renderDetailExtras={(social) => (
-                  <Button variant="secondary" onClick={() => onNavigate(`/drinks/${social.id}`)} style={{ marginTop: '1rem' }}>
-                    Manage drinks →
-                  </Button>
-                )}
+                onManageDrinks={(id) => onNavigate(`/drinks/${id}`)}
                 onIssueReturnLink={async (socialId, paymentId) => {
                   const { path } = await issueReturnLink(socialId, paymentId);
                   return `${window.location.origin}${path}`;

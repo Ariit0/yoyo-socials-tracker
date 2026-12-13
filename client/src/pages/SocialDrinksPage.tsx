@@ -193,7 +193,6 @@ const SocialDrinks: React.FC<{
       currency={currency}
       activeTab={tab}
       onTabChange={setTab}
-      onBack={() => onNavigate('/')}
       onOpenCatalog={() => onNavigate('/drinks')}
       menuSection={
         <SocialDrinkMenu

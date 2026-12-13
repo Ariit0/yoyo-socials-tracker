@@ -12,7 +12,6 @@ interface SocialDrinksViewProps {
   currency: string;
   activeTab: SocialDrinksTab;
   onTabChange: (tab: SocialDrinksTab) => void;
-  onBack: () => void;
   onOpenCatalog: () => void;
   menuSection: React.ReactNode;
   paymentsSection: React.ReactNode;
@@ -32,7 +31,6 @@ const SocialDrinksView: React.FC<SocialDrinksViewProps> = ({
   currency,
   activeTab,
   onTabChange,
-  onBack,
   onOpenCatalog,
   menuSection,
   paymentsSection,
@@ -47,7 +45,6 @@ const SocialDrinksView: React.FC<SocialDrinksViewProps> = ({
         </Typography>
       </Box>
       <Box style={{ display: 'flex', gap: '0.5rem' }}>
-        <Button variant="secondary" size="sm" onClick={onBack}>← Dashboard</Button>
         <Button variant="secondary" size="sm" onClick={onOpenCatalog}>Drink catalog</Button>
       </Box>
     </Box>
