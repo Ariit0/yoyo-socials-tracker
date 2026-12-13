@@ -741,6 +741,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /socials/{id}/public/event.ics:
+    get:
+      summary: Download the session as an iCalendar (.ics) event (no auth required)
+      description: |
+        `text/calendar` with `Content-Disposition: inline`, so iOS Safari opens its
+        "Add to Calendar" sheet and other browsers download the file. Times are UTC.
+      tags: [Socials]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: iCalendar file with one VEVENT
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '404':
+          description: Social not found, or it has no start and end time
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /socials/{id}/public/payment-reminder.ics:
+    get:
+      summary: Download a "Pay for …" reminder as an iCalendar (.ics) event (no auth required)
+      description: |
+        10:00–10:15 three days after the social (or tomorrow, if that has passed) in the social's
+        timezone, with an alert at the start. Contains no private link.
+      tags: [Socials]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: owedMinor
+          in: query
+          required: false
+          description: Total still owed, in minor units of the social's currency. Omitted when not yet final.
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: iCalendar file with one VEVENT and a VALARM
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '400':
+          description: owedMinor is not a non-negative integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /socials/{id}/register:
     post:
       summary: Register a name for an upcoming social session

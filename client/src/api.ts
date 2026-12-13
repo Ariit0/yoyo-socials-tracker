@@ -18,6 +18,17 @@ import {
 
 export const API_BASE = import.meta.env.VITE_API_URL || '';
 
+/** "Add to calendar" file for a social's session (public, no auth). */
+export function socialEventIcsUrl(socialId: string): string {
+  return `${API_BASE}/badminton/socials/${encodeURIComponent(socialId)}/public/event.ics`;
+}
+
+/** "Pay for …" reminder file; `owedMinor` is the total still owed, when known. */
+export function paymentReminderIcsUrl(socialId: string, owedMinor?: number): string {
+  const query = owedMinor != null ? `?owedMinor=${owedMinor}` : '';
+  return `${API_BASE}/badminton/socials/${encodeURIComponent(socialId)}/public/payment-reminder.ics${query}`;
+}
+
 const TOKEN_KEY = 'auth_token';
 /** The API returns a refreshed organiser token here once the current one is over an hour old. */
 const REFRESHED_TOKEN_HEADER = 'X-Auth-Token';

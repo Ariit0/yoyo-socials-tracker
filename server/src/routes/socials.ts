@@ -25,6 +25,16 @@ import {
   generateRegistrationToken,
 } from '../utils/registrationToken.js';
 import { requireAuth } from './auth.js';
+import { buildIcs, paymentReminderEvent, slug, socialEvent } from '../utils/ics.js';
+
+/** `inline` so iOS Safari shows "Add to Calendar"; other browsers download the file. */
+function sendIcs(reply: FastifyReply, body: string, filename: string) {
+  return reply
+    .header('Content-Type', 'text/calendar; charset=utf-8')
+    .header('Content-Disposition', `inline; filename="${filename}"`)
+    .header('Cache-Control', 'no-store')
+    .send(body);
+}
 
 interface CreateSocialBody {
   name?: string;
@@ -144,6 +154,32 @@ export default async function socialsPlugin(f: FastifyInstance) {
       if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
       const payments = store.payments.filter((p) => p.socialId === social.id);
       reply.send(toPublicSocialInfo(buildSocialSummary(social, payments, store.attendances)));
+    }
+  );
+
+  // "Add to calendar" files. Real URLs (not data: links) so iOS opens its calendar sheet.
+  f.get<{ Params: { id: string } }>('/:id/public/event.ics', async (request, reply) => {
+    const store = await readStore();
+    const social = store.socials.find((x) => x.id === request.params.id);
+    if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
+    const event = socialEvent(social);
+    if (!event) return reply.code(404).send({ error: 'This social has no start and end time' });
+    return sendIcs(reply, buildIcs(event), `${slug(social.name)}.ics`);
+  });
+
+  f.get<{ Params: { id: string }; Querystring: { owedMinor?: string } }>(
+    '/:id/public/payment-reminder.ics',
+    async (request, reply) => {
+      const raw = request.query.owedMinor;
+      const owedMinor = raw === undefined || raw === '' ? undefined : Number(raw);
+      if (owedMinor !== undefined && !isValidMinorAmount(owedMinor)) {
+        return reply.code(400).send({ error: 'owedMinor must be a non-negative integer' });
+      }
+      const store = await readStore();
+      const social = store.socials.find((x) => x.id === request.params.id);
+      if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
+      const event = paymentReminderEvent(social, owedMinor, socialCurrency(social));
+      return sendIcs(reply, buildIcs(event), `pay-for-${slug(social.name)}.ics`);
     }
   );
 

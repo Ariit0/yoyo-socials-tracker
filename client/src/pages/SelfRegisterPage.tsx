@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial, getMyRegistration } from '../api';
+import {
+  getPublicSocial,
+  selfRegisterForSocial,
+  deletePaymentFromSocial,
+  getMyRegistration,
+  paymentReminderIcsUrl,
+  socialEventIcsUrl,
+} from '../api';
 import { setError } from '../contexts/ErrorStore';
 import { DrinkOrder, MyRegistration, Payment, PublicSocialInfo } from '../types';
 import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
 import { buildBreakdown, includesSocialCost } from '../utils/costBreakdown';
-import { icsDownload, PAYMENT_REMINDER } from '../utils/calendar';
+import { CalendarLinks, googleCalendarUrl, isAndroid, PAYMENT_REMINDER } from '../utils/calendar';
 import { buildPaymentReminder } from '../utils/paymentReminder';
 import CalendarLink from '../components/atoms/CalendarLink';
 import { usePublicDrinks } from '../hooks/useDrinks';
@@ -318,26 +325,60 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     totals: breakdown.totals,
     showSocialCost,
   });
-  const reminderFile = reminder ? icsDownload(reminder) : null;
+  const android = isAndroid();
+  const reminderLinks: CalendarLinks | null = reminder
+    ? {
+        // Total still owed is only known once the social cost is final.
+        icsUrl: paymentReminderIcsUrl(social.id, showSocialCost ? breakdown.totals.owedMinor : undefined),
+        googleUrl: android ? googleCalendarUrl(reminder) : undefined,
+      }
+    : null;
+  const sessionLinks: CalendarLinks | null =
+    social.startTime && social.endTime
+      ? {
+          icsUrl: socialEventIcsUrl(social.id),
+          googleUrl: android
+            ? googleCalendarUrl({
+                title: social.name,
+                date: social.date,
+                startTime: social.startTime,
+                endTime: social.endTime,
+                timezone: social.timezone,
+                details: social.note,
+              })
+            : undefined,
+        }
+      : null;
 
   // Distributed socials with no drinks have no table to show, but still offer the reminder.
   const hasTable = showSocialCost || drinks.orders.length > 0;
   const costsSection =
-    mine.length > 0 && (hasTable || reminderFile) ? (
+    mine.length > 0 && (hasTable || reminderLinks) ? (
       <Box>
         <Box style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
           <Typography variant="h3" spacing="none" style={{ fontSize: '1rem' }}>
             Your costs
           </Typography>
-          {reminderFile && (
-            <CalendarLink
-              href={reminderFile.href}
-              download={reminderFile.filename}
-              label="Remind me to pay"
-              icon="notifications"
-              compact
-              title={`Downloads a calendar reminder (.ics) for ${PAYMENT_REMINDER.label}`}
-            />
+          {reminderLinks && (
+            <Box style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <CalendarLink
+                href={reminderLinks.icsUrl}
+                newTab={false}
+                label="Remind me to pay"
+                icon="notifications"
+                compact
+                title={`Adds a calendar reminder for ${PAYMENT_REMINDER.label}`}
+              />
+              {reminderLinks.googleUrl && (
+                <CalendarLink
+                  href={reminderLinks.googleUrl}
+                  label="Google Calendar"
+                  icon="event"
+                  compact
+                  title={`Adds a Google Calendar reminder for ${PAYMENT_REMINDER.label}`}
+                />
+              )}
+            </Box>
           )}
         </Box>
         {hasTable ? (
@@ -376,6 +417,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     <SelfRegisterView
       drinksSection={drinksSection}
       costsSection={costsSection}
+      calendarLinks={sessionLinks}
       social={social}
       loading={loading}
       name={name}
