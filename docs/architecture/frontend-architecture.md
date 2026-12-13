@@ -14,7 +14,7 @@ Component rules (Atomic Design, dependency direction, no raw elements, error rou
 | Build tool | Vite | Fast HMR, simple production builds, dev proxy to the API. |
 | Server state | TanStack React Query v5 | Caching, refetching and optimistic updates with rollback (`hooks/`). |
 | Client state | `useState` + small module stores | `contexts/ErrorStore.ts` (error banner) and `contexts/ToastStore.tsx` (toasts with Undo). |
-| Routing | Native `pushState`/`popstate` | Six routes with simple patterns; see [Routing](#routing). |
+| Routing | React Router v7 (`react-router`, declarative mode) | `<BrowserRouter>` + `<Routes>` in `App.tsx`; see [Routing](#routing). |
 | HTTP client | `fetch` wrapper (`api.ts`) | Adds the bearer token, JSON handling and readable errors. |
 | Styling | Plain CSS (`styles.css`) + tokens (`styles/tokens.ts`) | No CSS-in-JS; inline styles use `color` tokens. |
 
@@ -55,20 +55,21 @@ Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there 
 
 ## Routing
 
-`App.tsx` keeps the pathname as state and derives the route from it (so moving between two pages of the same kind, such as two socials' drinks pages, re-renders):
+`App.tsx` declares the routes with React Router v7. Organiser routes are children of a layout route: signed out it renders `LoginPage` (whatever the path, so logging in keeps the page); signed in it renders `OrganiserLayout` (header, nav, `useDashboard()`), which passes the dashboard data to child routes through `<Outlet context>` (`useDashboardContext()`).
 
-| Path | Route | Auth | Renders |
+| Path | Route element | Auth | Renders |
 |---|---|---|---|
-| `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
-| `/debt` | `debt` | ✓ | `DebtPage` |
-| `/drinks` | `drinks` | ✓ | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
-| `/drinks/:socialId` | `socialDrinks` | ✓ | `SocialDrinksPage` (Menu, Drink payments and Prep tabs; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
-| `/register`, `/register/:socialId` | `register` | — | `SelfRegisterPage` (registration + drink ordering) |
-| any, signed out | `login` | — | `LoginPage` |
+| `/` | `DashboardRoute` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
+| `/debt` | `DebtRoute` | ✓ | `DebtPage` |
+| `/drinks` | `DrinkCatalogRoute` | ✓ | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
+| `/drinks/:socialId` | `SocialDrinksRoute` | ✓ | `SocialDrinksPage` (Menu, Drink payments and Prep tabs; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
+| `/register/:socialId?` | `RegisterRoute` | — | `SelfRegisterPage` (registration + drink ordering) |
+| any other path | — | ✓ | Redirects to `/` |
+| any organiser path, signed out | — | — | `LoginPage` |
 
-`navigate(path)` pushes the URL and updates the pathname state; a `popstate` listener keeps back/forward in sync. Header buttons use a `navLink` helper that highlights the active route (Drinks stays highlighted on a social's drinks page). Logging in, including from the auth-expired modal, keeps the current page.
+Route elements in `App.tsx` are thin adapters: they read params (`useParams`) and `useNavigate()` and pass plain props and callbacks to pages, so pages and templates don't depend on the router. Header buttons highlight with `useMatch` (Drinks stays highlighted on a social's drinks page). `ScrollToTop` scrolls up on forward navigation but keeps the position on back/forward. Logging in, including from the auth-expired modal, keeps the current page.
 
-The return link `/register/:socialId#t=…` carries the player's token in the URL fragment. `SelfRegisterPage` reads it once (StrictMode-safe via a ref), moves it to `localStorage` and strips it from the address bar.
+The return link `/register/:socialId#t=…` carries the player's token in the URL fragment. `SelfRegisterPage` reads it once (StrictMode-safe via a ref), moves it to `localStorage` and strips it from the address bar with `history.replaceState`, keeping `history.state` (React Router's entry key).
 
 In production CloudFront serves `index.html` for 403/404, so deep links like `/drinks` load the app.
 
@@ -157,9 +158,9 @@ Client types are copied from `server/src/types.ts` rather than shared, to keep t
 
 ## Design Decisions
 
-### Why no routing library?
+### Why React Router?
 
-Six routes with simple patterns don't warrant `react-router`. The History API gives `pushState` for navigation and `popstate` for back/forward. The drinks plan originally proposed React Router v7; it was decided (2026-12-13) to extend the existing routing instead and revisit as a separate refactor.
+Routing started as hand-rolled `pushState`/`popstate` with regex path parsing. It moved to React Router v7 (2026-12-13) as routes grew params and a shared signed-in layout: declared routes replace the parsers, `<Outlet context>` shares the dashboard data, and unknown paths redirect instead of silently showing the dashboard. Declarative mode (no data routers or loaders) keeps data fetching in React Query.
 
 ### Why React Query?
 

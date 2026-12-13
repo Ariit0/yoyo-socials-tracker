@@ -25,7 +25,7 @@ Migrate drinks functionality from `raymiie/ybc-socials` into this app as a self-
 | Toppings | Add-ons to a drink: an order is one drink plus any toppings, each once per drink | Decided 2026-12-13; a topping can't be ordered on its own. `2 ×` a drink doubles its toppings |
 | Distributed socials in "Your costs" | Drinks only, no social cost or combined total | Decided 2026-12-13: a distributed share is only finalised at the end of / after the session |
 | Drink payments | Tracked per order, separately from the social (court) cost | Drinks and the social cost can be paid to different people |
-| Routing (frontend) | Extend the existing `pushState`/`popstate` routing | Decided 2026-12-13: one new route (`/drinks`) didn't justify React Router; revisit as its own refactor |
+| Routing (frontend) | Extend the existing `pushState`/`popstate` routing, later React Router v7 | Decided 2026-12-13: one new route (`/drinks`) didn't justify React Router at first; migrated later the same day as its own refactor (`docs/architecture/frontend-architecture.md` → Routing) |
 | Organiser UI | Catalog page (`/drinks`) + a drinks page per social (`/drinks/:socialId`) | A screen dedicated to menu set-up and drink payments; the social's dashboard details link to it ("Manage drinks") |
 | Player UI | A Drinks section on the register page | The return link already lands there and identifies the player's group |
 
