@@ -17,9 +17,9 @@ interface SelfRegisterViewProps {
   /** Private link to manage this visitor's registrations; null when they have none. */
   returnLink: string | null;
   returnLinkCopied: boolean;
-  /** Slot for the drinks menu and ordering (rendered at the bottom of the card). */
+  /** Slot for the drinks menu and ordering (right-hand column, below the costs). */
   drinksSection?: React.ReactNode;
-  /** Slot for the visitor's own cost breakdown (below their private link). */
+  /** Slot for the visitor's own cost breakdown (top of the right-hand column). */
   costsSection?: React.ReactNode;
   onNameChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -117,8 +117,11 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
     );
   }
 
+  // Left: sign-up and attendees. Right: the visitor's costs and drinks (stacks first on narrow screens).
+  const twoColumn = Boolean(costsSection || drinksSection);
+
   return (
-    <div className="register-container">
+    <div className={`register-container${twoColumn ? ' register-container--wide' : ''}`}>
       <Box variant="card">
         <div className="social-header">
           <div>
@@ -137,112 +140,119 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
           </div>
         </div>
 
-        {social.note && (
-          <Box variant="note">
-            <strong>Note:</strong> {social.note}
-          </Box>
-        )}
-
-        {hasLimit && (
-          <div className="waitlist-cutoff" style={{ marginBottom: '1rem', padding: '0.5rem 0.75rem', borderRadius: '6px', background: '#f3f4f6', fontSize: '0.875rem' }}>
-            <strong>Headcount limit:</strong> {registeredCount}/{social.headcountLimit} registered
-            {waitlistCount > 0 && (
-              <span style={{ marginLeft: '0.5rem', color: '#6b7280' }}>
-                · {waitlistCount} on waitlist
-              </span>
+        <Box className={twoColumn ? 'register-layout' : undefined}>
+          <Box className={twoColumn ? 'register-layout__main' : undefined}>
+            {social.note && (
+              <Box variant="note">
+                <strong>Note:</strong> {social.note}
+              </Box>
             )}
-          </div>
-        )}
 
-        {registeredMessage && <div className="success-banner">{registeredMessage}</div>}
-
-        {returnLink && (
-          <ReturnLinkPanel link={returnLink} copied={returnLinkCopied} onCopy={onCopyReturnLink} />
-        )}
-
-        {costsSection}
-
-        {isRegistrationClosed ? (
-          <div className="error-banner" style={{ marginBottom: '1rem', textAlign: 'center' }}>
-            Registration is closed for this session. The event date ({social.date}) has already passed.
-          </div>
-        ) : (
-          <form onSubmit={onSubmit}>
-            <div className="form-field" style={{ marginBottom: '0.75rem' }}>
-              <label htmlFor="self-register-name">{hasRegistration ? 'Add another person' : 'Your Name'}</label>
-              <div className="attendee-input-row">
-                <input
-                  id="self-register-name"
-                  type="text"
-                  placeholder={hasRegistration ? 'Their name' : 'Enter your name'}
-                  value={name}
-                  onChange={(e) => onNameChange(e.target.value)}
-                  required
-                />
-                <Button variant="primary" disabled={submitting || !name.trim()} type="submit">
-                  {submitting ? 'Registering...' : 'Register'}
-                </Button>
+            {hasLimit && (
+              <div className="waitlist-cutoff" style={{ marginBottom: '1rem', padding: '0.5rem 0.75rem', borderRadius: '6px', background: '#f3f4f6', fontSize: '0.875rem' }}>
+                <strong>Headcount limit:</strong> {registeredCount}/{social.headcountLimit} registered
+                {waitlistCount > 0 && (
+                  <span style={{ marginLeft: '0.5rem', color: '#6b7280' }}>
+                    · {waitlistCount} on waitlist
+                  </span>
+                )}
               </div>
+            )}
+
+            {registeredMessage && <div className="success-banner">{registeredMessage}</div>}
+
+            {returnLink && (
+              <ReturnLinkPanel link={returnLink} copied={returnLinkCopied} onCopy={onCopyReturnLink} />
+            )}
+
+            {isRegistrationClosed ? (
+              <div className="error-banner" style={{ marginBottom: '1rem', textAlign: 'center' }}>
+                Registration is closed for this session. The event date ({social.date}) has already passed.
+              </div>
+            ) : (
+              <form onSubmit={onSubmit}>
+                <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+                  <label htmlFor="self-register-name">{hasRegistration ? 'Add another person' : 'Your Name'}</label>
+                  <div className="attendee-input-row">
+                    <input
+                      id="self-register-name"
+                      type="text"
+                      placeholder={hasRegistration ? 'Their name' : 'Enter your name'}
+                      value={name}
+                      onChange={(e) => onNameChange(e.target.value)}
+                      required
+                    />
+                    <Button variant="primary" disabled={submitting || !name.trim()} type="submit">
+                      {submitting ? 'Registering...' : 'Register'}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            <div className="payments-section">
+              <Typography variant="h3" spacing="sm" style={{ fontSize: '1rem' }}>
+                Current Attendees ({social.attendees.length})
+              </Typography>
+              {social.attendees.length === 0 ? (
+                <p className="social-meta" style={{ margin: 0 }}>
+                  Be the first to register!
+                </p>
+              ) : (
+                <ul className="payment-list">
+                  {social.attendees.map((attendee) => {
+                    const isMe = myPaymentIds.includes(attendee.id);
+                    const isWaitlisted = attendee.waitlistPosition != null;
+                    return (
+                      <li className="payment-row" key={attendee.id}>
+                        <strong>{attendee.name}</strong>
+                        {isWaitlisted ? (
+                          <Badge variant="warning">
+                            Waitlist #{attendee.waitlistPosition}
+                          </Badge>
+                        ) : (
+                          <Badge variant={attendee.paid ? 'success' : 'info'}>
+                            {attendee.paid ? 'Paid' : 'Registered'}
+                          </Badge>
+                        )}
+                        {isMe && (
+                          <button
+                            className="remove-btn"
+                            onClick={() => onRemove(attendee.id, attendee.name)}
+                            disabled={removingId === attendee.id}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              borderRadius: '4px',
+                              padding: '2px 6px',
+                              color: '#9ca3af',
+                              cursor: removingId === attendee.id ? 'not-allowed' : 'pointer',
+                              opacity: removingId === attendee.id ? 0.5 : 1,
+                              lineHeight: 1,
+                              marginLeft: 'auto',
+                            }}
+                            title="Remove me"
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                              {removingId === attendee.id ? 'more_horiz' : 'close'}
+                            </span>
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
-          </form>
-        )}
+          </Box>
 
-        <div className="payments-section">
-          <Typography variant="h3" spacing="sm" style={{ fontSize: '1rem' }}>
-            Current Attendees ({social.attendees.length})
-          </Typography>
-          {social.attendees.length === 0 ? (
-            <p className="social-meta" style={{ margin: 0 }}>
-              Be the first to register!
-            </p>
-          ) : (
-            <ul className="payment-list">
-              {social.attendees.map((attendee) => {
-                const isMe = myPaymentIds.includes(attendee.id);
-                const isWaitlisted = attendee.waitlistPosition != null;
-                return (
-                  <li className="payment-row" key={attendee.id}>
-                    <strong>{attendee.name}</strong>
-                    {isWaitlisted ? (
-                      <Badge variant="warning">
-                        Waitlist #{attendee.waitlistPosition}
-                      </Badge>
-                    ) : (
-                      <Badge variant={attendee.paid ? 'success' : 'info'}>
-                        {attendee.paid ? 'Paid' : 'Registered'}
-                      </Badge>
-                    )}
-                    {isMe && (
-                      <button
-                        className="remove-btn"
-                        onClick={() => onRemove(attendee.id, attendee.name)}
-                        disabled={removingId === attendee.id}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          borderRadius: '4px',
-                          padding: '2px 6px',
-                          color: '#9ca3af',
-                          cursor: removingId === attendee.id ? 'not-allowed' : 'pointer',
-                          opacity: removingId === attendee.id ? 0.5 : 1,
-                          lineHeight: 1,
-                          marginLeft: 'auto',
-                        }}
-                        title="Remove me"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                          {removingId === attendee.id ? 'more_horiz' : 'close'}
-                        </span>
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+          {twoColumn && (
+            <Box className="register-layout__side">
+              {costsSection && <Box className="register-panel">{costsSection}</Box>}
+              {drinksSection && <Box className="register-panel">{drinksSection}</Box>}
+            </Box>
           )}
-        </div>
-
-        {drinksSection}
+        </Box>
       </Box>
     </div>
   );

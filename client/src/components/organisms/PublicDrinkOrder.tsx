@@ -111,7 +111,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
   };
 
   return (
-    <Box style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: `1px solid ${color.borderSecondary}` }}>
+    <Box>
       <Typography variant="h3" spacing="xs" style={{ fontSize: '1rem' }}>Drinks</Typography>
 
       <Box style={{ marginBottom: '0.75rem' }}>
