@@ -4,27 +4,45 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 const VALID_USERNAME = process.env.AUTH_USERNAME || 'admin';
 const VALID_PASSWORD = process.env.AUTH_PASSWORD || 'admin';
 
-// Simple in-memory token store (cleared on restart)
-const activeTokens = new Map<string, { expiresAt: number }>();
-
+/**
+ * Stateless signed tokens: `<expiresAtMs>.<hmac>`. Any Lambda instance can verify one, so
+ * concurrent instances (which share no memory) all accept the same login. The HMAC key is
+ * derived from the admin credentials, so changing the password signs everyone out.
+ */
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+/** Sliding window: a token older than this gets a fresh one back in the X-Auth-Token header. */
+const REFRESH_AFTER_MS = 60 * 60 * 1000; // 1 hour
+export const REFRESHED_TOKEN_HEADER = 'x-auth-token';
 
-function generateToken(): string {
-  const bytes = crypto.randomBytes(32);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+async function signingKey(): Promise<Buffer> {
+  const { username, password } = await loadCredentials();
+  return crypto.createHash('sha256').update(`yoyo-auth-token\0${username}\0${password}`).digest();
 }
 
-function cleanupTokens(): void {
-  const now = Date.now();
-  for (const [token, data] of activeTokens.entries()) {
-    if (data.expiresAt < now) {
-      activeTokens.delete(token);
-    }
-  }
+function sign(key: Buffer, expiresAt: number): string {
+  return crypto.createHmac('sha256', key).update(`v1.${expiresAt}`).digest('base64url');
 }
 
-// Clean up expired tokens every 5 minutes
-setInterval(cleanupTokens, 5 * 60 * 1000);
+async function issueToken(): Promise<string> {
+  const expiresAt = Date.now() + TOKEN_TTL_MS;
+  return `${expiresAt}.${sign(await signingKey(), expiresAt)}`;
+}
+
+/** The token's expiry (ms) if its signature is valid and it hasn't expired, else null. */
+async function tokenExpiry(token: string): Promise<number | null> {
+  const match = /^(\d{1,15})\.([A-Za-z0-9_-]{43})$/.exec(token);
+  if (!match) return null;
+  const expiresAt = Number(match[1]);
+  if (expiresAt < Date.now()) return null;
+  const expected = Buffer.from(sign(await signingKey(), expiresAt));
+  const given = Buffer.from(match[2]);
+  return crypto.timingSafeEqual(expected, given) ? expiresAt : null;
+}
+
+function bearerToken(request: FastifyRequest): string | null {
+  const authHeader = request.headers.authorization;
+  return authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+}
 
 // Lazy-loaded credentials (Secrets Manager on Lambda, env vars locally)
 let cachedCredentials: { username: string; password: string } | null = null;
@@ -71,58 +89,45 @@ async function loadCredentials(): Promise<{ username: string; password: string }
 }
 
 export default async function authPlugin(f: FastifyInstance) {
-  f.post('/login', async (request: FastifyRequest, reply: FastifyReply) => {
-    const { username, password } = request.body as { username?: string; password?: string };
+  f.post<{ Body: { username?: string; password?: string } | undefined }>('/login', async (request, reply) => {
+    const { username, password } = request.body ?? {};
     const creds = await loadCredentials();
 
     if (username !== creds.username || password !== creds.password) {
       return reply.code(401).send({ error: 'Invalid credentials' });
     }
 
-    const token = generateToken();
-    activeTokens.set(token, { expiresAt: Date.now() + TOKEN_TTL_MS });
-
-    reply.send({ token });
+    reply.send({ token: await issueToken() });
   });
 
-  f.post('/logout', async (request: FastifyRequest, reply: FastifyReply) => {
-    const authHeader = request.headers.authorization;
-    if (authHeader?.startsWith('Bearer ')) {
-      activeTokens.delete(authHeader.slice(7));
-    }
+  // Tokens are stateless: logging out is the client discarding its token.
+  f.post('/logout', async (_request: FastifyRequest, reply: FastifyReply) => {
     reply.send({ loggedOut: true });
   });
 }
 
 /**
- * App-level onRequest hook: slide a valid token's expiry forward on every request.
- * Must be registered on the root instance (see index.ts) — a hook added inside a
- * plugin only runs for that plugin's routes. Expired tokens are never revived.
+ * App-level onRequest hook: sliding expiry. A valid token issued over an hour ago gets a
+ * fresh 24h token back in the X-Auth-Token response header, which the client stores.
+ * Must be registered on the root instance (see index.ts). Expired tokens are never revived.
  */
-export async function extendTokenExpiry(request: FastifyRequest): Promise<void> {
-  const authHeader = request.headers.authorization;
-  if (!authHeader?.startsWith('Bearer ')) return;
-  const entry = activeTokens.get(authHeader.slice(7));
-  if (entry && entry.expiresAt >= Date.now()) {
-    entry.expiresAt = Date.now() + TOKEN_TTL_MS;
+export async function extendTokenExpiry(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const token = bearerToken(request);
+  if (!token) return;
+  const expiresAt = await tokenExpiry(token);
+  if (expiresAt !== null && expiresAt - Date.now() < TOKEN_TTL_MS - REFRESH_AFTER_MS) {
+    reply.header(REFRESHED_TOKEN_HEADER, await issueToken());
   }
 }
 
-export function verifyAuth(request: FastifyRequest): boolean {
-  const authHeader = request.headers.authorization;
-  if (!authHeader?.startsWith('Bearer ')) return false;
-  const token = authHeader.slice(7);
-  const entry = activeTokens.get(token);
-  if (!entry || entry.expiresAt < Date.now()) {
-    activeTokens.delete(token);
-    return false;
-  }
-  return true;
+export async function verifyAuth(request: FastifyRequest): Promise<boolean> {
+  const token = bearerToken(request);
+  return token !== null && (await tokenExpiry(token)) !== null;
 }
 
 /** Fastify preHandler: 401 unless the request carries a valid bearer token. */
 export async function requireAuth(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  if (!verifyAuth(request)) {
+  if (!(await verifyAuth(request))) {
     return reply.code(401).send({ error: 'Authentication required' });
   }
 }
