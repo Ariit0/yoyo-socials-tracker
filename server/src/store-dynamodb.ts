@@ -63,7 +63,13 @@ export async function readStore(): Promise<StoreData> {
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
   migrateTimestamps(socials, payments);
 
-  return { socials, payments, attendances: [] };
+  return {
+    socials,
+    payments,
+    attendances: [],
+    masterDrinks: [],
+    socialDrinksBySocial: new Map(),
+  };
 }
 export async function readPayments(socialId: string): Promise<Payment[]> {
   const item = await getItem(`${PK_PAYMENTS_PREFIX}${socialId}`);

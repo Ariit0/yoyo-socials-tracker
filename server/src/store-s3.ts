@@ -78,7 +78,16 @@ export async function readStore(): Promise<StoreData> {
     socials = await readJson<StoreData['socials']>(objectKey('socials'));
     if (!Array.isArray(socials)) socials = [];
   } catch (err: unknown) {
-    if (isNoSuchKey(err)) return { socials: [], payments: [], attendances: [] };
+    if (
+      isNoSuchKey(err)
+    )
+      return {
+        socials: [],
+        payments: [],
+        attendances: [],
+        masterDrinks: [],
+        socialDrinksBySocial: new Map(),
+      };
     throw err;
   }
 
@@ -110,7 +119,13 @@ export async function readStore(): Promise<StoreData> {
     }
   }
 
-  return { socials, payments, attendances };
+  return {
+    socials,
+    payments,
+    attendances,
+    masterDrinks: [],
+    socialDrinksBySocial: new Map(),
+  };
 }
 
 export async function readPayments(socialId: string): Promise<StoreData['payments']> {

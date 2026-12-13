@@ -75,7 +75,13 @@ export async function readStore(): Promise<StoreData> {
     if (code !== 'ENOENT') throw err;
   }
 
-  return { socials, payments, attendances };
+  return {
+    socials,
+    payments,
+    attendances,
+    masterDrinks: [],
+    socialDrinksBySocial: new Map(),
+  };
 }
 
 /** Read payments for a single social from its dedicated file. */
