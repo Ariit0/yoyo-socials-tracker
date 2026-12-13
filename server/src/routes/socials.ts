@@ -311,6 +311,45 @@ export default async function socialsPlugin(f: FastifyInstance) {
     });
   });
 
+  /**
+   * Organiser issues a return link for an attendee (lost link, or added by the organiser).
+   * Rotates the token for the attendee's whole registration group, so old links stop working;
+   * an attendee without a group (organiser-added or legacy) becomes a group of one.
+   * Returns a path; the client prefixes its own origin.
+   */
+  f.post<{ Params: { socialId: string; paymentId: string } }>(
+    '/:socialId/payments/:paymentId/return-link',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const { socialId, paymentId } = request.params;
+      const store = await readStore();
+      const social = store.socials.find((x) => x.id === socialId);
+      if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
+
+      const issued = generateRegistrationToken();
+      const found = await updatePayments(socialId, (socialPayments) => {
+        const payment = socialPayments.find((p) => p.id === paymentId);
+        if (!payment) return false;
+        const oldHash = payment.registrationTokenHash;
+        const group = oldHash
+          ? socialPayments.filter((p) => p.registrationTokenHash === oldHash)
+          : [payment];
+        const now = new Date().toISOString();
+        for (const p of group) {
+          p.registrationTokenHash = issued.hash;
+          p.updatedUTC = now; // the store bumps version on write
+        }
+        return true;
+      });
+      if (!found) return reply.code(404).send({ error: 'Payment not found' });
+
+      return reply.send({
+        registrationToken: issued.token,
+        path: `/register/${socialId}#t=${issued.token}`,
+      });
+    }
+  );
+
   // Protected endpoints
   f.get('/', { preHandler: requireAuth }, async (_request, reply) => {
     const store = await readStore();
