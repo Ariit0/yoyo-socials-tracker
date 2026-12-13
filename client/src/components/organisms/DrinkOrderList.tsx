@@ -5,7 +5,14 @@ import Button from '../atoms/Button';
 import Typography from '../atoms/Typography';
 import { color } from '../../styles/tokens';
 import { formatMinor } from '../../utils/money';
-import { isOpenOrder, ORDER_STATUS_LABEL, orderLabel, orderTotalMinor, organiserTransitions } from '../../utils/drinkOrderStatus';
+import {
+  isOpenOrder,
+  ORDER_STATUS_LABEL,
+  orderLabel,
+  orderTotalMinor,
+  organiserTransitions,
+  unpaidStatusFor,
+} from '../../utils/drinkOrderStatus';
 import { DrinkOrder, DrinkOrderStatus } from '../../types';
 
 interface DrinkOrderListProps {
@@ -30,12 +37,10 @@ const STATUS_BADGE: Record<DrinkOrderStatus, BadgeVariant> = {
   cancelled: 'danger',
 };
 
-const ACTION_LABEL: Record<DrinkOrderStatus, string> = {
-  paid: 'Mark paid',
+/** Labels for the text buttons; paid ↔ open is the icon toggle instead. */
+const ACTION_LABEL: Partial<Record<DrinkOrderStatus, string>> = {
   cancelled: 'Cancel',
   refunded: 'Refund',
-  unpaid: 'Undo cancel',
-  tab: 'Move to tab',
 };
 
 const muted: React.CSSProperties = { color: color.textSecondary, fontSize: '0.85rem' };
@@ -80,7 +85,7 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
         Drink payments ({orders.length} orders)
       </Typography>
       <Typography spacing="sm" style={muted}>
-        Tracked separately from the social cost, so drinks can be paid to someone else.
+        Tracked separately from social cost.
       </Typography>
 
       <Box style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
@@ -136,17 +141,50 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
                     >
                       {formatMinor(orderTotalMinor(order), order.currency)}
                     </Typography>
-                    {organiserTransitions(order.status).map((next) => (
+                    {order.status === DrinkOrderStatus.cancelled ? (
                       <Button
-                        key={next}
                         size="sm"
-                        variant={next === DrinkOrderStatus.paid ? 'primary' : 'secondary'}
+                        variant="secondary"
                         disabled={updatingId === order.id}
-                        onClick={() => onSetStatus(order, next)}
+                        onClick={() => onSetStatus(order, DrinkOrderStatus.unpaid)}
                       >
-                        {ACTION_LABEL[next]}
+                        Undo cancel
                       </Button>
-                    ))}
+                    ) : (
+                      organiserTransitions(order.status)
+                        .filter((next) => ACTION_LABEL[next])
+                        .map((next) => (
+                          <Button
+                            key={next}
+                            size="sm"
+                            variant="secondary"
+                            disabled={updatingId === order.id}
+                            onClick={() => onSetStatus(order, next)}
+                          >
+                            {ACTION_LABEL[next]}
+                          </Button>
+                        ))
+                    )}
+                    {(isOpenOrder(order.status) || order.status === DrinkOrderStatus.paid) && (
+                      <Button
+                        variant="icon"
+                        title={order.status === DrinkOrderStatus.paid ? 'Mark unpaid' : 'Mark paid'}
+                        className={order.status === DrinkOrderStatus.paid ? 'is-success' : ''}
+                        disabled={updatingId === order.id}
+                        onClick={() =>
+                          onSetStatus(order, order.status === DrinkOrderStatus.paid ? unpaidStatusFor(order) : DrinkOrderStatus.paid)
+                        }
+                      >
+                        <Typography
+                          variant="span"
+                          className="material-symbols-outlined"
+                          // .typography--span would otherwise override the icon's size and the toggle's colour.
+                          style={{ fontSize: '20px', color: 'inherit', lineHeight: 1 }}
+                        >
+                          {order.status === DrinkOrderStatus.paid ? 'check_circle' : 'radio_button_unchecked'}
+                        </Typography>
+                      </Button>
+                    )}
                   </Box>
                 );
               })}

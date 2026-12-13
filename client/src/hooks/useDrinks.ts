@@ -20,6 +20,7 @@ import {
   updateOrderStatus,
 } from '../api';
 import { CatalogDrink, DrinkOrder, DrinkOrderStatus, SocialDrink } from '../types';
+import { isOpenOrder } from '../utils/drinkOrderStatus';
 
 // Query keys. Every drinks key starts with 'drinks' so one invalidation can refresh them all.
 export const drinkKeys = {
@@ -120,6 +121,16 @@ export function useSocialDrinkMenu(socialId: string) {
 
 // ─── Organiser: one social's orders ───
 
+/** Mirrors the server: marking paid remembers the payment mode, un-marking forgets it. */
+function withStatus(order: DrinkOrder, status: DrinkOrderStatus): DrinkOrder {
+  if (status === DrinkOrderStatus.paid && isOpenOrder(order.status)) return { ...order, status, paidFrom: order.status };
+  if (order.status === DrinkOrderStatus.paid && isOpenOrder(status)) {
+    const { paidFrom: _dropped, ...rest } = order;
+    return { ...rest, status };
+  }
+  return { ...order, status };
+}
+
 export function useSocialDrinkOrders(socialId: string) {
   const key = drinkKeys.orders(socialId);
   const list = useOptimisticList<DrinkOrder>(key);
@@ -130,7 +141,7 @@ export function useSocialDrinkOrders(socialId: string) {
     mutationFn: ({ orderId, status }: { orderId: string; status: DrinkOrderStatus }) =>
       updateOrderStatus(socialId, orderId, status),
     onMutate: ({ orderId, status }) =>
-      list.apply((old) => (old ?? []).map((o) => (o.id === orderId ? { ...o, status } : o))),
+      list.apply((old) => (old ?? []).map((o) => (o.id === orderId ? withStatus(o, status) : o))),
     onError: (_err, _vars, ctx) => list.rollback(ctx),
     onSettled: () => list.invalidate(),
   });

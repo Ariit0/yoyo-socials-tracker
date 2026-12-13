@@ -7,7 +7,7 @@ import { DrinkOrder, DrinkOrderStatus } from '../types';
 const ORGANISER_TRANSITIONS: Record<DrinkOrderStatus, readonly DrinkOrderStatus[]> = {
   tab: [DrinkOrderStatus.paid, DrinkOrderStatus.cancelled],
   unpaid: [DrinkOrderStatus.paid, DrinkOrderStatus.cancelled],
-  paid: [DrinkOrderStatus.refunded],
+  paid: [DrinkOrderStatus.refunded, DrinkOrderStatus.tab, DrinkOrderStatus.unpaid], // refund, or un-mark paid
   cancelled: [DrinkOrderStatus.unpaid], // undo a cancellation
   refunded: [],
 };
@@ -19,6 +19,11 @@ export function organiserTransitions(from: DrinkOrderStatus): readonly DrinkOrde
 /** Open orders (tab/unpaid) can still be paid, or cancelled by the player before the cutoff. */
 export function isOpenOrder(status: DrinkOrderStatus): boolean {
   return status === DrinkOrderStatus.tab || status === DrinkOrderStatus.unpaid;
+}
+
+/** Where un-marking a paid order goes: back to its payment mode (pay in person if unknown). */
+export function unpaidStatusFor(order: DrinkOrder): DrinkOrderStatus {
+  return order.paidFrom && isOpenOrder(order.paidFrom) ? order.paidFrom : DrinkOrderStatus.unpaid;
 }
 
 export const ORDER_STATUS_LABEL: Record<DrinkOrderStatus, string> = {
