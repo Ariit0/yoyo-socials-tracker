@@ -57,6 +57,7 @@ All paths are under `/badminton`. Protected routes use the shared `requireAuth` 
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/socials` | List social events |
+| `GET` | `/payments` | List payments across all events |
 | `GET` | `/socials/:id` | Get one social event |
 | `POST` | `/socials` | Create a social event |
 | `PATCH` | `/socials/:id` | Edit, soft-delete or restore a social event |
@@ -80,7 +81,7 @@ These endpoints are intentionally open. Protection relies on **URL obscurity** �
 |---|---|---|---|
 | `GET` | `/socials/:id/public` | View public social info | Social must exist and not be deleted |
 | `POST` | `/socials/:id/register` | Self-register | Closes after the social's date |
-| `DELETE` | `/socials/:socialId/payments/:paymentId` | Remove your own registration | Needs the payment ID |
+| `DELETE` | `/socials/:socialId/payments/:paymentId` | Remove your own registration | Needs the payment ID; returns `PublicSocialInfo` only |
 | `GET` | `/drinks/public/:socialId/menu` | View the drink menu | — |
 | `GET` | `/drinks/public/:socialId/orders?attendeeId=` | View one attendee's orders | Filtered to that attendee |
 | `POST` | `/drinks/public/:socialId/orders` | Place a drink order | Attendee must be a non-waitlisted payment on the social; closes after the social's date; `attendeeName` set server-side |
@@ -93,7 +94,6 @@ These endpoints are intentionally open. Protection relies on **URL obscurity** �
 | `GET` | `/` | API root |
 | `GET` | `/ping` | Health check |
 | `POST` | `/auth/login`, `/auth/logout` | Authentication |
-| `GET` | `/payments` | List all payments across all events — **known issue**, see below |
 
 ## Registration Date Enforcement
 
@@ -114,7 +114,6 @@ Before deploying to production:
 - [ ] Set `AUTH_USERNAME` and `AUTH_PASSWORD` to strong, unique values.
 - [ ] Set `PORT` to the desired port (default: `4000`).
 - [ ] Configure `VITE_API_URL` on the frontend to point to the production API base URL.
-- [ ] Add authentication to `GET /payments` (see Known Issues).
 - [ ] Enable HTTPS in your reverse proxy or hosting platform.
 - [ ] Restrict CORS origins to your frontend domain (currently allows all origins via `origin: true`).
 - [ ] Set up log monitoring for repeated `401` responses (possible credential stuffing).
@@ -140,11 +139,12 @@ Before deploying to production:
 
 ### Known issues
 
-- **`GET /payments` is unauthenticated.** It returns payment data for every event.
-- **Self-unregister leaks the full summary.** `DELETE /socials/:socialId/payments/:paymentId` (public) returns the full `SocialSummary` — every attendee's amount and paid status — instead of `PublicSocialInfo`, although the client types the response as `PublicSocialInfo`.
 - **Payment IDs are public.** The public social page lists attendee IDs, so anyone with the social link can unregister another attendee or cancel their open drink orders. This is the same URL-obscurity trade-off as registration.
 
 ### Fixed (2026-12-13)
+
+- `GET /payments` returned payment data for every event without a token; it now requires auth.
+- Public self-unregister returned the full `SocialSummary` (every attendee's amount and paid status); it now returns `PublicSocialInfo`, and also rejects soft-deleted socials.
 
 - Five mutation routes (`PATCH /socials/:id`, `POST /socials/:id/payments`, `PATCH` and `DELETE /payments/:id`, `PATCH /attendances/:paymentId`) accepted requests without a token (`1777bed`). The first drinks admin routes called `verifyAuth` without checking its result (`07f626a`).
 - The sliding-window expiry hook was scoped to the auth plugin, so sessions hard-expired 24h after login (`8a9f95d`).

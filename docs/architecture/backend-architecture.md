@@ -87,13 +87,13 @@ All routes are prefixed with `/badminton`. Full spec: [`docs/api/openapi.yaml`](
 | `POST` | `/socials/:id/payments` | ✓ | Add attendees. |
 | `GET` | `/socials/:id/public` | — | Public info (no amounts). |
 | `POST` | `/socials/:id/register` | — | Self-registration (creates payments; closes after the social's date). |
-| `DELETE` | `/socials/:socialId/payments/:paymentId` | — | Self-unregister. Intentionally public; see security doc for a known issue. |
+| `DELETE` | `/socials/:socialId/payments/:paymentId` | — | Self-unregister. Intentionally public; returns `PublicSocialInfo`. |
 
 ### Payments (`/payments`) and attendance (`/attendances`)
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `GET` | `/payments` | — | List payments (`?socialId=`, `?paid=`). **Known issue:** unauthenticated. |
+| `GET` | `/payments` | ✓ | List payments (`?socialId=`, `?paid=`). |
 | `PATCH` | `/payments/:id` | ✓ | Update `paid`, amount or participant name. |
 | `DELETE` | `/payments/:id` | ✓ | Delete a payment. |
 | `PATCH` | `/attendances/:paymentId` | ✓ | Mark attended / not attended. |

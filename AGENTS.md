@@ -81,7 +81,7 @@ Deep docs: `docs/architecture/backend-architecture.md`, `docs/standards/BACKEND_
 
 All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
-Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. `GET /payments` is unauthenticated (known issue).
+Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`.
 
 Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`.
 
@@ -258,5 +258,5 @@ Key points:
 - Public registration: URL obscurity only (social ID in URL)
 - No rate limiting on login endpoint
 - CORS allows all origins (`origin: true`) — restrict in production
-- `GET /payments` is currently unprotected; the public self-unregister route returns the full social summary (known issues in `docs/architecture/security.md`)
+- Public routes rely on URL obscurity; attendee (payment) IDs are visible on the public social page — see known issues in `docs/architecture/security.md`
 - Money: drinks use integer minor units + ISO 4217 `currency`; court/payment money is still float AUD (migration is a tracked follow-up)

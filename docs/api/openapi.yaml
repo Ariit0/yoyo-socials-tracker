@@ -759,8 +759,8 @@ paths:
     get:
       summary: List all payments with optional filters
       tags: [Payments]
-      description: |
-        **Not authenticated in the current code** (known issue, see docs/architecture/security.md).
+      security:
+        - bearerAuth: []
       parameters:
         - name: socialId
           in: query
@@ -861,7 +861,7 @@ paths:
             type: string
       responses:
         '200':
-          description: Payment removed. Known issue, returns the full SocialSummary (every attendee's amount and paid status) rather than PublicSocialInfo.
+          description: Payment removed
           content:
             application/json:
               schema:
@@ -869,9 +869,9 @@ paths:
                 properties:
                   deleted: { type: boolean }
                   social:
-                    $ref: '#/components/schemas/SocialSummary'
+                    $ref: '#/components/schemas/PublicSocialInfo'
         '404':
-          description: Social or payment not found
+          description: Social (or soft-deleted social) or payment not found
           content:
             application/json:
               schema:
