@@ -12,6 +12,7 @@ import {
 } from '../store/index.js';
 import { CatalogDrink, DrinkKind, DrinkOrder, DrinkOrderStatus, Social, SocialDrink } from '../types.js';
 import { getTodayInTimezone } from '../utils/date.js';
+import { canOrganiserTransition, canPlayerCancel, INITIAL_ORDER_STATUSES } from '../utils/drinkOrderStatus.js';
 import { verifyAuth } from './auth.js';
 
 // ─── Request bodies ───
@@ -51,7 +52,13 @@ interface PlaceOrderBody {
   attendeeId: string; // Payment.id of a registered (non-waitlisted) attendee
   drinkId: string; // SocialDrink.id
   qty: number;
+  status: DrinkOrderStatus; // payment mode: 'tab' (card) or 'unpaid' (in person)
   note?: string;
+}
+
+interface CancelOrderBody {
+  attendeeId: string; // must match the order's attendee
+  status: DrinkOrderStatus; // only 'cancelled' is accepted
 }
 
 interface AttendeeOrdersQuery {
@@ -314,17 +321,22 @@ export default async function drinksPlugin(f: FastifyInstance) {
         return reply.code(400).send({ error: `status must be one of: ${ORDER_STATUSES.join(', ')}` });
       }
 
-      // TODO(step 4): enforce allowed status transitions.
-      const updated = await updateDrinkOrders(socialId, (orders) => {
+      const outcome = await updateDrinkOrders(socialId, (orders) => {
         const order = orders.find((o) => o.id === orderId);
-        if (!order) return null;
+        if (!order) return { kind: 'missing' as const };
+        if (!canOrganiserTransition(order.status, status)) {
+          return { kind: 'invalid' as const, from: order.status };
+        }
         order.status = status;
         order.updatedUTC = new Date().toISOString();
-        return order;
+        return { kind: 'ok' as const, order };
       });
 
-      if (!updated) return reply.code(404).send({ error: 'Order not found' });
-      return reply.send(updated);
+      if (outcome.kind === 'missing') return reply.code(404).send({ error: 'Order not found' });
+      if (outcome.kind === 'invalid') {
+        return reply.code(409).send({ error: `Cannot change an order from ${outcome.from} to ${status}` });
+      }
+      return reply.send(outcome.order);
     }
   );
 
@@ -359,7 +371,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
    */
   f.post<SocialParams & { Body: PlaceOrderBody }>('/public/:socialId/orders', async (request, reply) => {
     const { socialId } = request.params;
-    const { attendeeId, drinkId, qty, note } = request.body ?? ({} as PlaceOrderBody);
+    const { attendeeId, drinkId, qty, status, note } = request.body ?? ({} as PlaceOrderBody);
 
     if (typeof attendeeId !== 'string' || !attendeeId) {
       return reply.code(400).send({ error: 'attendeeId is required' });
@@ -369,6 +381,9 @@ export default async function drinksPlugin(f: FastifyInstance) {
     }
     if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1) {
       return reply.code(400).send({ error: 'qty must be a positive integer' });
+    }
+    if (!INITIAL_ORDER_STATUSES.includes(status)) {
+      return reply.code(400).send({ error: `status must be one of: ${INITIAL_ORDER_STATUSES.join(', ')}` });
     }
     if (note !== undefined && (typeof note !== 'string' || note.length > MAX_NOTE_LENGTH)) {
       return reply.code(400).send({ error: `note must be a string of at most ${MAX_NOTE_LENGTH} characters` });
@@ -401,8 +416,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
       drinkId: drink.id,
       qty,
       unitCents: drink.priceCents,
-      // TODO(step 4): initial status depends on the payment mode (tab / unpaid).
-      status: DrinkOrderStatus.pending,
+      status,
       ...(trimmedNote ? { note: trimmedNote } : {}),
       createdUTC: now,
       updatedUTC: now,
@@ -413,4 +427,43 @@ export default async function drinksPlugin(f: FastifyInstance) {
     });
     return reply.code(201).send(order);
   });
+
+  /** A player cancels their own open order, before the social's date has passed. */
+  f.patch<{ Params: { socialId: string; orderId: string }; Body: CancelOrderBody }>(
+    '/public/:socialId/orders/:orderId',
+    async (request, reply) => {
+      const { socialId, orderId } = request.params;
+      const { attendeeId, status } = request.body ?? ({} as CancelOrderBody);
+      if (status !== DrinkOrderStatus.cancelled) {
+        return reply.code(400).send({ error: "status must be 'cancelled'" });
+      }
+      if (typeof attendeeId !== 'string' || !attendeeId) {
+        return reply.code(400).send({ error: 'attendeeId is required' });
+      }
+
+      const social = await findSocial(socialId);
+      if (!social) return reply.code(404).send({ error: 'Social not found' });
+      if (social.date < getTodayInTimezone(social.timezone)) {
+        return reply.code(403).send({
+          error: `Drink ordering is closed for this session. The event date (${social.date}) has passed.`,
+        });
+      }
+
+      const outcome = await updateDrinkOrders(socialId, (orders) => {
+        // Someone else's order is reported as missing, not forbidden.
+        const order = orders.find((o) => o.id === orderId && o.attendeeId === attendeeId);
+        if (!order) return { kind: 'missing' as const };
+        if (!canPlayerCancel(order.status)) return { kind: 'invalid' as const, from: order.status };
+        order.status = DrinkOrderStatus.cancelled;
+        order.updatedUTC = new Date().toISOString();
+        return { kind: 'ok' as const, order };
+      });
+
+      if (outcome.kind === 'missing') return reply.code(404).send({ error: 'Order not found' });
+      if (outcome.kind === 'invalid') {
+        return reply.code(409).send({ error: `A ${outcome.from} order can no longer be cancelled` });
+      }
+      return reply.send(outcome.order);
+    }
+  );
 }

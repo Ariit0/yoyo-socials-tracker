@@ -1,14 +1,15 @@
 export type PricingMode = 'distributed' | 'fixed';
 
-/** Drink order statuses — used to track the lifecycle of each order. */
+/**
+ * Drink order statuses. Orders start as `tab` or `unpaid`; allowed transitions
+ * live in utils/drinkOrderStatus.ts.
+ */
 export const DrinkOrderStatus = {
-  pending: 'pending',
-  paid: 'paid',
-  refunded: 'refunded',
-  expired: 'expired',
-  tab: 'tab',
-  unpaid: 'unpaid',
-  cancelled: 'cancelled',
+  tab: 'tab', // on card tab, charged with court share later
+  unpaid: 'unpaid', // pay in person at the session
+  paid: 'paid', // payment received
+  refunded: 'refunded', // money returned after payment
+  cancelled: 'cancelled', // cancelled by the player or organiser
 } as const;
 
 export type DrinkOrderStatus = (typeof DrinkOrderStatus)[keyof typeof DrinkOrderStatus];
