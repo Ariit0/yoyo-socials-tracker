@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 import {
   readStore,
+  readPayments,
   readCatalogDrinks,
   updateCatalogDrinks,
   readDrinkMenu,
@@ -9,7 +10,8 @@ import {
   readDrinkOrders,
   updateDrinkOrders,
 } from '../store/index.js';
-import { CatalogDrink, DrinkKind, DrinkOrderStatus, SocialDrink } from '../types.js';
+import { CatalogDrink, DrinkKind, DrinkOrder, DrinkOrderStatus, Social, SocialDrink } from '../types.js';
+import { getTodayInTimezone } from '../utils/date.js';
 import { verifyAuth } from './auth.js';
 
 // ─── Request bodies ───
@@ -45,11 +47,23 @@ interface UpdateOrderStatusBody {
   status: DrinkOrderStatus;
 }
 
+interface PlaceOrderBody {
+  attendeeId: string; // Payment.id of a registered (non-waitlisted) attendee
+  drinkId: string; // SocialDrink.id
+  qty: number;
+  note?: string;
+}
+
+interface AttendeeOrdersQuery {
+  attendeeId: string;
+}
+
 type SocialParams = { Params: { socialId: string } };
 
 // ─── Validation helpers ───
 
 const DRINK_KINDS: readonly DrinkKind[] = ['drink', 'topping'];
+const MAX_NOTE_LENGTH = 200;
 const ORDER_STATUSES = Object.values(DrinkOrderStatus) as readonly DrinkOrderStatus[];
 
 function isValidPrice(value: unknown): value is number {
@@ -87,10 +101,14 @@ function applyDrinkUpdate(drink: CatalogDrink | SocialDrink, body: UpdateDrinkBo
   drink.updatedUTC = now;
 }
 
-/** True if the social exists and is not soft-deleted. */
-async function socialExists(socialId: string): Promise<boolean> {
+/** The social if it exists and is not soft-deleted, otherwise null. */
+async function findSocial(socialId: string): Promise<Social | null> {
   const store = await readStore();
-  return store.socials.some((s) => s.id === socialId && !s.deletedUTC);
+  return store.socials.find((s) => s.id === socialId && !s.deletedUTC) ?? null;
+}
+
+async function socialExists(socialId: string): Promise<boolean> {
+  return (await findSocial(socialId)) !== null;
 }
 
 export default async function drinksPlugin(f: FastifyInstance) {
@@ -321,5 +339,78 @@ export default async function drinksPlugin(f: FastifyInstance) {
     }
   );
 
-  // POST /public/:socialId/orders — added in step 3 (attendee validation against payments).
+  /** An attendee's own orders. Attendee IDs are already visible on the public social page. */
+  f.get<SocialParams & { Querystring: AttendeeOrdersQuery }>(
+    '/public/:socialId/orders',
+    { preHandler: requireSocial },
+    async (request, reply) => {
+      const { attendeeId } = request.query ?? ({} as AttendeeOrdersQuery);
+      if (typeof attendeeId !== 'string' || !attendeeId) {
+        return reply.code(400).send({ error: 'attendeeId is required' });
+      }
+      const orders = await readDrinkOrders(request.params.socialId);
+      return orders.filter((o) => o.attendeeId === attendeeId);
+    }
+  );
+
+  /**
+   * Place an order. The attendee must be a registered (non-waitlisted) payment on this
+   * social, and ordering closes once the social's date has passed (same cutoff as registration).
+   */
+  f.post<SocialParams & { Body: PlaceOrderBody }>('/public/:socialId/orders', async (request, reply) => {
+    const { socialId } = request.params;
+    const { attendeeId, drinkId, qty, note } = request.body ?? ({} as PlaceOrderBody);
+
+    if (typeof attendeeId !== 'string' || !attendeeId) {
+      return reply.code(400).send({ error: 'attendeeId is required' });
+    }
+    if (typeof drinkId !== 'string' || !drinkId) {
+      return reply.code(400).send({ error: 'drinkId is required' });
+    }
+    if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1) {
+      return reply.code(400).send({ error: 'qty must be a positive integer' });
+    }
+    if (note !== undefined && (typeof note !== 'string' || note.length > MAX_NOTE_LENGTH)) {
+      return reply.code(400).send({ error: `note must be a string of at most ${MAX_NOTE_LENGTH} characters` });
+    }
+
+    const social = await findSocial(socialId);
+    if (!social) return reply.code(404).send({ error: 'Social not found' });
+    if (social.date < getTodayInTimezone(social.timezone)) {
+      return reply.code(403).send({
+        error: `Drink ordering is closed for this session. The event date (${social.date}) has passed.`,
+      });
+    }
+
+    const attendee = (await readPayments(socialId)).find((p) => p.id === attendeeId);
+    if (!attendee) return reply.code(404).send({ error: 'Attendee not found' });
+    if (attendee.waitlistPosition != null) {
+      return reply.code(403).send({ error: 'Waitlisted attendees cannot order drinks' });
+    }
+
+    const drink = (await readDrinkMenu(socialId)).find((d) => d.id === drinkId && !d.deletedUTC);
+    if (!drink) return reply.code(404).send({ error: 'Drink not found' });
+
+    const now = new Date().toISOString();
+    const trimmedNote = note?.trim();
+    const order: DrinkOrder = {
+      id: uuidv4(),
+      socialId,
+      attendeeId: attendee.id,
+      attendeeName: attendee.participantName, // from the server, never the client
+      drinkId: drink.id,
+      qty,
+      unitCents: drink.priceCents,
+      // TODO(step 4): initial status depends on the payment mode (tab / unpaid).
+      status: DrinkOrderStatus.pending,
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+      createdUTC: now,
+      updatedUTC: now,
+    };
+
+    await updateDrinkOrders(socialId, (orders) => {
+      orders.push(order);
+    });
+    return reply.code(201).send(order);
+  });
 }

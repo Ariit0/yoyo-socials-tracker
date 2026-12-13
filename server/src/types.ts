@@ -44,8 +44,8 @@ export interface SocialDrink {
 export interface DrinkOrder {
   id: string;
   socialId: string;
-  attendeeId: string; // UUID referencing the attendee
-  attendeeName: string; // display name snapshot
+  attendeeId: string; // Payment.id of the attendee who ordered
+  attendeeName: string; // snapshot of Payment.participantName at order time
   drinkId: string; // references SocialDrink.id
   qty: number; // positive integer
   unitCents: number; // price snapshot in integer cents at order time
