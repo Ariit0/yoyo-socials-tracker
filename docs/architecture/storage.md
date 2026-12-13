@@ -77,7 +77,9 @@ It reads first and writes only when something has expired, through the normal st
 
 ### Default Drink Catalog
 
-`DEFAULT_DRINK_CATALOG` (`server/src/store/seed-drinks.ts`) is the standard list of drinks and toppings. `seedDrinkCatalog()` adds each one whose name (case-insensitive) isn't already a live catalog drink, so it is safe to re-run and never changes existing drinks.
+`DEFAULT_DRINK_CATALOG` (`server/src/store/seed-drinks.ts`) is the standard list of drinks and toppings. `seedDrinkCatalog()` adds each one whose name (case-insensitive) isn't already a live catalog drink, marked `isDefault`, so it is safe to re-run. It never changes an existing drink's name or price; one that has never had a default setting gets marked as a default.
+
+Catalog drinks with `isDefault` (starred on the catalog page) go onto a new social's menu when it is created with **Add default drinks** ticked (`addDefaultDrinks` on `POST /socials`). They are copied like any catalog drink: price snapshots, and only drinks in the social's currency.
 
 - **Local:** `cd server && npm run seed:drinks`
 - **Prod:** Lambda console → `yoyo-api-{env}` → Test, event `{ "task": "seed-drinks" }`

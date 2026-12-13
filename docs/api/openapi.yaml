@@ -252,6 +252,7 @@ components:
         priceMinor: { type: integer, minimum: 0, description: Price in integer minor units of `currency` (650 = $6.50 AUD) }
         currency: { type: string, pattern: '^[A-Z]{3}$', example: AUD }
         kind: { $ref: '#/components/schemas/DrinkKind' }
+        isDefault: { type: boolean, description: "Put on a new social's menu when it is created with addDefaultDrinks. Absent = false" }
         createdUTC: { type: string, format: date-time }
         updatedUTC: { type: string, format: date-time }
         deletedUTC: { type: string, format: date-time, nullable: true }
@@ -312,18 +313,20 @@ components:
         priceMinor: { type: integer, minimum: 0 }
         currency: { type: string, pattern: '^[A-Z]{3}$', description: Defaults to AUD }
         kind: { $ref: '#/components/schemas/DrinkKind' }
+        isDefault: { type: boolean }
 
     UpdateDrinkRequest:
       type: object
       description: |
         Partial update of a catalog or menu drink. Send `deletedUTC` (any string) to soft-delete
         (server time is used) or `null` to restore. Deleted drinks can only be restored, not edited.
-        `currency` is accepted for catalog drinks only.
+        `currency` and `isDefault` are accepted for catalog drinks only.
       properties:
         name: { type: string }
         priceMinor: { type: integer, minimum: 0 }
         kind: { $ref: '#/components/schemas/DrinkKind' }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
+        isDefault: { type: boolean }
         deletedUTC: { type: string, nullable: true }
 
     CreateMenuDrinkRequest:
@@ -399,6 +402,9 @@ components:
         fixedPriceMinor:
           type: integer
           minimum: 0
+        addDefaultDrinks:
+          type: boolean
+          description: Put the catalog's default drinks (isDefault, same currency as the social) on the new social's menu.
         headcountLimit:
           type: integer
           minimum: 1
