@@ -22,7 +22,7 @@ import {
   isOrderStatus,
   ORDER_STATUSES,
 } from '../utils/drinkOrderStatus.js';
-import { requireAuth } from './auth.js';
+import { requireDrinksAccess } from './auth.js';
 import { findTokenGroup } from '../utils/registrationToken.js';
 
 // ─── Request bodies ───
@@ -133,6 +133,14 @@ async function socialExists(socialId: string): Promise<boolean> {
   return (await findSocial(socialId)) !== null;
 }
 
+/** A social as the drinks pages see it (GET /drinks/socials). */
+interface DrinkSocial {
+  id: string;
+  name: string;
+  date: string;
+  currency: string;
+}
+
 export default async function drinksPlugin(f: FastifyInstance) {
   /** preHandler: 404 if :socialId is missing or soft-deleted. */
   const requireSocial = async (request: FastifyRequest<SocialParams>, reply: FastifyReply) => {
@@ -141,8 +149,22 @@ export default async function drinksPlugin(f: FastifyInstance) {
     }
   };
 
-  const organiser = { preHandler: [requireAuth] };
-  const organiserSocial = { preHandler: [requireAuth, requireSocial] };
+  // Organiser routes: the admin login or the drinks-only login.
+  const organiser = { preHandler: [requireDrinksAccess] };
+  const organiserSocial = { preHandler: [requireDrinksAccess, requireSocial] };
+
+  // ─── Socials (organiser) ───
+
+  /**
+   * The socials the drinks pages need: identity, date and currency only. The drinks-only login
+   * can't read GET /socials (attendees, amounts and debts), so the drinks UI uses this instead.
+   */
+  f.get('/socials', organiser, async (): Promise<DrinkSocial[]> => {
+    const store = await readStore();
+    return store.socials
+      .filter((s) => !s.deletedUTC)
+      .map((s) => ({ id: s.id, name: s.name, date: s.date, currency: socialCurrency(s) }));
+  });
 
   // ─── Catalog (organiser) ───
 
