@@ -303,10 +303,13 @@ export default async function socialsPlugin(f: FastifyInstance) {
     if (group.length === 0) return reply.code(403).send({ error: 'Invalid registration token' });
 
     return reply.send({
+      // The caller's own court-share amounts only — the public page never shows amounts.
       payments: group.map((p) => ({
         id: p.id,
         name: p.participantName,
         waitlistPosition: p.waitlistPosition ?? null,
+        amount: p.amount,
+        paid: p.paid,
       })),
     });
   });
