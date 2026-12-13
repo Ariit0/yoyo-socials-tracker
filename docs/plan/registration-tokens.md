@@ -83,13 +83,15 @@ POST /socials/:socialId/payments/:paymentId/return-link   (requireAuth)
 
 ### Verification
 
-A shared helper in `server/src/utils/registrationToken.ts`:
+A shared helper in `server/src/utils/registrationToken.ts` *(implemented in part 1)*:
 
 ```ts
 generateRegistrationToken(): { token: string; hash: string }
 hashRegistrationToken(token: string): string
-/** Payments in this social whose hash matches the X-Registration-Token header (empty if none). */
-findTokenGroup(payments: Payment[], request: FastifyRequest): Payment[]
+readRegistrationToken(request): string | null        // 64 lowercase hex chars, else null
+/** Payments whose hash matches the X-Registration-Token header (empty if none/invalid; legacy never match). */
+findTokenGroup(payments: Payment[], request: Pick<FastifyRequest, 'headers'>): Payment[]
+stripSecretFields(value: unknown): unknown           // used by the preSerialization hook
 ```
 
 Comparison uses `crypto.timingSafeEqual` on the hashes. A plain SHA-256 is sufficient because the token is high-entropy random; a slow password hash isn't needed.
@@ -110,7 +112,7 @@ All 403s use `{ error: 'Invalid registration token' }`. Date cutoffs, the waitli
 
 ### Never leaking the hash
 
-`Payment.registrationTokenHash?: string` (server type only — **not** mirrored on the client). Strip it in one `toPaymentResponse(payment)` used everywhere payments are serialised: `buildSocialSummary` (organiser views, `GET /payments`), the register response, and the organiser routes in `routes/payments.ts`.
+`Payment.registrationTokenHash?: string` (server type only — **not** mirrored on the client). An app-level `preSerialization` hook in `index.ts` runs `stripSecretFields` on every JSON response, removing the key at any depth. This covers every current and future route, rather than relying on each route to strip it. *(Implemented in part 1; removing the hook makes 7 of 9 payment-returning routes leak the hash.)*
 
 ## Client Changes
 

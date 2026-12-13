@@ -98,6 +98,7 @@ export interface Payment {
   updatedUTC: string; // ISO 8601 — updated on every mutation
   waitlistPosition?: number | null; // null = registered attendee, positive int = waitlist position
   version: number; // optimistic lock counter — incremented on every mutation
+  registrationTokenHash?: string; // SHA-256 of the return-link token; server-only, stripped from all responses
 }
 
 export interface SocialSummary extends Social {

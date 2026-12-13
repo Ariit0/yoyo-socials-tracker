@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import socialRouter from './routes/socials.js';
 import paymentRouter from './routes/payments.js';
 import authRouter, { extendTokenExpiry } from './routes/auth.js';
+import { stripSecretFields } from './utils/registrationToken.js';
 import pingRouter from './routes/ping.js';
 import attendanceRouter from './routes/attendance.js';
 import drinksRouter from './routes/drinks.js';
@@ -16,6 +17,8 @@ export function createApp() {
 
   app.register(cors, { origin: true });
   app.addHook('onRequest', extendTokenExpiry);
+  // Remove server-only fields (registrationTokenHash) from every JSON response, so no route can leak them.
+  app.addHook('preSerialization', async (_request, _reply, payload) => stripSecretFields(payload));
   app.get('/', async () => {
     return { message: 'Badminton Social Tracker API' };
   });
