@@ -21,6 +21,7 @@ npm-debug.log*
 
 # Terraform
 infrastructure/lambda.zip
+infrastructure/terraform/lambda.zip
 infrastructure/terraform/.terraform/
 
 infrastructure/terraform/terraform.tfstate
