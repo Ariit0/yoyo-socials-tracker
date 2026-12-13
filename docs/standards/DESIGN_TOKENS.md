@@ -118,6 +118,14 @@ const styles = {
 };
 ```
 
+## Themes
+
+A theme (`client/src/styles/themes.ts`) is plain data: an `id`, a `name` and `colors`, a partial map of token keys to override. `useTheme(theme)` (`client/src/hooks/useTheme.ts`) writes the overrides as `--color-*` variables on `<html>` while the page is mounted and removes them on unmount; anything not overridden keeps its default.
+
+- The register page uses `yoyoTeaMoments` (the Yoyo Tea Moments palette, as in ybc-socials).
+- Per-account branding later: load a `Theme` for the account and pass it to `useTheme`.
+- **Themes only reach colours set through `var(--color-*)`.** The `color` constants in `tokens.ts` are fixed default values, so a component that should follow a theme must use `'var(--color-text-secondary)'` and similar strings, not `color.textSecondary` or hex.
+
 ## Adding New Tokens
 
 1. **Add to `tokens.ts`** — place in the correct category group
