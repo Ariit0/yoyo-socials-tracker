@@ -41,6 +41,7 @@ server/
 │       ├── costCalculator.ts     # Cost splitting, charge calculation, summaries
 │       ├── currency.ts           # Currency defaults and validation (drinks)
 │       ├── date.ts               # getTodayInTimezone (registration/ordering cutoff)
+│       ├── ics.ts                # iCalendar (.ics) files: session event, payment reminder
 │       ├── drinkOrderStatus.ts   # Drink order status transition rules
 │       └── registrationToken.ts  # Return-link tokens: generate, hash, find group, strip from responses
 └── package.json
@@ -87,6 +88,8 @@ All routes are prefixed with `/badminton`. Full spec: [`docs/api/openapi.yaml`](
 | `PATCH` | `/socials/:id` | ✓ | Update details, or soft-delete/restore via `deletedUTC`. |
 | `POST` | `/socials/:id/payments` | ✓ | Add attendees. |
 | `GET` | `/socials/:id/public` | — | Public info (no amounts). |
+| `GET` | `/socials/:id/public/event.ics` | — | The session as an iCalendar file (`text/calendar`, inline, UTC times); 404 without start/end times. |
+| `GET` | `/socials/:id/public/payment-reminder.ics` | — | "Pay for …" reminder file with an alert; optional `?owedMinor=` total. No private link in it. |
 | `POST` | `/socials/:id/register` | token* | Self-registration (creates payments; closes after the social's date). Issues a return-link token, or joins the group of the token sent. |
 | `GET` | `/socials/:id/registration` | token | The token's registration group. |
 | `DELETE` | `/socials/:socialId/payments/:paymentId` | token | Self-unregister; the token's group must contain the payment. Returns `PublicSocialInfo`. |
