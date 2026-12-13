@@ -1,0 +1,150 @@
+import React from 'react';
+import Badge from '../atoms/Badge';
+import Box from '../atoms/Box';
+import Button from '../atoms/Button';
+import Typography from '../atoms/Typography';
+import { color } from '../../styles/tokens';
+import { formatMinor } from '../../utils/money';
+import { isOpenOrder, ORDER_STATUS_LABEL, orderTotalMinor, organiserTransitions } from '../../utils/drinkOrderStatus';
+import { DrinkOrder, DrinkOrderStatus } from '../../types';
+
+interface DrinkOrderListProps {
+  orders: DrinkOrder[];
+  /** Drink names by SocialDrink.id; removed menu drinks fall back to "Removed drink". */
+  drinkNames: Map<string, string>;
+  currency: string;
+  loading: boolean;
+  updatingId: string | null;
+  onSetStatus: (order: DrinkOrder, status: DrinkOrderStatus) => void;
+}
+
+type BadgeVariant = 'success' | 'danger' | 'warning' | 'info';
+
+const STATUS_BADGE: Record<DrinkOrderStatus, BadgeVariant> = {
+  tab: 'info',
+  unpaid: 'warning',
+  paid: 'success',
+  refunded: 'danger',
+  cancelled: 'danger',
+};
+
+const ACTION_LABEL: Record<DrinkOrderStatus, string> = {
+  paid: 'Mark paid',
+  cancelled: 'Cancel',
+  refunded: 'Refund',
+  unpaid: 'Undo cancel',
+  tab: 'Move to tab',
+};
+
+const muted: React.CSSProperties = { color: color.textSecondary, fontSize: '0.85rem' };
+
+function sumMinor(orders: DrinkOrder[]): number {
+  return orders.reduce((total, o) => total + orderTotalMinor(o), 0);
+}
+
+const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <Box variant="stat" style={{ flex: '1 1 7rem', padding: '0.6rem 0.8rem' }}>
+    <Typography variant="span" style={{ ...muted, display: 'block' }}>{label}</Typography>
+    <Typography variant="span" style={{ fontWeight: 700, fontSize: '1.05rem' }}>{value}</Typography>
+  </Box>
+);
+
+/** Organiser view of one social's drink orders: totals, then orders grouped by attendee. */
+const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
+  orders,
+  drinkNames,
+  currency,
+  loading,
+  updatingId,
+  onSetStatus,
+}) => {
+  const byStatus = (statuses: DrinkOrderStatus[]) => orders.filter((o) => statuses.includes(o.status));
+  const tab = byStatus([DrinkOrderStatus.tab]);
+  const unpaid = byStatus([DrinkOrderStatus.unpaid]);
+  const paid = byStatus([DrinkOrderStatus.paid]);
+
+  const groups = new Map<string, { name: string; orders: DrinkOrder[] }>();
+  for (const order of [...orders].sort((a, b) => a.createdUTC.localeCompare(b.createdUTC))) {
+    const group = groups.get(order.attendeeId) ?? { name: order.attendeeName, orders: [] };
+    group.orders.push(order);
+    groups.set(order.attendeeId, group);
+  }
+  const sortedGroups = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+  return (
+    <Box style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: `1px solid ${color.borderSecondary}` }}>
+      <Typography variant="h3" spacing="sm" style={{ fontSize: '1.05rem' }}>
+        Drink orders ({orders.length})
+      </Typography>
+
+      <Box style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+        <Stat label={`On tab (${tab.length})`} value={formatMinor(sumMinor(tab), currency)} />
+        <Stat label={`Pay in person (${unpaid.length})`} value={formatMinor(sumMinor(unpaid), currency)} />
+        <Stat label={`Paid (${paid.length})`} value={formatMinor(sumMinor(paid), currency)} />
+      </Box>
+
+      {loading ? (
+        <Typography style={muted}>Loading orders…</Typography>
+      ) : orders.length === 0 ? (
+        <Typography style={muted}>No drink orders yet.</Typography>
+      ) : (
+        sortedGroups.map((group) => {
+          const open = group.orders.filter((o) => isOpenOrder(o.status));
+          return (
+            <Box key={group.name + group.orders[0].attendeeId} style={{ marginBottom: '0.75rem' }}>
+              <Typography variant="h4" spacing="xs" style={{ fontSize: '0.95rem' }}>
+                {group.name}
+                {open.length > 0 && (
+                  <Typography variant="span" style={{ ...muted, fontWeight: 400 }}>
+                    {' '}· owes {formatMinor(sumMinor(open), currency)}
+                  </Typography>
+                )}
+              </Typography>
+              {group.orders.map((order) => {
+                const settled = !isOpenOrder(order.status);
+                return (
+                  <Box
+                    key={order.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.6rem',
+                      flexWrap: 'wrap',
+                      padding: '0.3rem 0',
+                      opacity: order.status === DrinkOrderStatus.cancelled || order.status === DrinkOrderStatus.refunded ? 0.6 : 1,
+                    }}
+                  >
+                    <Typography variant="span" style={{ flex: '1 1 12rem' }}>
+                      {order.qty} × {drinkNames.get(order.drinkId) ?? 'Removed drink'}
+                      {order.note && <Typography variant="span" style={muted}> — “{order.note}”</Typography>}
+                    </Typography>
+                    <Badge variant={STATUS_BADGE[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
+                    <Typography
+                      variant="span"
+                      style={{ minWidth: '4.5rem', textAlign: 'right', textDecoration: settled && order.status !== DrinkOrderStatus.paid ? 'line-through' : 'none' }}
+                    >
+                      {formatMinor(orderTotalMinor(order), order.currency)}
+                    </Typography>
+                    {organiserTransitions(order.status).map((next) => (
+                      <Button
+                        key={next}
+                        size="sm"
+                        variant={next === DrinkOrderStatus.paid ? 'primary' : 'secondary'}
+                        disabled={updatingId === order.id}
+                        onClick={() => onSetStatus(order, next)}
+                      >
+                        {ACTION_LABEL[next]}
+                      </Button>
+                    ))}
+                  </Box>
+                );
+              })}
+            </Box>
+          );
+        })
+      )}
+    </Box>
+  );
+};
+
+export default DrinkOrderList;

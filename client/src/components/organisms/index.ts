@@ -8,3 +8,5 @@ export { default as DrinkCatalogTable } from './DrinkCatalogTable';
 
 export { default as SocialDrinkMenu } from './SocialDrinkMenu';
 export type { MenuSourceSocial } from './SocialDrinkMenu';
+
+export { default as DrinkOrderList } from './DrinkOrderList';

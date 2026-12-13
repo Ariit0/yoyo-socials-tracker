@@ -1,10 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import SocialDrinkMenu, { MenuSourceSocial } from '../components/organisms/SocialDrinkMenu';
+import DrinkOrderList from '../components/organisms/DrinkOrderList';
 import { DrinkFormValues } from '../components/molecules/DrinkForm';
 import { setError } from '../contexts/ErrorStore';
 import { addToast } from '../contexts/ToastStore';
-import { useDrinkCatalog, useSocialDrinkMenu } from '../hooks/useDrinks';
-import { SocialDrink, SocialSummary } from '../types';
+import { useDrinkCatalog, useSocialDrinkMenu, useSocialDrinkOrders } from '../hooks/useDrinks';
+import { DrinkOrder, DrinkOrderStatus, SocialDrink, SocialSummary } from '../types';
+import { ORDER_STATUS_LABEL } from '../utils/drinkOrderStatus';
 
 const DEFAULT_CURRENCY = 'AUD';
 
@@ -25,10 +27,36 @@ const SocialDrinksPanel: React.FC<SocialDrinksPanelProps> = ({ social, allSocial
   const currency = social.currency ?? DEFAULT_CURRENCY;
   const { query, menu, add, update, copyFrom } = useSocialDrinkMenu(social.id);
   const catalog = useDrinkCatalog();
+  const orders = useSocialDrinkOrders(social.id);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (query.isError) setError(errorMessage(query.error, 'Failed to load the drinks menu'));
   }, [query.isError, query.error]);
+
+  useEffect(() => {
+    if (orders.query.isError) setError(errorMessage(orders.query.error, 'Failed to load drink orders'));
+  }, [orders.query.isError, orders.query.error]);
+
+  const drinkNames = new Map(menu.map((d) => [d.id, d.name]));
+
+  const handleSetStatus = (order: DrinkOrder, status: DrinkOrderStatus) => {
+    if (
+      status === DrinkOrderStatus.refunded &&
+      !window.confirm(`Mark ${order.attendeeName}'s order as refunded? This can't be undone.`)
+    ) {
+      return;
+    }
+    setUpdatingOrderId(order.id);
+    orders.setStatus.mutate(
+      { orderId: order.id, status },
+      {
+        onError: (err) =>
+          setError(errorMessage(err, `Failed to mark the order ${ORDER_STATUS_LABEL[status].toLowerCase()}`)),
+        onSettled: () => setUpdatingOrderId(null),
+      }
+    );
+  };
 
   const copySources: MenuSourceSocial[] = allSocials
     .filter((s) => s.id !== social.id && (s.currency ?? DEFAULT_CURRENCY) === currency)
@@ -110,20 +138,30 @@ const SocialDrinksPanel: React.FC<SocialDrinksPanelProps> = ({ social, allSocial
   };
 
   return (
-    <SocialDrinkMenu
-      socialId={social.id}
-      currency={currency}
-      menu={menu}
-      catalog={catalog.drinks}
-      copySources={copySources}
-      loading={query.isLoading}
-      busy={busy}
-      onAddFromCatalog={handleAddFromCatalog}
-      onAddCustom={handleAddCustom}
-      onUpdate={handleUpdate}
-      onRemove={handleRemove}
-      onCopyFrom={handleCopyFrom}
-    />
+    <>
+      <SocialDrinkMenu
+        socialId={social.id}
+        currency={currency}
+        menu={menu}
+        catalog={catalog.drinks}
+        copySources={copySources}
+        loading={query.isLoading}
+        busy={busy}
+        onAddFromCatalog={handleAddFromCatalog}
+        onAddCustom={handleAddCustom}
+        onUpdate={handleUpdate}
+        onRemove={handleRemove}
+        onCopyFrom={handleCopyFrom}
+      />
+      <DrinkOrderList
+        orders={orders.orders}
+        drinkNames={drinkNames}
+        currency={currency}
+        loading={orders.query.isLoading}
+        updatingId={updatingOrderId}
+        onSetStatus={handleSetStatus}
+      />
+    </>
   );
 };
 

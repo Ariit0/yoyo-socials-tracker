@@ -123,7 +123,8 @@ export function useSocialDrinkMenu(socialId: string) {
 export function useSocialDrinkOrders(socialId: string) {
   const key = drinkKeys.orders(socialId);
   const list = useOptimisticList<DrinkOrder>(key);
-  const query = useQuery({ queryKey: key, queryFn: () => listSocialOrders(socialId) });
+  // Players order while the organiser watches: poll so new orders show up.
+  const query = useQuery({ queryKey: key, queryFn: () => listSocialOrders(socialId), refetchInterval: 30_000 });
 
   const setStatus = useMutation({
     mutationFn: ({ orderId, status }: { orderId: string; status: DrinkOrderStatus }) =>
