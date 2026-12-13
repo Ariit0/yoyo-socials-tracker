@@ -29,7 +29,8 @@ function takeInitialToken(socialId: string | null): { token: string | null; from
   if (!socialId) return { token: null, fromUrl: false };
   const fromHash = readTokenFromHash(window.location.hash);
   if (fromHash) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    // Keep history.state: React Router stores its entry key there.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     return { token: fromHash, fromUrl: true };
   }
   return { token: loadStoredToken(socialId), fromUrl: false };

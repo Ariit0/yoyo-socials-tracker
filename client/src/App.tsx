@@ -1,7 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useMatch,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 import { clearAuthExpired, getAuthToken, isAuthExpired, issueReturnLink, logout as apiLogout, setAuthToken } from './api';
-import { Payment, SocialSummary } from './types';
 import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
 import DebtPage from './pages/DebtPage';
@@ -20,53 +32,45 @@ import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 import { ToastProvider } from './contexts/ToastStore';
 
-type Route = 'dashboard' | 'debt' | 'drinks' | 'socialDrinks' | 'register';
-
-function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socialId: string | null } {
-  if (pathname === '/register' || pathname === '/register/') {
-    return { isRegisterRoute: true, socialId: null };
-  }
-  const match = pathname.match(/^\/register\/([^/]+)\/?$/);
-  if (match) {
-    return { isRegisterRoute: true, socialId: decodeURIComponent(match[1]) };
-  }
-  return { isRegisterRoute: false, socialId: null };
-}
-
-/** `/drinks/:socialId` → the social's ID, else null. */
-function parseSocialDrinksRoute(pathname: string): string | null {
-  const match = pathname.match(/^\/drinks\/([^/]+)\/?$/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-function parseRoute(pathname: string): Route {
-  if (pathname === '/debt' || pathname === '/debt/') return 'debt';
-  if (pathname === '/drinks' || pathname === '/drinks/') return 'drinks';
-  if (parseSocialDrinksRoute(pathname)) return 'socialDrinks';
-  const { isRegisterRoute } = parseRegisterRoute(pathname);
-  if (isRegisterRoute) return 'register';
-  return 'dashboard';
-}
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 5 * 1000, refetchOnWindowFocus: false },
   },
 });
 
-// ---------------------------------------------------------------------------
-// DashboardView — only rendered when authenticated; owns useDashboard() hook
-// ---------------------------------------------------------------------------
-const DashboardView: React.FC<{
-  pathname: string;
-  onLogout: () => void;
-  onNavigate: (path: string) => void;
-}> = ({ pathname, onLogout, onNavigate }) => {
-  const currentRoute = parseRoute(pathname);
-  const dashboard = useDashboard();
+type Dashboard = ReturnType<typeof useDashboard>;
 
-  // Clear stale token on mount — if the server was restarted, in-memory tokens
-  // are wiped but the browser still has the old token, causing 401 errors.
+/** The organiser layout's dashboard data and mutations, for its child routes. */
+function useDashboardContext(): Dashboard {
+  return useOutletContext<Dashboard>();
+}
+
+/** Scroll to the top on forward navigation; back/forward keeps the browser's scroll position. */
+const ScrollToTop: React.FC = () => {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+  return null;
+};
+
+// ---------------------------------------------------------------------------
+// OrganiserLayout — header, nav and dashboard data for every signed-in route
+// ---------------------------------------------------------------------------
+const OrganiserLayout: React.FC<{
+  onLogout: () => void;
+  onLogin: (token: string) => void;
+  authExpired: boolean;
+}> = ({ onLogout, onLogin, authExpired }) => {
+  const navigate = useNavigate();
+  const dashboard = useDashboard();
+  const { error, dismiss } = useErrorBanner();
+  const onDashboard = useMatch('/');
+  const onDebt = useMatch('/debt');
+  const onDrinks = useMatch({ path: '/drinks', end: false });
+
+  // Clear a stale token: the browser can keep one the server no longer accepts.
   useEffect(() => {
     if (!dashboard.socialsQuery.isError) return;
     const err = dashboard.socialsQuery.error;
@@ -80,7 +84,6 @@ const DashboardView: React.FC<{
     console.warn('Stale token detected — clearing and redirecting to login');
     setAuthToken(null);
     onLogout();
-    window.history.pushState({}, '', '/');
   }, [dashboard.socialsQuery.isError, dashboard.socialsQuery.error, onLogout]);
 
   // Push mutation/query errors into the shared error store.
@@ -104,97 +107,114 @@ const DashboardView: React.FC<{
     dashboard.createSocialMutation.isError, dashboard.createSocialMutation.error,
   ]);
 
-  const navLink = (route: Route, label: string, path: string) => (
-    <Button
-      variant={currentRoute === route || (route === 'drinks' && currentRoute === 'socialDrinks') ? 'primary' : 'secondary'}
-      onClick={() => onNavigate(path)}
-    >
+  const navLink = (active: boolean, label: string, path: string) => (
+    <Button variant={active ? 'primary' : 'secondary'} onClick={() => navigate(path)}>
       {label}
     </Button>
   );
 
   return (
-    <div className="app-container">
-      <header className="app-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-          <div>
-            <Typography variant="h1">Badminton Social Tracker</Typography>
-            <p className="app-subtitle">
-              Track who owes you for sessions, split costs by formula, or set a fixed price to see
-              potential profit.
-            </p>
-          </div>
-          <nav className="app-nav">
-            {navLink('dashboard', 'Dashboard', '/')}
-            {navLink('debt', 'Debts', '/debt')}
-            {navLink('drinks', 'Drinks', '/drinks')}
-            <Button variant="secondary" onClick={onLogout}>
-              Logout
-            </Button>
-          </nav>
-        </div>
-      </header>
-
-      {currentRoute === 'socialDrinks' ? (
-        <SocialDrinksPage
-          socialId={parseSocialDrinksRoute(pathname) ?? ''}
-          allSocials={dashboard.socials}
-          socialsLoading={dashboard.socialsQuery.isLoading}
-          onNavigate={onNavigate}
-        />
-      ) : currentRoute === 'drinks' ? (
-        <DrinkCatalogPage socials={dashboard.socials} onOpenSocial={(id) => onNavigate(`/drinks/${id}`)} />
-      ) : currentRoute === 'debt' ? (
-        <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} onBack={() => onNavigate('/')} />
-      ) : (
-        <>
-          <OwedSummary socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
-
-          <div className="main-grid">
-            <SocialForm onCreateSocial={dashboard.createSocial} />
+    <>
+      <div className="app-container">
+        <header className="app-header">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
             <div>
-              <SocialList
-                socials={dashboard.socials}
-                onTogglePaid={dashboard.togglePaid}
-                onDeletePayment={dashboard.deletePayment}
-                onDeleteSocial={dashboard.deleteSocial}
-                onAddAttendee={dashboard.addAttendee}
-                onUpdateSocial={dashboard.updateSocial}
-                onToggleAttendance={dashboard.toggleAttendance}
-                onManageDrinks={(id) => onNavigate(`/drinks/${id}`)}
-                onIssueReturnLink={async (socialId, paymentId) => {
-                  const { path } = await issueReturnLink(socialId, paymentId);
-                  return `${window.location.origin}${path}`;
-                }}
-              />
+              <Typography variant="h1">Badminton Social Tracker</Typography>
+              <p className="app-subtitle">
+                Track who owes you for sessions, split costs by formula, or set a fixed price to see
+                potential profit.
+              </p>
             </div>
+            <nav className="app-nav">
+              {navLink(Boolean(onDashboard), 'Dashboard', '/')}
+              {navLink(Boolean(onDebt), 'Debts', '/debt')}
+              {navLink(Boolean(onDrinks), 'Drinks', '/drinks')}
+              <Button variant="secondary" onClick={onLogout}>
+                Logout
+              </Button>
+            </nav>
           </div>
-        </>
-      )}
-    </div>
+        </header>
+
+        <Outlet context={dashboard} />
+      </div>
+      {authExpired && <AuthExpiredModal onLogin={onLogin} />}
+      <ErrorBanner message={error} onClose={dismiss} />
+    </>
   );
 };
 
 // ---------------------------------------------------------------------------
-// App — top-level component; no hooks called unconditionally
+// Route elements — adapt router state (params, navigate) to page props
+// ---------------------------------------------------------------------------
+const DashboardRoute: React.FC = () => {
+  const dashboard = useDashboardContext();
+  const navigate = useNavigate();
+  return (
+    <>
+      <OwedSummary socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} />
+
+      <div className="main-grid">
+        <SocialForm onCreateSocial={dashboard.createSocial} />
+        <div>
+          <SocialList
+            socials={dashboard.socials}
+            onTogglePaid={dashboard.togglePaid}
+            onDeletePayment={dashboard.deletePayment}
+            onDeleteSocial={dashboard.deleteSocial}
+            onAddAttendee={dashboard.addAttendee}
+            onUpdateSocial={dashboard.updateSocial}
+            onToggleAttendance={dashboard.toggleAttendance}
+            onManageDrinks={(id) => navigate(`/drinks/${encodeURIComponent(id)}`)}
+            onIssueReturnLink={async (socialId, paymentId) => {
+              const { path } = await issueReturnLink(socialId, paymentId);
+              return `${window.location.origin}${path}`;
+            }}
+          />
+        </div>
+      </div>
+    </>
+  );
+};
+
+const DebtRoute: React.FC = () => {
+  const dashboard = useDashboardContext();
+  const navigate = useNavigate();
+  return <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} onBack={() => navigate('/')} />;
+};
+
+const DrinkCatalogRoute: React.FC = () => {
+  const dashboard = useDashboardContext();
+  const navigate = useNavigate();
+  return <DrinkCatalogPage socials={dashboard.socials} onOpenSocial={(id) => navigate(`/drinks/${encodeURIComponent(id)}`)} />;
+};
+
+const SocialDrinksRoute: React.FC = () => {
+  const dashboard = useDashboardContext();
+  const navigate = useNavigate();
+  const { socialId = '' } = useParams();
+  return (
+    <SocialDrinksPage
+      socialId={socialId}
+      allSocials={dashboard.socials}
+      socialsLoading={dashboard.socialsQuery.isLoading}
+      onNavigate={(path) => navigate(path)}
+    />
+  );
+};
+
+const RegisterRoute: React.FC = () => {
+  const { socialId } = useParams();
+  return <SelfRegisterPage socialId={socialId ?? null} />;
+};
+
+// ---------------------------------------------------------------------------
+// App — routes and organiser auth state
 // ---------------------------------------------------------------------------
 const App: React.FC = () => {
-  // The pathname is the routing state; the route is derived from it, so moving between two
-  // pages of the same kind (e.g. two socials' drinks pages) still re-renders.
-  const [pathname, setPathname] = useState(window.location.pathname);
-  const currentRoute = parseRoute(pathname);
-  const { socialId } = parseRegisterRoute(pathname);
+  const navigate = useNavigate();
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
   const [authExpired, setAuthExpired] = useState(isAuthExpired());
-  const { error, dismiss } = useErrorBanner();
-
-  useEffect(() => {
-    const onPopState = () => {
-      setPathname(window.location.pathname);
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
 
   // Watch for auth-expired flag set by the API client
   useEffect(() => {
@@ -227,33 +247,33 @@ const App: React.FC = () => {
     }
     setAuthToken(null);
     setIsAuthenticated(false);
-    window.history.pushState({}, '', '/');
-    setPathname('/');
-  }, []);
-
-  const navigate = useCallback((path: string) => {
-    window.history.pushState({}, '', path);
-    setPathname(path);
-    window.scrollTo(0, 0);
-  }, []);
-
-  if (currentRoute === 'register') {
-    return <SelfRegisterPage socialId={socialId} />;
-  }
-
-  if (!isAuthenticated) {
-    return <LoginPage onLogin={handleLogin} />;
-  }
+    navigate('/');
+  }, [navigate]);
 
   return (
     <>
-      <DashboardView
-        pathname={pathname}
-        onLogout={handleLogout}
-        onNavigate={navigate}
-      />
-      {authExpired && <AuthExpiredModal onLogin={handleLogin} />}
-      <ErrorBanner message={error} onClose={dismiss} />
+      <ScrollToTop />
+      <Routes>
+        {/* Public: players register with the link; no organiser login. */}
+        <Route path="/register/:socialId?" element={<RegisterRoute />} />
+
+        {/* Organiser: the login page until signed in. */}
+        <Route
+          element={
+            isAuthenticated ? (
+              <OrganiserLayout onLogout={handleLogout} onLogin={handleLogin} authExpired={authExpired} />
+            ) : (
+              <LoginPage onLogin={handleLogin} />
+            )
+          }
+        >
+          <Route index element={<DashboardRoute />} />
+          <Route path="debt" element={<DebtRoute />} />
+          <Route path="drinks" element={<DrinkCatalogRoute />} />
+          <Route path="drinks/:socialId" element={<SocialDrinksRoute />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
     </>
   );
 };
@@ -262,11 +282,16 @@ const Root: React.FC = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <App />
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
         <VersionFooter version={__APP_VERSION__} />
       </ToastProvider>
     </QueryClientProvider>
   </ErrorBoundary>
 );
+
+/** The routes without a router, for rendering under another router (e.g. MemoryRouter in checks). */
+export { App };
 
 export default Root;
