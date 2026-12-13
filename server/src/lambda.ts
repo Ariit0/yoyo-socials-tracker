@@ -19,19 +19,28 @@ async function getHandler(): Promise<ApiHandler> {
   return cachedHandler;
 }
 
-/** The scheduled purge (EventBridge rule in infrastructure/terraform/purge.tf). */
-interface PurgeEvent {
-  task: 'purge';
-  dryRun?: boolean;
-}
+/**
+ * Maintenance tasks, invoked directly rather than through API Gateway: `purge` runs daily
+ * (EventBridge rule in infrastructure/terraform/purge.tf); `seed-drinks` is run by hand
+ * (Lambda console → Test, event `{ "task": "seed-drinks" }`).
+ */
+type TaskEvent = { task: 'purge'; dryRun?: boolean } | { task: 'seed-drinks' };
 
-function isPurgeEvent(event: unknown): event is PurgeEvent {
-  return typeof event === 'object' && event !== null && Reflect.get(event, 'task') === 'purge';
+function isTaskEvent(event: unknown): event is TaskEvent {
+  if (typeof event !== 'object' || event === null) return false;
+  const task = Reflect.get(event, 'task');
+  return task === 'purge' || task === 'seed-drinks';
 }
 
 // eslint-disable-next-line import/no-default-export
-export default async (event: APIGatewayProxyEventV2 | PurgeEvent, context: Context) => {
-  if (isPurgeEvent(event)) {
+export default async (event: APIGatewayProxyEventV2 | TaskEvent, context: Context) => {
+  if (isTaskEvent(event)) {
+    if (event.task === 'seed-drinks') {
+      const { seedDrinkCatalog } = await import('./store/seed-drinks.js');
+      const report = await seedDrinkCatalog();
+      console.log('[lambda] seed-drinks', JSON.stringify(report));
+      return report;
+    }
     const { purgeDeleted } = await import('./store/purge.js');
     const report = await purgeDeleted({ dryRun: event.dryRun === true });
     console.log('[lambda] purge', JSON.stringify(report));
