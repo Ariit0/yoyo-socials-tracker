@@ -24,6 +24,7 @@ import {
 } from '../utils/drinkOrderStatus.js';
 import { requireDrinksAccess } from './auth.js';
 import { findTokenGroup } from '../utils/registrationToken.js';
+import { menuDrinkFromCatalog } from '../utils/drinkMenu.js';
 
 // ─── Request bodies ───
 
@@ -32,6 +33,7 @@ interface CreateCatalogDrinkBody {
   priceMinor: number; // integer minor units of `currency`
   currency?: string; // ISO 4217; defaults to AUD
   kind?: DrinkKind;
+  isDefault?: boolean; // put on new socials' menus (addDefaultDrinks)
 }
 
 /** Shared by catalog and menu PATCH. `deletedUTC` (any string) soft-deletes; `null` restores. */
@@ -45,6 +47,7 @@ interface UpdateDrinkBody {
 /** Catalog drinks may also change currency; menu drinks always use the social's. */
 interface UpdateCatalogDrinkBody extends UpdateDrinkBody {
   currency?: string;
+  isDefault?: boolean;
 }
 
 /**
@@ -174,7 +177,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
   });
 
   f.post<{ Body: CreateCatalogDrinkBody }>('/catalog', organiser, async (request, reply) => {
-    const { name, priceMinor, currency, kind } = request.body ?? {};
+    const { name, priceMinor, currency, kind, isDefault } = request.body ?? {};
     if (typeof name !== 'string' || !name.trim()) {
       return reply.code(400).send({ error: 'name is required' });
     }
@@ -187,6 +190,9 @@ export default async function drinksPlugin(f: FastifyInstance) {
     if (kind !== undefined && !isValidKind(kind)) {
       return reply.code(400).send({ error: "kind must be 'drink' or 'topping'" });
     }
+    if (isDefault !== undefined && typeof isDefault !== 'boolean') {
+      return reply.code(400).send({ error: 'isDefault must be a boolean' });
+    }
 
     const now = new Date().toISOString();
     const drink: CatalogDrink = {
@@ -195,6 +201,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
       priceMinor,
       currency: currency ?? DEFAULT_CURRENCY,
       kind: kind ?? 'drink',
+      ...(isDefault ? { isDefault: true } : {}),
       createdUTC: now,
       updatedUTC: now,
     };
@@ -215,6 +222,9 @@ export default async function drinksPlugin(f: FastifyInstance) {
       if (body.currency !== undefined && !isCurrencyCode(body.currency)) {
         return reply.code(400).send({ error: 'currency must be an ISO 4217 code, e.g. AUD' });
       }
+      if (body.isDefault !== undefined && typeof body.isDefault !== 'boolean') {
+        return reply.code(400).send({ error: 'isDefault must be a boolean' });
+      }
 
       const updated = await updateCatalogDrinks((drinks) => {
         const drink = drinks.find((d) => d.id === request.params.id);
@@ -222,6 +232,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
         if (!drink || (drink.deletedUTC && body.deletedUTC !== null)) return null;
         applyDrinkUpdate(drink, body);
         if (body.currency !== undefined) drink.currency = body.currency;
+        if (body.isDefault !== undefined) drink.isDefault = body.isDefault;
         return drink;
       });
 
@@ -248,7 +259,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
       if (!social) return reply.code(404).send({ error: 'Social not found' });
       const currency = socialCurrency(social);
 
-      let fields: Pick<SocialDrink, 'catalogDrinkId' | 'name' | 'priceMinor' | 'kind'>;
+      let drink: SocialDrink;
       if (body.catalogDrinkId) {
         const catalog = await readCatalogDrinks();
         const source = catalog.find((d) => d.id === body.catalogDrinkId && !d.deletedUTC);
@@ -258,7 +269,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
             error: `Catalog drink is priced in ${source.currency} but this social uses ${currency}`,
           });
         }
-        fields = { catalogDrinkId: source.id, name: source.name, priceMinor: source.priceMinor, kind: source.kind };
+        drink = menuDrinkFromCatalog(source, socialId, now);
       } else {
         if (typeof body.name !== 'string' || !body.name.trim()) {
           return reply.code(400).send({ error: 'name is required for a custom drink' });
@@ -269,10 +280,19 @@ export default async function drinksPlugin(f: FastifyInstance) {
         if (body.kind !== undefined && !isValidKind(body.kind)) {
           return reply.code(400).send({ error: "kind must be 'drink' or 'topping'" });
         }
-        fields = { catalogDrinkId: null, name: body.name.trim(), priceMinor: body.priceMinor, kind: body.kind ?? 'drink' };
+        drink = {
+          id: uuidv4(),
+          socialId,
+          catalogDrinkId: null,
+          name: body.name.trim(),
+          priceMinor: body.priceMinor,
+          currency,
+          kind: body.kind ?? 'drink',
+          createdUTC: now,
+          updatedUTC: now,
+        };
       }
 
-      const drink: SocialDrink = { id: uuidv4(), socialId, ...fields, currency, createdUTC: now, updatedUTC: now };
       await updateDrinkMenu(socialId, (menu) => {
         menu.push(drink);
       });

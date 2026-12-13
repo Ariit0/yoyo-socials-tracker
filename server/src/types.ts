@@ -24,6 +24,8 @@ export interface CatalogDrink {
   priceMinor: number; // base price in integer minor units of `currency` (650 = $6.50 AUD)
   currency: string; // ISO 4217 code, e.g. 'AUD'
   kind: DrinkKind;
+  /** Put on a new social's menu when it is created with `addDefaultDrinks`. */
+  isDefault?: boolean;
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
   deletedUTC?: string | null; // ISO 8601 — set on soft delete

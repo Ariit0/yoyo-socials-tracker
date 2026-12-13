@@ -43,24 +43,35 @@ export interface SeedReport {
   added: string[];
   /** Already in the catalog (same name, case-insensitive, not deleted): left as they are. */
   skipped: string[];
+  /** Existing drinks with no default setting yet, now marked as defaults. */
+  markedDefault: string[];
 }
 
 const key = (name: string): string => name.trim().toLocaleLowerCase();
 
 /**
- * Add each default drink that isn't already in the catalog. Idempotent: existing drinks
- * (matched by name, ignoring case) keep their price and edits. A soft-deleted drink of the
+ * Add each default drink that isn't already in the catalog, marked `isDefault` (put on new
+ * socials' menus when they are created with "Add default drinks"). Idempotent: existing drinks
+ * (matched by name, ignoring case) keep their price and edits; one that has never had a default
+ * setting is marked as a default. A soft-deleted drink of the
  * same name doesn't count, so deleting one and re-seeding brings it back.
  * Runs locally via `npm run seed:drinks` and on Lambda via `{ "task": "seed-drinks" }`.
  */
 export function seedDrinkCatalog(now: Date = new Date()): Promise<SeedReport> {
   return updateCatalogDrinks((drinks) => {
-    const existing = new Set(drinks.filter((d) => !d.deletedUTC).map((d) => key(d.name)));
-    const report: SeedReport = { added: [], skipped: [] };
+    const live = new Map(drinks.filter((d) => !d.deletedUTC).map((d) => [key(d.name), d]));
+    const report: SeedReport = { added: [], skipped: [], markedDefault: [] };
     const utc = now.toISOString();
     for (const d of DEFAULT_DRINK_CATALOG) {
-      if (existing.has(key(d.name))) {
-        report.skipped.push(d.name);
+      const match = live.get(key(d.name));
+      if (match) {
+        if (match.isDefault === undefined) {
+          match.isDefault = true;
+          match.updatedUTC = utc;
+          report.markedDefault.push(match.name);
+        } else {
+          report.skipped.push(d.name);
+        }
         continue;
       }
       const drink: CatalogDrink = {
@@ -69,11 +80,12 @@ export function seedDrinkCatalog(now: Date = new Date()): Promise<SeedReport> {
         priceMinor: d.priceMinor,
         currency: 'AUD',
         kind: d.kind,
+        isDefault: true,
         createdUTC: utc,
         updatedUTC: utc,
       };
       drinks.push(drink);
-      existing.add(key(d.name));
+      live.set(key(d.name), drink);
       report.added.push(d.name);
     }
     return report;

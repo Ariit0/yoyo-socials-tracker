@@ -6,8 +6,10 @@ import {
   updatePayments,
   readAttendances,
   updateAttendances,
+  readCatalogDrinks,
   readDrinkMenu,
   readDrinkOrders,
+  updateDrinkMenu,
 } from '../store/index.js';
 import { Payment, PricingMode, Social, SocialSummary } from '../types.js';
 import {
@@ -25,6 +27,7 @@ import {
   generateRegistrationToken,
 } from '../utils/registrationToken.js';
 import { requireAuth } from './auth.js';
+import { defaultCatalogDrinks, menuDrinkFromCatalog } from '../utils/drinkMenu.js';
 import { buildIcs, paymentReminderEvent, slug, socialEvent } from '../utils/ics.js';
 
 /** `inline` so iOS Safari shows "Add to Calendar"; other browsers download the file. */
@@ -49,6 +52,8 @@ interface CreateSocialBody {
   durationHours?: number;
   pricingMode?: PricingMode;
   fixedPriceMinor?: number;
+  /** Put the catalog's default drinks (isDefault) on the new social's menu. */
+  addDefaultDrinks?: boolean;
   headcountLimit?: number;
   currency?: string; // ISO 4217; defaults to AUD
   participantNames?: string[];
@@ -444,6 +449,9 @@ export default async function socialsPlugin(f: FastifyInstance) {
     if (badMoney) {
       return reply.code(400).send({ error: `${badMoney} must be a non-negative integer (minor units, e.g. cents)` });
     }
+    if (data.addDefaultDrinks !== undefined && typeof data.addDefaultDrinks !== 'boolean') {
+      return reply.code(400).send({ error: 'addDefaultDrinks must be a boolean' });
+    }
 
     const pricingMode = resolvePricingMode(data);
     const fixedPriceMinor = pricingMode === 'fixed' ? data.fixedPriceMinor ?? 0 : undefined;
@@ -491,6 +499,15 @@ export default async function socialsPlugin(f: FastifyInstance) {
       store.payments.push(...createdPayments);
       return buildSocialSummary(newSocial, createdPayments, store.attendances);
     });
+
+    if (data.addDefaultDrinks) {
+      const defaults = defaultCatalogDrinks(await readCatalogDrinks(), socialCurrency(newSocial));
+      if (defaults.length > 0) {
+        await updateDrinkMenu(newSocial.id, (menu) => {
+          menu.push(...defaults.map((d) => menuDrinkFromCatalog(d, newSocial.id, now)));
+        });
+      }
+    }
 
     reply.code(201).send(summary);
   });
