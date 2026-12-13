@@ -5,6 +5,7 @@ import { Payment, SocialSummary } from './types';
 import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
 import DebtPage from './pages/DebtPage';
+import DrinkCatalogPage from './pages/DrinkCatalogPage';
 import ErrorBanner from './components/molecules/ErrorBanner';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import LoginPage from './pages/LoginPage';
@@ -17,7 +18,7 @@ import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 import { ToastProvider } from './contexts/ToastStore';
 
-type Route = 'dashboard' | 'debt' | 'register' | 'login';
+type Route = 'dashboard' | 'debt' | 'drinks' | 'register' | 'login';
 
 function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socialId: string | null } {
   if (pathname === '/register' || pathname === '/register/') {
@@ -32,6 +33,7 @@ function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socia
 
 function parseRoute(pathname: string): Route {
   if (pathname === '/debt' || pathname === '/debt/') return 'debt';
+  if (pathname === '/drinks' || pathname === '/drinks/') return 'drinks';
   const { isRegisterRoute } = parseRegisterRoute(pathname);
   if (isRegisterRoute) return 'register';
   return 'dashboard';
@@ -115,6 +117,7 @@ const DashboardView: React.FC<{
           <nav className="app-nav">
             {navLink('dashboard', 'Dashboard', '/')}
             {navLink('debt', 'Debts', '/debt')}
+            {navLink('drinks', 'Drinks', '/drinks')}
             <Button variant="secondary" onClick={onLogout}>
               Logout
             </Button>
@@ -122,7 +125,9 @@ const DashboardView: React.FC<{
         </div>
       </header>
 
-      {currentRoute === 'debt' ? (
+      {currentRoute === 'drinks' ? (
+        <DrinkCatalogPage />
+      ) : currentRoute === 'debt' ? (
         <DebtPage
           socials={dashboard.socials}
           onTogglePaid={dashboard.togglePaid}
