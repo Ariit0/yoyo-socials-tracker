@@ -4,7 +4,7 @@
 
 Migrate drinks functionality from `raymiie/ybc-socials` into this app as a self-contained module under `/badminton/drinks`. Drinks are scoped to a social and tracked separately from attendee court-share payments.
 
-**Status (2026-12-13):** backend and frontend done. Organisers manage the catalog at `/drinks` and each social's menu and orders in its dashboard panel; players order from the register page with their return link. Remaining work is under Follow-ups.
+**Status (2026-12-13):** backend and frontend done. Organisers manage the catalog at `/drinks` and each social's menu, drink payments and per-attendee cost breakdown at `/drinks/:socialId`; players order drinks (with toppings as add-ons) and see their own costs on the register page with their return link. Remaining work is under Follow-ups.
 
 ## Architecture Decisions
 
@@ -22,8 +22,10 @@ Migrate drinks functionality from `raymiie/ybc-socials` into this app as a self-
 | Cost tracking | Separate from attendee payments | Tab orders are included in the court-share charge later (not built yet) |
 | Stripe | Not integrated | Tracking only |
 | Stock limits | Deferred | Avoids decrement/restore rules and cross-file consistency for v1 |
+| Toppings | Add-ons to a drink: an order is one drink plus any toppings, each once per drink | Decided 2026-12-13; a topping can't be ordered on its own. `2 ×` a drink doubles its toppings |
+| Drink payments | Tracked per order, separately from the social (court) cost | Drinks and the social cost can be paid to different people |
 | Routing (frontend) | Extend the existing `pushState`/`popstate` routing | Decided 2026-12-13: one new route (`/drinks`) didn't justify React Router; revisit as its own refactor |
-| Organiser UI | Catalog page (`/drinks`) + a Drinks section in each social's expanded panel | Menu and orders sit next to the social's attendees |
+| Organiser UI | Catalog page (`/drinks`) + a drinks page per social (`/drinks/:socialId`) | A screen dedicated to menu set-up and drink payments; the social's dashboard details link to it ("Manage drinks") |
 | Player UI | A Drinks section on the register page | The return link already lands there and identifies the player's group |
 
 ## Storage
@@ -68,14 +70,22 @@ interface SocialDrink {
   deletedUTC?: string | null;
 }
 
+interface OrderTopping {
+  drinkId: string;        // SocialDrink.id of a 'topping'
+  name: string;           // snapshot
+  unitPriceMinor: number; // snapshot, added once per drink
+}
+
 interface DrinkOrder {
   id: string;
   socialId: string;
   attendeeId: string;     // Payment.id
   attendeeName: string;   // snapshot of Payment.participantName (server-set)
-  drinkId: string;        // SocialDrink.id
+  drinkId: string;        // SocialDrink.id of a 'drink' (legacy orders may reference a topping)
+  drinkName?: string;     // snapshot; missing on orders placed before toppings
+  toppings: OrderTopping[]; // [] on legacy orders (backfilled on read)
   qty: number;            // positive integer
-  unitPriceMinor: number; // snapshot at order time
+  unitPriceMinor: number; // the drink's price snapshot, excluding toppings
   currency: string;       // snapshot of the drink's currency
   status: DrinkOrderStatus;
   note?: string;          // trimmed, max 200 chars
@@ -85,6 +95,8 @@ interface DrinkOrder {
 ```
 
 `Social` gained `currency?: string` (ISO 4217; missing = `'AUD'`, see `utils/currency.ts`).
+
+Order total = `qty × (unitPriceMinor + Σ toppings[].unitPriceMinor)`. Orders placed before toppings were add-ons have no `toppings` field; `migrateDrinkOrders` (`store/store-migrate.ts`) backfills `[]` in the store dispatcher, on read and before writes.
 
 ### Currency rules
 
@@ -141,11 +153,12 @@ Anything else returns 409 (including setting the same status). A player cancelli
    └─ Or copies another social's menu
 2. Player registers for the social (existing flow) → gets a Payment
 3. Player orders: POST /drinks/public/:socialId/orders
+   ├─ One drink + any toppings (toppingIds), qty
    ├─ Card → status 'tab'
    └─ In person → status 'unpaid'
 4. Player may cancel their own open order until the social's date passes
 5. Organiser manages orders
-   ├─ Marks unpaid/tab → paid
+   ├─ Marks unpaid/tab → paid (or all of one attendee's open orders at once)
    ├─ Refunds paid orders, cancels or un-cancels
    └─ Later: tab orders included in the court-share charge (not built)
 ```
@@ -172,13 +185,17 @@ Details: `docs/architecture/frontend-architecture.md` → Drinks UI.
 - [x] Per-social menu in the dashboard panel: `Select` atom, `SocialDrinkMenu`, `SocialDrinksPanel` (`41ef1b4`, `6c95f8d`)
 - [x] Per-social orders with totals and status actions: `DrinkOrderList`, `utils/drinkOrderStatus.ts` (`27656d8`)
 - [x] Player ordering on the register page: `PublicDrinkOrder` (`4c30357`, `6a77dbf`)
+- [x] Toppings as add-ons: server (`041217b`), client (`8418239`), `CheckboxGroup` and topping checkboxes (`ee6339e`, `a5c1dad`), drinks/toppings listed separately (`a0df553`)
+- [x] Drinks page per social at `/drinks/:socialId` (Menu, Drink payments with "Mark all paid", Cost breakdown), replacing the dashboard panel section (`431a069`, `593193d`)
+- [x] Per-attendee cost breakdown (social cost, drinks, total, owed): `utils/costBreakdown.ts`, `AttendeeCostBreakdown`; players see their own group's, using amounts from the registration lookup (`5e9683e`, `79dd403`)
 
 Atomic Design rules apply (`FRONTEND_STANDARDS.md`): templates make no API calls, pages own data fetching and `setError`.
 
 ## Follow-ups
 
 - **Frontend tests:** the client has no test runner. Components were checked by server-rendering them with sample data, and the API functions against a dev server; clicking through and hook behaviour were not automated. Adding Vitest + Testing Library would cover these.
-- **Order a drink with toppings:** toppings are ordered as separate lines; there's no "drink + toppings" grouping.
+- **Payment receivers:** drinks and the social cost can be paid to different people, but the app doesn't record who (e.g. name and PayID per social). Could be shown to players next to "Your costs".
+- **Combined totals for non-AUD socials:** the breakdown only adds social cost and drinks when the drinks currency is AUD; this goes away with the court-money currency migration.
 
 - **Migrate social pricing to multiple currencies** (deferred by decision, 2026-12-13). Court/payment money (`Payment.amount`, `Social.courtCostPerHour`, `tubesCostPerSession`, `fixedPrice`, `costCalculator.ts`) is still float dollars with AUD implied. Needs integer minor-unit fields, cost-calculator rework, client formatting by currency, and a read-time data migration (same fallback pattern as the payments-path / `paidAt` migration).
 - **Tab orders → court-share charge:** design how `tab` orders are added to a payment's amount.

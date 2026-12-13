@@ -32,11 +32,13 @@ components:
   schemas:
     MyRegistration:
       type: object
-      required: [id, name, waitlistPosition]
+      required: [id, name, waitlistPosition, amount, paid]
       properties:
         id: { type: string, format: uuid, description: Payment ID }
         name: { type: string }
         waitlistPosition: { type: integer, nullable: true }
+        amount: { type: number, description: Court share in AUD dollars (float). Only ever the caller's own group. }
+        paid: { type: boolean, description: Court share paid }
     ReturnLinkResponse:
       type: object
       required: [registrationToken, path]
@@ -264,14 +266,28 @@ components:
         socialId: { type: string, format: uuid }
         attendeeId: { type: string, format: uuid, description: Payment.id of the attendee }
         attendeeName: { type: string, description: Snapshot of Payment.participantName (set by the server) }
-        drinkId: { type: string, format: uuid }
+        drinkId: { type: string, format: uuid, description: "A 'drink' menu item (legacy orders may reference a topping)" }
+        drinkName: { type: string, description: Snapshot of the drink's name; missing on orders placed before toppings }
+        toppings:
+          type: array
+          description: Add-ons, each once per drink. Legacy orders read as [].
+          items:
+            $ref: '#/components/schemas/OrderTopping'
         qty: { type: integer, minimum: 1 }
-        unitPriceMinor: { type: integer, minimum: 0, description: Price snapshot at order time }
+        unitPriceMinor: { type: integer, minimum: 0, description: "The drink's price snapshot, excluding toppings. Order total = qty × (unitPriceMinor + Σ toppings)" }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
         status: { $ref: '#/components/schemas/DrinkOrderStatus' }
         note: { type: string, maxLength: 200 }
         createdUTC: { type: string, format: date-time }
         updatedUTC: { type: string, format: date-time }
+
+    OrderTopping:
+      type: object
+      required: [drinkId, name, unitPriceMinor]
+      properties:
+        drinkId: { type: string, format: uuid, description: "A 'topping' menu item" }
+        name: { type: string }
+        unitPriceMinor: { type: integer, minimum: 0, description: Price snapshot, added once per drink }
 
     CreateCatalogDrinkRequest:
       type: object
@@ -320,7 +336,13 @@ components:
       required: [attendeeId, drinkId, qty, status]
       properties:
         attendeeId: { type: string, format: uuid, description: Payment.id of a registered, non-waitlisted attendee in the caller's registration group }
-        drinkId: { type: string, format: uuid }
+        drinkId: { type: string, format: uuid, description: "A 'drink' menu item; toppings can't be ordered on their own" }
+        toppingIds:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: "'topping' menu items to add, each once per drink"
+          items: { type: string, format: uuid }
         qty: { type: integer, minimum: 1 }
         status: { type: string, enum: [tab, unpaid], description: Payment mode }
         note: { type: string, maxLength: 200 }
@@ -1515,7 +1537,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DrinkOrder'
         '400':
-          description: Invalid attendeeId, drinkId, qty, status or note
+          description: Invalid attendeeId, drinkId, qty, status, note or toppingIds; drinkId is a topping; or a toppingId isn't a topping on the menu
           content:
             application/json:
               schema:

@@ -23,6 +23,7 @@ Older data uses a different shape. Rather than a one-off migration script (the A
 |--------|---------|------------------|
 | `{socialId}.json` (payments in the root) | `payments/{socialId}.json` | Reads fall back to the legacy path when the new one is missing. Writes always go to the new path, so each social migrates on its next payments write (`updatePayments` always writes; `updateStore` writes only socials whose payment amounts changed). Legacy files are left in place. |
 | `Payment.paidAt` | `Payment.paidUTC` | `migrateTimestamps` (`store/store-migrate.ts`) renames it on every read, never overwriting an existing `paidUTC`. |
+| `DrinkOrder` without `toppings` (placed before toppings were add-ons) | `toppings: []` | `migrateDrinkOrders` (`store/store-migrate.ts`) backfills it in the store dispatcher (`store/index.ts`) on every read and before every write, for both backends. |
 
 Cost: a social with no payments file at either path costs one extra S3 GET per `readStore`. Use the same pattern (read fallback + write to the new shape) for future data-shape changes.
 

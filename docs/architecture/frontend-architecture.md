@@ -2,7 +2,7 @@
 
 ## Overview
 
-The frontend is a **single-page React application** built with TypeScript and Vite. It has four organiser views (Dashboard, Debts, Drinks, Login) and one public view (Registration, which also hosts drink ordering). Routing is hand-rolled on the native `window.history` API. Server state lives in React Query; all requests go through a small fetch-based API client.
+The frontend is a **single-page React application** built with TypeScript and Vite. It has five organiser views (Dashboard, Debts, Drinks catalog, a Drinks page per social, Login) and one public view (Registration, which also hosts drink ordering and the player's own costs). Routing is hand-rolled on the native `window.history` API. Server state lives in React Query; all requests go through a small fetch-based API client.
 
 Component rules (Atomic Design, dependency direction, no raw elements, error routing) are in [`FRONTEND_STANDARDS.md`](../standards/FRONTEND_STANDARDS.md); colours come from [`DESIGN_TOKENS.md`](../standards/DESIGN_TOKENS.md).
 
@@ -14,7 +14,7 @@ Component rules (Atomic Design, dependency direction, no raw elements, error rou
 | Build tool | Vite | Fast HMR, simple production builds, dev proxy to the API. |
 | Server state | TanStack React Query v5 | Caching, refetching and optimistic updates with rollback (`hooks/`). |
 | Client state | `useState` + small module stores | `contexts/ErrorStore.ts` (error banner) and `contexts/ToastStore.tsx` (toasts with Undo). |
-| Routing | Native `pushState`/`popstate` | Five routes with simple patterns; see [Routing](#routing). |
+| Routing | Native `pushState`/`popstate` | Six routes with simple patterns; see [Routing](#routing). |
 | HTTP client | `fetch` wrapper (`api.ts`) | Adds the bearer token, JSON handling and readable errors. |
 | Styling | Plain CSS (`styles.css`) + tokens (`styles/tokens.ts`) | No CSS-in-JS; inline styles use `color` tokens. |
 
@@ -36,33 +36,35 @@ client/src/
 ├── utils/
 │   ├── format.ts             # Float-dollar formatting for court/payment money
 │   ├── money.ts              # Minor-unit money by currency (drinks)
-│   ├── drinkOrderStatus.ts   # Client mirror of the order transition rules
+│   ├── drinkOrderStatus.ts   # Client mirror of the order transition rules; order totals and labels
+│   ├── costBreakdown.ts      # Per-attendee social cost + drinks + total (pure)
 │   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
 ├── components/
-│   ├── atoms/                # Badge, Box, Button, Input, Modal, RadioSelect, Select, TextArea, Typography
+│   ├── atoms/                # Badge, Box, Button, CheckboxGroup, Input, Modal, RadioSelect, Select, TextArea, Typography
 │   ├── molecules/            # AuthExpiredModal, DrinkForm, ErrorBanner, LoginForm
-│   ├── organisms/            # DrinkCatalogTable, DrinkOrderList, OwedSummary, PublicDrinkOrder,
-│   │                         # SocialDrinkMenu, SocialForm, SocialList
-│   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView
+│   ├── organisms/            # AttendeeCostBreakdown, DrinkCatalogTable, DrinkOrderList, OwedSummary,
+│   │                         # PublicDrinkOrder, SocialDrinkMenu, SocialForm, SocialList
+│   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView, SocialDrinksView
 │   └── shared/               # ErrorBoundary
-└── pages/                    # DebtPage, DrinkCatalogPage, LoginPage, SelfRegisterPage, SocialDrinksPanel
+└── pages/                    # DebtPage, DrinkCatalogPage, LoginPage, SelfRegisterPage, SocialDrinksPage
 ```
 
 Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there is no top-level `components/index.ts`.
 
 ## Routing
 
-`App.tsx` parses `window.location.pathname`:
+`App.tsx` keeps the pathname as state and derives the route from it (so moving between two pages of the same kind, such as two socials' drinks pages, re-renders):
 
 | Path | Route | Auth | Renders |
 |---|---|---|---|
-| `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social also shows `SocialDrinksPanel`) |
+| `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a "Manage drinks" button) |
 | `/debt` | `debt` | ✓ | `DebtPage` |
-| `/drinks` | `drinks` | ✓ | `DrinkCatalogPage` |
+| `/drinks` | `drinks` | ✓ | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
+| `/drinks/:socialId` | `socialDrinks` | ✓ | `SocialDrinksPage` (Menu, Drink payments, Cost breakdown tabs) |
 | `/register`, `/register/:socialId` | `register` | — | `SelfRegisterPage` (registration + drink ordering) |
 | any, signed out | `login` | — | `LoginPage` |
 
-`navigate(route, path)` pushes the URL and sets the route in one call; a `popstate` listener keeps back/forward in sync. Header buttons use a `navLink` helper that highlights the active route.
+`navigate(path)` pushes the URL and updates the pathname state; a `popstate` listener keeps back/forward in sync. Header buttons use a `navLink` helper that highlights the active route (Drinks stays highlighted on a social's drinks page). Logging in, including from the auth-expired modal, keeps the current page.
 
 The return link `/register/:socialId#t=…` carries the player's token in the URL fragment. `SelfRegisterPage` reads it once (StrictMode-safe via a ref), moves it to `localStorage` and strips it from the address bar.
 
@@ -77,8 +79,7 @@ templates/organisms/molecules/atoms  (no API calls, no setError)
 ```
 
 - **Pages** own data and side effects: they call hooks, route errors to `setError`, show toasts, and pass data and callbacks down.
-- **`SocialDrinksPanel`** is a page-level container rendered through `SocialList`'s `renderDetailExtras` slot, so the organism never fetches. It mounts only while a social is expanded.
-- **Slots** keep templates presentational: `SelfRegisterView` takes `drinksSection`, which the page fills with `PublicDrinkOrder`.
+- **Slots** keep organisms and templates presentational: `SocialList`'s `renderDetailExtras` (App passes the "Manage drinks" button), `SelfRegisterView`'s `costsSection` and `drinksSection`, and `SocialDrinksView`'s `menuSection`, `paymentsSection` and `breakdownSection`, which the pages fill with organisms.
 
 ### React Query keys
 
@@ -136,9 +137,11 @@ All paths are under `/badminton`. The Vite dev server proxies `/badminton/{auth,
 
 | Where | Components | What it does |
 |---|---|---|
-| `/drinks` | `DrinkCatalogPage` → `DrinkCatalogView` → `DrinkForm`, `DrinkCatalogTable` | Global catalog: add (name, price, currency, drink/topping), edit inline, remove with Undo |
-| Expanded social (dashboard) | `SocialDrinksPanel` → `SocialDrinkMenu`, `DrinkOrderList` | Menu: add from catalog (same currency, not already on it), custom drinks, copy another social's menu. Orders: totals, grouped by attendee, status buttons per the transition rules (refund confirms) |
-| `/register/:socialId` | `SelfRegisterPage` → `PublicDrinkOrder` (via `drinksSection`) | Shown once the social has a menu. Players order for people in their own return-link group ("Ordering for"), choose tab or pay at the session, and cancel open orders until the date passes |
+| `/drinks` | `DrinkCatalogPage` → `DrinkCatalogView` → `DrinkForm`, `DrinkCatalogTable` | Links to each social's drinks page (upcoming first). Global catalog, drinks and toppings listed separately: add (name, price, currency, drink/topping), edit inline, remove with Undo |
+| `/drinks/:socialId` → Menu | `SocialDrinksPage` → `SocialDrinksView` → `SocialDrinkMenu` | Drinks and toppings (add-ons) in separate sections. Add from catalog (same currency, not already on it), custom drinks, copy another social's menu |
+| `/drinks/:socialId` → Drink payments | `DrinkOrderList` | Tracked apart from the social cost, since drinks may be paid to someone else. Totals, orders grouped by attendee, status buttons per the transition rules (refund confirms), "Mark all paid" per attendee |
+| `/drinks/:socialId` → Cost breakdown | `AttendeeCostBreakdown` (`utils/costBreakdown.ts`) | Per attendee: social cost (paid/owes), drinks (owed/paid), combined total and still owed, with order lines and a totals row. Combined figures only when drinks are AUD |
+| `/register/:socialId` | `SelfRegisterPage` → `AttendeeCostBreakdown` (via `costsSection`), `PublicDrinkOrder` (via `drinksSection`) | "Your costs" for the visitor's group (amounts from the registration lookup). Ordering, shown once the social has a menu: one drink plus topping checkboxes, for people in the visitor's group ("Ordering for"), tab or pay at the session, cancel open orders until the date passes |
 
 Money in the drinks UI is integer minor units plus an ISO 4217 code: `formatMinor` displays it and `parseMajorToMinor` parses typed prices from the string (no float arithmetic). Court/payment money is still float AUD via `formatCurrency` (migration tracked in the drinks plan).
 
@@ -149,13 +152,13 @@ Client types are copied from `server/src/types.ts` rather than shared, to keep t
 - Socials: `SocialSummary`, `PublicSocialInfo`, `CreateSocialInput`, `UpdateSocialInput`, `PricingMode`
 - Payments: `Payment`, `Attendance`
 - Registration: `SelfRegisterResponse`, `MyRegistration`, `ReturnLinkResponse`
-- Drinks: `CatalogDrink`, `SocialDrink`, `DrinkOrder`, `DrinkKind`, `DrinkOrderStatus`
+- Drinks: `CatalogDrink`, `SocialDrink`, `DrinkOrder`, `OrderTopping`, `DrinkKind`, `DrinkOrderStatus`
 
 ## Design Decisions
 
 ### Why no routing library?
 
-Five routes with simple patterns don't warrant `react-router`. The History API gives `pushState` for navigation and `popstate` for back/forward. The drinks plan originally proposed React Router v7; it was decided (2026-12-13) to extend the existing routing instead and revisit as a separate refactor.
+Six routes with simple patterns don't warrant `react-router`. The History API gives `pushState` for navigation and `popstate` for back/forward. The drinks plan originally proposed React Router v7; it was decided (2026-12-13) to extend the existing routing instead and revisit as a separate refactor.
 
 ### Why React Query?
 

@@ -119,8 +119,9 @@ Thin wrappers that handle data fetching, state management, and compose templates
 - `DebtPage` — Computes debt data from socials, composes `DebtSummary`
 - `SelfRegisterPage` — Fetches social data via API, composes `SelfRegisterView`
 - `DrinkCatalogPage` — Uses `useDrinkCatalog`, composes `DrinkCatalogView`
+- `SocialDrinksPage` — Uses the menu, catalog and orders hooks, composes `SocialDrinksView` with organisms in its slots
 
-**Containers inside organisms:** when an organism needs data it can't fetch (organisms never call hooks that fetch), give it a slot prop and fill the slot from a page-level container in `pages/`. Example: `SocialList` takes `renderDetailExtras(social)`, and `App.tsx` passes `SocialDrinksPanel`, which owns the drinks hooks and renders `SocialDrinkMenu` and `DrinkOrderList`. Templates use the same pattern (`SelfRegisterView`'s `drinksSection`).
+**Slots for composed content:** when an organism or template needs content built from data it can't fetch (they never call hooks that fetch), give it a slot prop and let the page fill it. Examples: `SocialList`'s `renderDetailExtras(social)`, `SelfRegisterView`'s `costsSection` / `drinksSection`, and `SocialDrinksView`'s tab sections. A page-level component in `pages/` can own hooks for a slot when needed.
 
 ### Shared (`components/shared/`)
 

@@ -83,7 +83,7 @@ All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
 Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `/socials/:id/registration`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. Public routes that act on a player need their return-link token in `X-Registration-Token`. Design: `docs/plan/registration-tokens.md`.
 
-Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`. UI: catalog at `/drinks`, menu and orders in each social's dashboard panel, player ordering on the register page (`docs/architecture/frontend-architecture.md` → Drinks UI).
+Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`. UI: catalog at `/drinks`, a drinks page per social at `/drinks/:socialId` (menu, drink payments, cost breakdown), player ordering and "Your costs" on the register page (`docs/architecture/frontend-architecture.md` → Drinks UI). Toppings are add-ons to a drink, never ordered alone.
 
 ### Storage Architecture
 
@@ -91,7 +91,7 @@ Full details: `docs/architecture/storage.md`
 
 - **Dev**: JSON files in `data/` directory
 - **Prod**: S3 JSON objects (`socials.json`, `payments/{socialId}.json`, `attendances.json`, `drinks/catalog.json`, `drinks/menus/{socialId}.json`, `drinks/orders/{socialId}.json`)
-- **Legacy data** migrates on read (old root `{socialId}.json` payments, `paidAt` → `paidUTC`); see the storage doc
+- **Legacy data** migrates on read (old root `{socialId}.json` payments, `paidAt` → `paidUTC`, drink orders without `toppings`); see the storage doc
 - **Interface**: Abstract store (`server/src/store/index.ts`) — routes are backend-agnostic
 - **Target**: DynamoDB (planned) — flat items, no nesting. Migration path documented in storage architecture doc.
 - **Concurrency**: Optimistic locking via `Payment.version` field in `updateStore` (retry loop, up to 3 attempts)

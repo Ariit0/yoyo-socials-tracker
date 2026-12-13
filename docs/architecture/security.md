@@ -82,7 +82,7 @@ These endpoints need no organiser login. Viewing and registering rely on **URL o
 |---|---|---|---|
 | `GET` | `/socials/:id/public` | View public social info | Social must exist and not be deleted |
 | `POST` | `/socials/:id/register` | Self-register | Closes after the social's date. No token: starts a new group and returns its token once. Valid token: joins that group (+1s). Invalid token: 403 |
-| `GET` | `/socials/:id/registration` | List your own registrations | Token required; returns only `id`, `name`, `waitlistPosition` of the token's group |
+| `GET` | `/socials/:id/registration` | List your own registrations | Token required; returns `id`, `name`, `waitlistPosition`, `amount`, `paid` for the token's group only (the public page never shows amounts) |
 | `DELETE` | `/socials/:socialId/payments/:paymentId` | Remove your own registration | Token required and its group must contain the payment; returns `PublicSocialInfo` only |
 | `GET` | `/drinks/public/:socialId/menu` | View the drink menu | — |
 | `GET` | `/drinks/public/:socialId/orders` | View your group's orders | Token required; orders of everyone in the group |
