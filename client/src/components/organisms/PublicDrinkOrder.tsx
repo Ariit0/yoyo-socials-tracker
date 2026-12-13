@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Badge from '../atoms/Badge';
 import Box from '../atoms/Box';
 import Button from '../atoms/Button';
+import CheckboxGroup from '../atoms/CheckboxGroup';
 import Input from '../atoms/Input';
 import RadioSelect from '../atoms/RadioSelect';
 import Select from '../atoms/Select';
@@ -20,6 +21,7 @@ export interface OrderingPerson {
 export interface PublicOrderValues {
   attendeeId: string;
   drinkId: string;
+  toppingIds: string[];
   qty: number;
   status: 'tab' | 'unpaid';
   note?: string;
@@ -63,12 +65,20 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
   const canOrderFor = people.filter((p) => !p.waitlisted);
   const [personId, setPersonId] = useState('');
   const [drinkId, setDrinkId] = useState('');
+  const [toppingIds, setToppingIds] = useState<string[]>([]);
   const [qty, setQty] = useState('1');
   const [payment, setPayment] = useState<'tab' | 'unpaid'>('tab');
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
-  const sortedMenu = [...menu].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  const byName = (a: SocialDrink, b: SocialDrink) => a.name.localeCompare(b.name);
+  const drinkItems = menu.filter((d) => d.kind === 'drink').sort(byName);
+  const toppingItems = menu.filter((d) => d.kind === 'topping').sort(byName);
+  const selectedDrink = drinkItems.find((d) => d.id === drinkId);
+  const unitMinor =
+    (selectedDrink?.priceMinor ?? 0) +
+    toppingItems.filter((t) => toppingIds.includes(t.id)).reduce((sum, t) => sum + t.priceMinor, 0);
+  const qtyNumber = Number(qty);
   // Default to the only person when there's just one.
   const selectedPerson = canOrderFor.length === 1 ? canOrderFor[0].id : personId;
   const drinkNames = new Map(menu.map((d) => [d.id, d.name]));
@@ -87,12 +97,14 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
     const ok = await onOrder({
       attendeeId: selectedPerson,
       drinkId,
+      toppingIds,
       qty: count,
       status: payment,
       ...(trimmedNote ? { note: trimmedNote } : {}),
     });
     if (ok) {
       setDrinkId('');
+      setToppingIds([]);
       setQty('1');
       setNote('');
     }
@@ -103,15 +115,25 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
       <Typography variant="h3" spacing="xs" style={{ fontSize: '1rem' }}>Drinks</Typography>
 
       <Box style={{ marginBottom: '0.75rem' }}>
-        {sortedMenu.map((drink) => (
+        {drinkItems.map((drink) => (
           <Box key={drink.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.2rem 0' }}>
-            <Typography variant="span">
-              {drink.name}
-              {drink.kind === 'topping' && <Typography variant="span" style={muted}> (topping)</Typography>}
-            </Typography>
+            <Typography variant="span">{drink.name}</Typography>
             <Typography variant="span">{formatMinor(drink.priceMinor, drink.currency)}</Typography>
           </Box>
         ))}
+        {toppingItems.length > 0 && (
+          <>
+            <Typography variant="span" style={{ ...muted, display: 'block', marginTop: '0.4rem' }}>
+              Toppings (add to any drink)
+            </Typography>
+            {toppingItems.map((topping) => (
+              <Box key={topping.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.15rem 0 0.15rem 0.75rem' }}>
+                <Typography variant="span" style={muted}>{topping.name}</Typography>
+                <Typography variant="span" style={muted}>+{formatMinor(topping.priceMinor, topping.currency)}</Typography>
+              </Box>
+            ))}
+          </>
+        )}
       </Box>
 
       {closed ? (
@@ -122,6 +144,8 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
         </Typography>
       ) : canOrderFor.length === 0 ? (
         <Typography style={muted}>Drinks can be ordered once you're off the waitlist.</Typography>
+      ) : drinkItems.length === 0 ? (
+        <Typography style={muted}>No drinks to order yet.</Typography>
       ) : (
         <form onSubmit={(e) => void handleSubmit(e)}>
           <Box style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -145,7 +169,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                   placeholder="Choose a drink…"
                   value={drinkId}
                   onChange={setDrinkId}
-                  options={sortedMenu.map((d) => ({
+                  options={drinkItems.map((d) => ({
                     value: d.id,
                     label: `${d.name} — ${formatMinor(d.priceMinor, d.currency)}`,
                   }))}
@@ -156,6 +180,27 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                 <Input id="order-qty" type="number" value={qty} onChange={setQty} required />
               </Box>
             </Box>
+            {toppingItems.length > 0 && (
+              <Box>
+                <Typography variant="span" style={{ display: 'block' }}>Toppings (optional, per drink)</Typography>
+                <CheckboxGroup
+                  className="order-toppings"
+                  options={toppingItems.map((t) => ({
+                    value: t.id,
+                    label: `${t.name} +${formatMinor(t.priceMinor, t.currency)}`,
+                  }))}
+                  values={toppingIds}
+                  onChange={setToppingIds}
+                />
+              </Box>
+            )}
+            {selectedDrink && Number.isInteger(qtyNumber) && qtyNumber >= 1 && (
+              <Typography variant="span" style={{ fontWeight: 600 }}>
+                {qtyNumber > 1
+                  ? `${qtyNumber} × ${formatMinor(unitMinor, currency)} = ${formatMinor(qtyNumber * unitMinor, currency)}`
+                  : formatMinor(unitMinor, currency)}
+              </Typography>
+            )}
             <Box>
               <label htmlFor="order-note">Note (optional)</label>
               <Input id="order-note" value={note} onChange={setNote} placeholder="e.g. less sugar" />
