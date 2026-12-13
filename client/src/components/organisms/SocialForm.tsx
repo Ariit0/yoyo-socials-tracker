@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import Box from '../atoms/Box';
 import Button from '../atoms/Button';
+import CheckboxGroup from '../atoms/CheckboxGroup';
 import TextArea from '../atoms/TextArea';
 import Typography from '../atoms/Typography';
 import { setError } from '../../contexts/ErrorStore';
@@ -34,6 +35,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   const [fixedPrice, setFixedPrice] = useState<number | ''>(15);
   const [expectedHeadcount, setExpectedHeadcount] = useState<number | ''>(10);
   const [headcountLimit, setHeadcountLimit] = useState<number | ''>('');
+  // Kept between socials: organisers who want the default drinks usually want them every time.
+  const [addDefaultDrinks, setAddDefaultDrinks] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const notify = (message: string) => {
@@ -85,6 +88,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         pricingMode,
         fixedPriceMinor: pricingMode === 'fixed' ? toMinor(fixedPrice) : undefined,
         headcountLimit: headcountLimit || undefined,
+        addDefaultDrinks,
       });
       setName('');
       setNote('');
@@ -272,6 +276,13 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
           />
         </div>
       </div>
+
+      <CheckboxGroup
+        className="form-checkbox"
+        options={[{ value: 'defaults', label: 'Add default drinks to the menu (starred in the drink catalog)' }]}
+        values={addDefaultDrinks ? ['defaults'] : []}
+        onChange={(values) => setAddDefaultDrinks(values.includes('defaults'))}
+      />
 
       <Box variant="preview">
         <div className="preview-formula">

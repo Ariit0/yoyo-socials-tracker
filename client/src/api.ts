@@ -263,6 +263,7 @@ export interface UpdateDrinkInput {
 
 export interface UpdateCatalogDrinkInput extends UpdateDrinkInput {
   currency?: string;
+  isDefault?: boolean;
 }
 
 /** Either copy a catalog drink, or a custom drink priced in the social's currency. */

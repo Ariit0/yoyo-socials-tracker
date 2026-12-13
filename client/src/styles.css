@@ -1430,3 +1430,32 @@ button.danger-outline:hover:not(:disabled) {
   font-size: 0.92rem;
   text-align: center;
 }
+
+/* A single checkbox option in a form (e.g. "Add default drinks"): plain, spaced like .form-grid rows. */
+.form-checkbox {
+  display: flex;
+  margin-top: 0.75rem;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.form-checkbox .radio-select-option {
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  background: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.form-checkbox .radio-select-option:hover {
+  background: none;
+}
+
+.form-checkbox input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--color-blue);
+  cursor: pointer;
+}

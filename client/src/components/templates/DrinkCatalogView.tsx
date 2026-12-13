@@ -25,6 +25,7 @@ interface DrinkCatalogViewProps {
   onCreate: (values: DrinkFormValues) => Promise<boolean>;
   onUpdate: (drink: CatalogDrink, values: DrinkFormValues) => Promise<boolean>;
   onRemove: (drink: CatalogDrink) => void;
+  onToggleDefault: (drink: CatalogDrink) => void;
 }
 
 const DrinkCatalogView: React.FC<DrinkCatalogViewProps> = ({
@@ -37,6 +38,7 @@ const DrinkCatalogView: React.FC<DrinkCatalogViewProps> = ({
   onCreate,
   onUpdate,
   onRemove,
+  onToggleDefault,
 }) => (
   <Box>
     <Box variant="card">
@@ -60,7 +62,8 @@ const DrinkCatalogView: React.FC<DrinkCatalogViewProps> = ({
       <Typography variant="h2" spacing="xs">Drink catalog</Typography>
       <Typography spacing="md" style={{ color: color.textSecondary, fontSize: '0.9rem' }}>
         Your reusable drink list. Add drinks from here to a social's menu; the menu keeps the price
-        at the time it was added, so editing a price here doesn't change existing menus.
+        at the time it was added, so editing a price here doesn't change existing menus. Starred
+        drinks are defaults: tick "Add default drinks" when creating a social to put them on its menu.
       </Typography>
       <DrinkForm
         idPrefix="new-catalog-drink"
@@ -78,7 +81,7 @@ const DrinkCatalogView: React.FC<DrinkCatalogViewProps> = ({
       {loading ? (
         <Typography style={{ color: color.textSecondary }}>Loading drinks…</Typography>
       ) : (
-        <DrinkCatalogTable drinks={drinks} onUpdate={onUpdate} onRemove={onRemove} />
+        <DrinkCatalogTable drinks={drinks} onUpdate={onUpdate} onRemove={onRemove} onToggleDefault={onToggleDefault} />
       )}
     </Box>
   </Box>

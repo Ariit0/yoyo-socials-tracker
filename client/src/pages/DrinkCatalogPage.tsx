@@ -75,6 +75,13 @@ const DrinkCatalogPage: React.FC<DrinkCatalogPageProps> = ({ onOpenSocial }) => 
     );
   };
 
+  const handleToggleDefault = (drink: CatalogDrink) => {
+    update.mutate(
+      { id: drink.id, input: { isDefault: !drink.isDefault } },
+      { onError: (err) => setError(errorMessage(err, 'Failed to update drink')) }
+    );
+  };
+
   // Upcoming socials first (soonest first), then past ones (most recent first).
   const today = todayLocal();
   const socialLinks: SocialLink[] = socials
@@ -94,6 +101,7 @@ const DrinkCatalogPage: React.FC<DrinkCatalogPageProps> = ({ onOpenSocial }) => 
       onCreate={handleCreate}
       onUpdate={handleUpdate}
       onRemove={handleRemove}
+      onToggleDefault={handleToggleDefault}
     />
   );
 };
