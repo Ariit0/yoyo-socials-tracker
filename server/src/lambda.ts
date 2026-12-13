@@ -20,7 +20,7 @@ async function getHandler(): Promise<ApiHandler> {
 }
 
 /**
- * Maintenance tasks, invoked directly rather than through API Gateway: `purge` runs daily
+ * Maintenance tasks, invoked directly rather than through API Gateway: `purge` runs every 14 days
  * (EventBridge rule in infrastructure/terraform/purge.tf); `seed-drinks` is run by hand
  * (Lambda console → Test, event `{ "task": "seed-drinks" }`).
  */

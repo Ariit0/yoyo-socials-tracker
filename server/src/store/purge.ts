@@ -37,7 +37,7 @@ export interface PurgeReport {
  * behind by deleted payments, once they are older than the retention window too (a recent one
  * may belong to a registration still being written).
  *
- * Runs daily on Lambda (EventBridge, `{ "task": "purge" }`) and locally via `npm run purge`.
+ * Runs every 14 days on Lambda (EventBridge, `{ "task": "purge" }`) and locally via `npm run purge`.
  * Reads first and only writes when there is something to remove. Cancelled drink orders are
  * order history, not soft-deleted, and are kept.
  */

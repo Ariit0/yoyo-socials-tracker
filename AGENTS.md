@@ -91,7 +91,7 @@ Full details: `docs/architecture/storage.md`
 
 - **Dev**: JSON files in `data/` directory
 - **Prod**: S3 JSON objects (`socials.json`, `payments/{socialId}.json`, `attendances.json`, `drinks/catalog.json`, `drinks/menus/{socialId}.json`, `drinks/orders/{socialId}.json`)
-- **Soft deletes** (`deletedUTC`) are purged after 14 days by a daily scheduled Lambda run (`store/purge.ts`, `terraform/purge.tf`); the default drink catalog is seeded with `npm run seed:drinks` / Lambda event `{ "task": "seed-drinks" }`
+- **Soft deletes** (`deletedUTC`) are purged after 14 days by a scheduled Lambda run every 14 days (`store/purge.ts`, `terraform/purge.tf`); the default drink catalog is seeded with `npm run seed:drinks` / Lambda event `{ "task": "seed-drinks" }`
 - **Legacy data** migrates on read (old root `{socialId}.json` payments, `paidAt` → `paidUTC`, drink orders without `toppings`); see the storage doc
 - **Interface**: Abstract store (`server/src/store/index.ts`) — routes are backend-agnostic
 - **Target**: DynamoDB (planned) — flat items, no nesting. Migration path documented in storage architecture doc.

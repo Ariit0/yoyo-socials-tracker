@@ -70,7 +70,7 @@ Soft-deleted records (`deletedUTC`) are kept for **14 days** (`PURGE_RETENTION_D
 
 Cancelled drink orders are order history, not soft-deleted, and are kept. Removing an attendee deletes their attendance record straight away (organiser delete and self-unregister).
 
-- **Prod:** an EventBridge rule (`infrastructure/terraform/purge.tf`) invokes the API Lambda daily at 17:00 UTC with `{ "task": "purge" }` (add `"dryRun": true` in a console test event to only report). The result is logged to CloudWatch. Bucket versioning keeps purged objects recoverable.
+- **Prod:** an EventBridge rule (`infrastructure/terraform/purge.tf`) invokes the API Lambda every 14 days (`rate(14 days)`, counted from when the rule is created) with `{ "task": "purge" }`, so deleted data lasts 14–28 days (add `"dryRun": true` in a console test event to only report). The result is logged to CloudWatch. Bucket versioning keeps purged objects recoverable.
 - **Local:** `cd server && npm run purge` (`-- --dry-run` to only report).
 
 It reads first and writes only when something has expired, through the normal store functions (same write queue and locking).

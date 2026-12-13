@@ -1,14 +1,14 @@
 # ==============================================================================
-# Daily purge of soft-deleted data (server/src/store/purge.ts)
+# Fortnightly purge of soft-deleted data (server/src/store/purge.ts)
 # ==============================================================================
-# EventBridge invokes the API Lambda once a day with { "task": "purge" }; the
+# EventBridge invokes the API Lambda every 14 days with { "task": "purge" }; the
 # handler runs purgeDeleted() instead of Fastify. Data soft-deleted more than
 # 14 days ago is removed; S3 versioning keeps old versions recoverable.
 
 resource "aws_cloudwatch_event_rule" "purge" {
   name                = "yoyo-purge-deleted-${var.environment}"
-  description         = "Daily purge of data soft-deleted more than 14 days ago"
-  schedule_expression = "cron(0 17 * * ? *)" # 17:00 UTC = 03:00/04:00 Sydney
+  description         = "Fortnightly purge of data soft-deleted more than 14 days ago"
+  schedule_expression = "rate(14 days)" # deleted data lasts 14-28 days
 
   tags = local.common_tags
 }
