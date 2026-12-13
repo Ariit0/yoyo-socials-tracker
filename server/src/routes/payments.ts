@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { readStore, updateStore, updatePayments } from '../store/index.js';
 import { requireAuth } from './auth.js';
 import {
@@ -20,7 +20,7 @@ interface UpdatePaymentBody {
 }
 
 export default async function paymentsPlugin(f: FastifyInstance) {
-  f.get('/', async (request: FastifyRequest<{ Querystring: PaymentsQuery }>, reply: FastifyReply) => {
+  f.get<{ Querystring: PaymentsQuery }>('/', { preHandler: requireAuth }, async (request, reply) => {
     const store = await readStore();
     const socialById = new Map(store.socials.map((s) => [s.id, s]));
 
