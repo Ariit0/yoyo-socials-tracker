@@ -8,7 +8,7 @@ import Select from '../atoms/Select';
 import Typography from '../atoms/Typography';
 import { color } from '../../styles/tokens';
 import { formatMinor } from '../../utils/money';
-import { isOpenOrder, ORDER_STATUS_LABEL, orderTotalMinor } from '../../utils/drinkOrderStatus';
+import { isOpenOrder, ORDER_STATUS_LABEL, orderLabel, orderTotalMinor } from '../../utils/drinkOrderStatus';
 import { DrinkOrder, SocialDrink } from '../../types';
 
 export interface OrderingPerson {
@@ -189,7 +189,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', padding: '0.25rem 0' }}
               >
                 <Typography variant="span" style={{ flex: '1 1 10rem' }}>
-                  {order.qty} × {drinkNames.get(order.drinkId) ?? 'Drink'}
+                  {order.qty} × {orderLabel(order, drinkNames)}
                   {people.length > 1 && (
                     <Typography variant="span" style={muted}> for {names.get(order.attendeeId) ?? order.attendeeName}</Typography>
                   )}

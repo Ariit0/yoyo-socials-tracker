@@ -5,7 +5,7 @@ import Button from '../atoms/Button';
 import Typography from '../atoms/Typography';
 import { color } from '../../styles/tokens';
 import { formatMinor } from '../../utils/money';
-import { isOpenOrder, ORDER_STATUS_LABEL, orderTotalMinor, organiserTransitions } from '../../utils/drinkOrderStatus';
+import { isOpenOrder, ORDER_STATUS_LABEL, orderLabel, orderTotalMinor, organiserTransitions } from '../../utils/drinkOrderStatus';
 import { DrinkOrder, DrinkOrderStatus } from '../../types';
 
 interface DrinkOrderListProps {
@@ -115,7 +115,7 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
                     }}
                   >
                     <Typography variant="span" style={{ flex: '1 1 12rem' }}>
-                      {order.qty} × {drinkNames.get(order.drinkId) ?? 'Removed drink'}
+                      {order.qty} × {orderLabel(order, drinkNames)}
                       {order.note && <Typography variant="span" style={muted}> — “{order.note}”</Typography>}
                     </Typography>
                     <Badge variant={STATUS_BADGE[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>

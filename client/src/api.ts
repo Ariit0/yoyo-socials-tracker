@@ -244,7 +244,8 @@ export type CreateMenuDrinkInput =
 
 export interface PlaceOrderInput {
   attendeeId: string; // must be in the caller's registration group
-  drinkId: string;
+  drinkId: string; // a 'drink' menu item
+  toppingIds?: string[]; // 'topping' menu items, each once per drink
   qty: number;
   status: 'tab' | 'unpaid';
   note?: string;

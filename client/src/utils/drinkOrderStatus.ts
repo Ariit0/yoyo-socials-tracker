@@ -29,6 +29,18 @@ export const ORDER_STATUS_LABEL: Record<DrinkOrderStatus, string> = {
   cancelled: 'Cancelled',
 };
 
+/** Price of one drink including its toppings (minor units). */
+export function orderUnitMinor(order: DrinkOrder): number {
+  return order.unitPriceMinor + order.toppings.reduce((sum, t) => sum + t.unitPriceMinor, 0);
+}
+
+/** qty × (drink + toppings), in minor units. */
 export function orderTotalMinor(order: DrinkOrder): number {
-  return order.qty * order.unitPriceMinor;
+  return order.qty * orderUnitMinor(order);
+}
+
+/** "Taro + Pearls, Pudding". Legacy orders have no name snapshot: falls back to `menuNames`. */
+export function orderLabel(order: DrinkOrder, menuNames?: Map<string, string>): string {
+  const name = order.drinkName ?? menuNames?.get(order.drinkId) ?? 'Removed drink';
+  return order.toppings.length > 0 ? `${name} + ${order.toppings.map((t) => t.name).join(', ')}` : name;
 }
