@@ -1,11 +1,9 @@
 import React from 'react';
-import Badge from '../atoms/Badge';
 import Box from '../atoms/Box';
 import Typography from '../atoms/Typography';
 import { color } from '../../styles/tokens';
 import { formatMinor } from '../../utils/money';
 import { AttendeeBreakdown, BreakdownTotals } from '../../utils/costBreakdown';
-import { isOpenOrder, orderLabel, orderTotalMinor } from '../../utils/drinkOrderStatus';
 
 interface AttendeeCostBreakdownProps {
   rows: AttendeeBreakdown[];
@@ -13,17 +11,10 @@ interface AttendeeCostBreakdownProps {
   currency: string;
   /** Social + drinks can only be added up when both are AUD (court money is float AUD). */
   combined: boolean;
-  /** False for distributed socials: the social cost isn't final until after the session. */
+  /** False to show drinks only (no Social cost or Total columns), e.g. on the drinks page. */
   showSocial?: boolean;
-  /**
-   * How each social cost shows whether it's paid: a Paid / Owes badge beside it (organiser view),
-   * or a small "paid" / "owed" line under it, like the Drinks column (compact, for the register page).
-   */
-  socialStatus?: 'badge' | 'line';
-  /** List each attendee's drink orders under their row. */
-  showOrders?: boolean;
-  /** Drink names for legacy orders without a name snapshot. */
-  drinkNames?: Map<string, string>;
+  /** Optional note under the table (e.g. why the social cost is left out). */
+  footnote?: string;
   /** Hide the totals row (e.g. a player's own group of one). */
   showTotals?: boolean;
 }
@@ -46,9 +37,7 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
   currency,
   combined,
   showSocial = true,
-  socialStatus = 'badge',
-  showOrders = false,
-  drinkNames,
+  footnote,
   showTotals = true,
 }) => {
   const grid: React.CSSProperties = {
@@ -84,16 +73,9 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
               ) : (
                 <>
                   <Money minor={row.socialMinor} currency="AUD" />
-                  {socialStatus === 'badge' ? (
-                    <>
-                      {' '}
-                      <Badge variant={row.socialPaid ? 'success' : 'danger'}>{row.socialPaid ? 'Paid' : 'Owes'}</Badge>
-                    </>
-                  ) : (
-                    <Typography variant="span" style={{ ...muted, display: 'block' }}>
-                      {row.socialPaid ? 'paid' : 'owed'}
-                    </Typography>
-                  )}
+                  <Typography variant="span" style={{ ...muted, display: 'block' }}>
+                    {row.socialPaid ? 'paid' : 'owed'}
+                  </Typography>
                 </>
               )}
             </Box>
@@ -115,24 +97,6 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
           <Box style={{ ...cell, color: (row.owedMinor ?? 0) > 0 ? color.danger : color.success }}>
             <Money minor={row.owedMinor} currency={currency} dash="n/a" />
           </Box>
-          {showOrders && row.orders.length > 0 && (
-            <Box style={{ gridColumn: '1 / -1', paddingLeft: '0.75rem' }}>
-              {row.orders.map((order) => (
-                <Typography
-                  key={order.id}
-                  variant="span"
-                  style={{
-                    ...muted,
-                    display: 'block',
-                    textDecoration: isOpenOrder(order.status) || order.status === 'paid' ? 'none' : 'line-through',
-                  }}
-                >
-                  {order.qty} × {orderLabel(order, drinkNames)} · {formatMinor(orderTotalMinor(order), order.currency)} ·{' '}
-                  {order.status === 'paid' ? 'paid' : isOpenOrder(order.status) ? 'owed' : order.status}
-                </Typography>
-              ))}
-            </Box>
-          )}
         </Box>
       ))}
 
@@ -158,11 +122,7 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
         </Box>
       )}
 
-      {!showSocial && (
-        <Typography style={{ ...muted, marginTop: '0.5rem' }}>
-          Social cost is finalised after the session.
-        </Typography>
-      )}
+      {footnote && <Typography style={{ ...muted, marginTop: '0.5rem' }}>{footnote}</Typography>}
 
       {showSocial && !combined && (
         <Typography style={{ ...muted, marginTop: '0.5rem' }}>

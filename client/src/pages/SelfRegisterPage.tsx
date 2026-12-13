@@ -313,7 +313,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           currency={social.currency}
           combined={canCombine(social.currency)}
           showSocial={showSocialCost}
-          socialStatus="line"
+          footnote={showSocialCost ? undefined : 'Social cost is finalised after the session.'}
         />
       </Box>
     ) : null;

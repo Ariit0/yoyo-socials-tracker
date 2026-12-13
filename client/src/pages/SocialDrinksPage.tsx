@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import SocialDrinkMenu, { MenuSourceSocial } from '../components/organisms/SocialDrinkMenu';
 import DrinkOrderList from '../components/organisms/DrinkOrderList';
-import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
 import SocialDrinksView, { SocialDrinksTab } from '../components/templates/SocialDrinksView';
 import Box from '../components/atoms/Box';
 import Typography from '../components/atoms/Typography';
@@ -11,7 +10,6 @@ import { addToast } from '../contexts/ToastStore';
 import { useDrinkCatalog, useSocialDrinkMenu, useSocialDrinkOrders } from '../hooks/useDrinks';
 import { DrinkOrder, DrinkOrderStatus, SocialDrink, SocialSummary } from '../types';
 import { ORDER_STATUS_LABEL } from '../utils/drinkOrderStatus';
-import { buildBreakdown, canCombine, includesSocialCost } from '../utils/costBreakdown';
 
 const DEFAULT_CURRENCY = 'AUD';
 
@@ -149,20 +147,6 @@ const SocialDrinks: React.FC<{
     }
   };
 
-  const showSocial = includesSocialCost(social.pricingMode);
-  const breakdown = buildBreakdown(
-    social.payments.map((p) => ({
-      id: p.id,
-      name: p.participantName,
-      amount: p.amount,
-      paid: p.paid,
-      waitlisted: p.waitlistPosition != null,
-    })),
-    orders.orders,
-    currency,
-    { includeSocial: showSocial }
-  );
-
   const handleCopyFrom = (fromSocialId: string) => {
     const source = copySources.find((s) => s.id === fromSocialId);
     const replace = menu.length > 0;
@@ -221,17 +205,6 @@ const SocialDrinks: React.FC<{
           updatingId={updatingOrderId}
           onSetStatus={handleSetStatus}
           onMarkAllPaid={(name, open) => void handleMarkAllPaid(name, open)}
-        />
-      }
-      breakdownSection={
-        <AttendeeCostBreakdown
-          rows={breakdown.rows}
-          totals={breakdown.totals}
-          currency={currency}
-          combined={canCombine(currency)}
-          showSocial={showSocial}
-          showOrders
-          drinkNames={drinkNames}
         />
       }
     />

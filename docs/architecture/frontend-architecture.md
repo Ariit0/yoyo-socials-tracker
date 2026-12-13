@@ -60,7 +60,7 @@ Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there 
 | `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
 | `/debt` | `debt` | ✓ | `DebtPage` |
 | `/drinks` | `drinks` | ✓ | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
-| `/drinks/:socialId` | `socialDrinks` | ✓ | `SocialDrinksPage` (Menu, Drink payments, Cost breakdown tabs) |
+| `/drinks/:socialId` | `socialDrinks` | ✓ | `SocialDrinksPage` (Menu and Drink payments tabs) |
 | `/register`, `/register/:socialId` | `register` | — | `SelfRegisterPage` (registration + drink ordering) |
 | any, signed out | `login` | — | `LoginPage` |
 
@@ -79,7 +79,7 @@ templates/organisms/molecules/atoms  (no API calls, no setError)
 ```
 
 - **Pages** own data and side effects: they call hooks, route errors to `setError`, show toasts, and pass data and callbacks down.
-- **Slots** keep organisms and templates presentational: `SelfRegisterView`'s `costsSection` and `drinksSection`, and `SocialDrinksView`'s `menuSection`, `paymentsSection` and `breakdownSection`, which the pages fill with organisms.
+- **Slots** keep organisms and templates presentational: `SelfRegisterView`'s `costsSection` and `drinksSection`, and `SocialDrinksView`'s `menuSection` and `paymentsSection`, which the pages fill with organisms.
 
 ### React Query keys
 
@@ -140,8 +140,7 @@ All paths are under `/badminton`. The Vite dev server proxies `/badminton/{auth,
 | `/drinks` | `DrinkCatalogPage` → `DrinkCatalogView` → `DrinkForm`, `DrinkCatalogTable` | Links to each social's drinks page (upcoming first). Global catalog, drinks and toppings listed separately: add (name, price, currency, drink/topping), edit inline, remove with Undo |
 | `/drinks/:socialId` → Menu | `SocialDrinksPage` → `SocialDrinksView` → `SocialDrinkMenu` | Drinks and toppings (add-ons) in separate sections. Add from catalog (same currency, not already on it), custom drinks, copy another social's menu |
 | `/drinks/:socialId` → Drink payments | `DrinkOrderList` | Tracked apart from the social cost, since drinks may be paid to someone else. Totals, orders grouped by attendee, a paid/unpaid icon toggle like the attendee list (un-marking restores tab or pay in person), Cancel / Refund / Undo cancel buttons (refund confirms), "Mark all paid" per attendee |
-| `/drinks/:socialId` → Cost breakdown | `AttendeeCostBreakdown` (`utils/costBreakdown.ts`) | Distributed socials show drinks only (their share is only final after the session). Per attendee: social cost (paid/owes), drinks (owed/paid), combined total and still owed, with order lines and a totals row. Combined figures only when drinks are AUD |
-| `/register/:socialId` | `SelfRegisterPage` → `AttendeeCostBreakdown` (via `costsSection`), `PublicDrinkOrder` (via `drinksSection`) | Two columns once there are costs or a menu: sign-up and attendees on the left; "Your costs" then drinks on the right (stacked first below 980px). "Your costs" covers the visitor's group (amounts from the registration lookup; drinks only for distributed socials, hidden when there are none). Ordering, shown once the social has a menu: one drink plus topping checkboxes, for people in the visitor's group ("Ordering for"), tab or pay at the session, cancel open orders until the date passes |
+| `/register/:socialId` | `SelfRegisterPage` → `AttendeeCostBreakdown` (via `costsSection`), `PublicDrinkOrder` (via `drinksSection`) | Two columns once there are costs or a menu: sign-up and attendees on the left; "Your costs" then drinks on the right (stacked first below 980px). "Your costs" (`AttendeeCostBreakdown`, `utils/costBreakdown.ts`: social cost, drinks, total, still owed, each with a plain paid/owed line) covers the visitor's group (amounts from the registration lookup; drinks only for distributed socials, hidden when there are none). Ordering, shown once the social has a menu: one drink plus topping checkboxes, for people in the visitor's group ("Ordering for"), tab or pay at the session, cancel open orders until the date passes |
 
 Money in the drinks UI is integer minor units plus an ISO 4217 code: `formatMinor` displays it and `parseMajorToMinor` parses typed prices from the string (no float arithmetic). Court/payment money is still float AUD via `formatCurrency` (migration tracked in the drinks plan).
 
