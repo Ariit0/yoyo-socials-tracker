@@ -32,12 +32,12 @@ components:
   schemas:
     MyRegistration:
       type: object
-      required: [id, name, waitlistPosition, amount, paid]
+      required: [id, name, waitlistPosition, amountMinor, paid]
       properties:
         id: { type: string, format: uuid, description: Payment ID }
         name: { type: string }
         waitlistPosition: { type: integer, nullable: true }
-        amount: { type: number, description: Court share in AUD dollars (float). Only ever the caller's own group. }
+        amountMinor: { type: integer, minimum: 0, description: "Court share in minor units of the social's currency. Only ever the caller's own group." }
         paid: { type: boolean, description: Court share paid }
     ReturnLinkResponse:
       type: object
@@ -66,12 +66,14 @@ components:
         note:
           type: string
           nullable: true
-        courtCostPerHour:
-          type: number
-          description: Court hire rate per hour
-        tubesCostPerSession:
-          type: number
-          description: Cost per tube
+        courtCostPerHourMinor:
+          type: integer
+          minimum: 0
+          description: Court hire rate per hour, in minor units of `currency` (2500 = $25.00 AUD)
+        tubesCostPerSessionMinor:
+          type: integer
+          minimum: 0
+          description: Cost per tube, in minor units of `currency`
         tubesUsed:
           type: integer
           minimum: 0
@@ -83,10 +85,11 @@ components:
         pricingMode:
           type: string
           enum: [distributed, fixed]
-        fixedPrice:
-          type: number
+        fixedPriceMinor:
+          type: integer
+          minimum: 0
           nullable: true
-          description: Per-person fixed price (when pricingMode is "fixed")
+          description: Per-person fixed price in minor units of `currency` (when pricingMode is "fixed")
         headcountLimit:
           type: integer
           minimum: 1
@@ -101,7 +104,7 @@ components:
           type: string
           pattern: '^[A-Z]{3}$'
           example: AUD
-          description: ISO 4217 currency for drink prices. Missing on legacy socials, which are treated as AUD. Court/payment amounts do not use it yet.
+          description: ISO 4217 currency for all of the social's money (court, tubes, payments, drinks). Missing on legacy socials, which are treated as AUD; always present on SocialSummary.
 
     Payment:
       type: object
@@ -114,8 +117,10 @@ components:
           format: uuid
         participantName:
           type: string
-        amount:
-          type: number
+        amountMinor:
+          type: integer
+          minimum: 0
+          description: Charge in minor units of the social's currency
         paid:
           type: boolean
         paidUTC:
@@ -146,25 +151,29 @@ components:
           properties:
             participants:
               type: integer
-            totalCourtCost:
-              type: number
-            totalTubesCost:
-              type: number
-            totalCost:
-              type: number
-            distributedCost:
-              type: number
-              description: Cost per person under distributed pricing
-            chargePerPerson:
-              type: number
-            projectedRevenue:
-              type: number
-            potentialProfit:
-              type: number
-            collectedAmount:
-              type: number
-            outstandingAmount:
-              type: number
+            currency:
+              type: string
+              description: Always present (AUD for legacy socials). Every *Minor field is in this currency.
+            totalCourtCostMinor:
+              type: integer
+            totalTubesCostMinor:
+              type: integer
+            totalCostMinor:
+              type: integer
+            distributedCostMinor:
+              type: integer
+              description: Cost per person under distributed pricing, each share rounded to the nearest minor unit
+            chargePerPersonMinor:
+              type: integer
+            projectedRevenueMinor:
+              type: integer
+            potentialProfitMinor:
+              type: integer
+              description: Can be negative
+            collectedMinor:
+              type: integer
+            outstandingMinor:
+              type: integer
             payments:
               type: array
               items:
@@ -193,7 +202,7 @@ components:
           type: string
           pattern: '^[A-Z]{3}$'
           example: AUD
-          description: ISO 4217 currency for drink prices (AUD when unset on the social).
+          description: ISO 4217 currency for all of the social's money (AUD when unset on the social).
         pricingMode:
           type: string
           enum: [distributed, fixed]
@@ -374,18 +383,22 @@ components:
           format: date
         note:
           type: string
-        courtCostPerHour:
-          type: number
-        tubesCostPerSession:
-          type: number
+        courtCostPerHourMinor:
+          type: integer
+          minimum: 0
+          description: Minor units; anything but a non-negative integer is a 400
+        tubesCostPerSessionMinor:
+          type: integer
+          minimum: 0
         tubesUsed:
           type: integer
         durationHours:
           type: number
         pricingMode:
           $ref: '#/components/schemas/PricingMode'
-        fixedPrice:
-          type: number
+        fixedPriceMinor:
+          type: integer
+          minimum: 0
         headcountLimit:
           type: integer
           minimum: 1
@@ -395,7 +408,7 @@ components:
           type: string
           pattern: '^[A-Z]{3}$'
           example: AUD
-          description: ISO 4217 currency for drink prices. Defaults to AUD.
+          description: ISO 4217 currency for all of the social's money. Defaults to AUD (the UI is AUD-only for now).
         participantNames:
           type: array
           items:
@@ -411,18 +424,22 @@ components:
           format: date
         note:
           type: string
-        courtCostPerHour:
-          type: number
-        tubesCostPerSession:
-          type: number
+        courtCostPerHourMinor:
+          type: integer
+          minimum: 0
+          description: Minor units; anything but a non-negative integer is a 400
+        tubesCostPerSessionMinor:
+          type: integer
+          minimum: 0
         tubesUsed:
           type: integer
         durationHours:
           type: number
         pricingMode:
           $ref: '#/components/schemas/PricingMode'
-        fixedPrice:
-          type: number
+        fixedPriceMinor:
+          type: integer
+          minimum: 0
         headcountLimit:
           type: integer
           minimum: 1
@@ -432,7 +449,7 @@ components:
           type: string
           pattern: '^[A-Z]{3}$'
           example: AUD
-          description: ISO 4217 currency for drink prices. 409 if changed once the social has drinks or drink orders.
+          description: ISO 4217 currency for all of the social's money. 409 if changed once the social has drinks or drink orders.
         syncUnpaidAmounts:
           type: boolean
           description: |
@@ -469,8 +486,10 @@ components:
           type: array
           items:
             type: string
-        amount:
-          type: number
+        amountMinor:
+          type: integer
+          minimum: 0
+          description: Minor units; defaults to the social's charge per person. Non-integer or negative is a 400.
         paid:
           type: boolean
 
@@ -479,8 +498,10 @@ components:
       properties:
         paid:
           type: boolean
-        amount:
-          type: number
+        amountMinor:
+          type: integer
+          minimum: 0
+          description: Minor units. Non-integer or negative is a 400.
         participantName:
           type: string
         attended:
@@ -499,10 +520,11 @@ components:
     PaginatedPayments:
       type: object
       properties:
-        totalOwed:
-          type: number
-        totalPaid:
-          type: number
+        totalOwedMinor:
+          type: integer
+          description: Sums across socials, so assumes one currency (every social is AUD for now)
+        totalPaidMinor:
+          type: integer
         payments:
           type: array
           items:
@@ -514,6 +536,9 @@ components:
                   socialDate:
                     type: string
                     format: date
+                  currency:
+                    type: string
+                    description: The social's currency (amountMinor is in it)
 
 paths:
   # ── Health ────────────────────────────────────────────────────

@@ -190,8 +190,8 @@ Pass data as typed interfaces, not individual props:
 
 ```tsx
 interface DebtSummaryProps {
-  totalOwed: number;
-  totalCollected: number;
+  totalOwedMinor: number;
+  totalCollectedMinor: number;
   debtors: PersonBalance[];
   onTogglePaid: (payment: Payment) => Promise<void>;
   onBack: () => void;

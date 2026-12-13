@@ -142,7 +142,7 @@ export function softDeleteSocial(id: string, deletedUTC: string | null): Promise
 
 export function addPayments(
   socialId: string,
-  payload: { participantName?: string; participantNames?: string[]; amount?: number }
+  payload: { participantName?: string; participantNames?: string[]; amountMinor?: number }
 ): Promise<{ payments: Payment[]; social: SocialSummary }> {
   return fetchJson<{ payments: Payment[]; social: SocialSummary }>(
     `/badminton/socials/${socialId}/payments`,
@@ -189,7 +189,7 @@ export function issueReturnLink(socialId: string, paymentId: string): Promise<Re
 
 export function updatePayment(
   paymentId: string,
-  payload: { paid?: boolean; amount?: number; participantName?: string }
+  payload: { paid?: boolean; amountMinor?: number; participantName?: string }
 ): Promise<Payment> {
   return fetchJson<Payment>(`/badminton/payments/${paymentId}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }

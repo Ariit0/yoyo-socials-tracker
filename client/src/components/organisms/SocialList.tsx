@@ -8,7 +8,7 @@ import RadioSelect from '../atoms/RadioSelect';
 import { updateSocial } from '../../api';
 import { setError } from '../../contexts/ErrorStore';
 import { Payment, PricingMode, SocialSummary, UpdateSocialInput } from '../../types';
-import { formatCurrency } from '../../utils/format';
+import { formatMinor, minorToInput, parseMajorToMinor } from '../../utils/money';
 
 interface SocialListProps {
   socials: SocialSummary[];
@@ -51,17 +51,17 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const [attendedPayments, setAttendedPayments] = useState<Set<string>>(new Set());
   const [modeDraft, setModeDraft] = useState<PricingMode>(social.pricingMode);
   const [fixedPriceDraft, setFixedPriceDraft] = useState<string>(
-    String(social.fixedPrice ?? social.distributedCost)
+    minorToInput(social.fixedPriceMinor ?? social.distributedCostMinor, social.currency)
   );
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(social.note ?? '');
   const [editingCostBreakdown, setEditingCostBreakdown] = useState(false);
   const [courtCostPerHourDraft, setCourtCostPerHourDraft] = useState(
-    String(social.courtCostPerHour)
+    minorToInput(social.courtCostPerHourMinor, social.currency)
   );
   const [durationHoursDraft, setDurationHoursDraft] = useState(String(social.durationHours));
   const [tubesCostPerSessionDraft, setTubesCostPerSessionDraft] = useState(
-    String(social.tubesCostPerSession)
+    minorToInput(social.tubesCostPerSessionMinor, social.currency)
   );
   const [tubesUsedDraft, setTubesUsedDraft] = useState(String(social.tubesUsed));
   const [copied, setCopied] = useState(false);
@@ -73,14 +73,14 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   // Re-sync drafts when social prop changes (e.g. after refetch post-mutation)
   useEffect(() => {
     setModeDraft(social.pricingMode);
-    setFixedPriceDraft(String(social.fixedPrice ?? social.distributedCost));
+    setFixedPriceDraft(minorToInput(social.fixedPriceMinor ?? social.distributedCostMinor, social.currency));
     setHeadcountLimitDraft(social.headcountLimit != null ? String(social.headcountLimit) : '');
-    setCourtCostPerHourDraft(String(social.courtCostPerHour));
+    setCourtCostPerHourDraft(minorToInput(social.courtCostPerHourMinor, social.currency));
     setDurationHoursDraft(String(social.durationHours));
-    setTubesCostPerSessionDraft(String(social.tubesCostPerSession));
+    setTubesCostPerSessionDraft(minorToInput(social.tubesCostPerSessionMinor, social.currency));
     setTubesUsedDraft(String(social.tubesUsed));
     setAttendedPayments(new Set());
-  }, [social.id, social.pricingMode, social.fixedPrice, social.distributedCost, social.headcountLimit, social.courtCostPerHour, social.durationHours, social.tubesCostPerSession, social.tubesUsed]);
+  }, [social.id, social.pricingMode, social.fixedPriceMinor, social.distributedCostMinor, social.headcountLimit, social.courtCostPerHourMinor, social.durationHours, social.tubesCostPerSessionMinor, social.tubesUsed, social.currency]);
 
   const registrationUrl = `${window.location.origin}/register/${social.id}`;
 
@@ -148,13 +148,10 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const handleUpdatePricing = async () => {
     setBusy(true);
     try {
-      const parsedFixed = Number(fixedPriceDraft);
+      const parsedFixed = parseMajorToMinor(fixedPriceDraft, social.currency);
       await onUpdateSocial(social.id, {
         pricingMode: modeDraft,
-        fixedPrice:
-          modeDraft === 'fixed' && Number.isFinite(parsedFixed) && parsedFixed >= 0
-            ? parsedFixed
-            : undefined,
+        fixedPriceMinor: modeDraft === 'fixed' && parsedFixed !== null ? parsedFixed : undefined,
       });
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to update pricing');
@@ -221,9 +218,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setBusy(true);
     try {
       await onUpdateSocial(social.id, {
-        courtCostPerHour: Number(courtCostPerHourDraft) || 0,
+        courtCostPerHourMinor: parseMajorToMinor(courtCostPerHourDraft, social.currency) ?? 0,
         durationHours: Number(durationHoursDraft) || 0,
-        tubesCostPerSession: Number(tubesCostPerSessionDraft) || 0,
+        tubesCostPerSessionMinor: parseMajorToMinor(tubesCostPerSessionDraft, social.currency) ?? 0,
         tubesUsed: Number(tubesUsedDraft) || 0,
       });
       setEditingCostBreakdown(false);
@@ -235,9 +232,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   };
 
   const handleResetCostBreakdown = () => {
-    setCourtCostPerHourDraft(String(social.courtCostPerHour));
+    setCourtCostPerHourDraft(minorToInput(social.courtCostPerHourMinor, social.currency));
     setDurationHoursDraft(String(social.durationHours));
-    setTubesCostPerSessionDraft(String(social.tubesCostPerSession));
+    setTubesCostPerSessionDraft(minorToInput(social.tubesCostPerSessionMinor, social.currency));
     setTubesUsedDraft(String(social.tubesUsed));
     setEditingCostBreakdown(false);
   };
@@ -270,23 +267,23 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   };
 
   const costBreakdownDirty =
-    Number(courtCostPerHourDraft) !== social.courtCostPerHour ||
+    parseMajorToMinor(courtCostPerHourDraft, social.currency) !== social.courtCostPerHourMinor ||
     Number(durationHoursDraft) !== social.durationHours ||
-    Number(tubesCostPerSessionDraft) !== social.tubesCostPerSession ||
+    parseMajorToMinor(tubesCostPerSessionDraft, social.currency) !== social.tubesCostPerSessionMinor ||
     Number(tubesUsedDraft) !== social.tubesUsed;
 
   const pricingDirty =
     modeDraft !== social.pricingMode ||
-    (modeDraft === 'fixed' && Number(fixedPriceDraft) !== (social.fixedPrice ?? 0));
+    (modeDraft === 'fixed' && parseMajorToMinor(fixedPriceDraft, social.currency) !== (social.fixedPriceMinor ?? 0));
 
   return (
     <div className="social-detail-panel">
 
       <div className="social-meta" style={{ marginBottom: '0.75rem' }}>
-        Breakdown: {social.durationHours}h @ {formatCurrency(social.courtCostPerHour)}/hr (
-        {formatCurrency(social.totalCourtCost)}) + {social.tubesUsed} tubes @{' '}
-        {formatCurrency(social.tubesCostPerSession)} ({formatCurrency(social.totalTubesCost)}) ={' '}
-        <strong>{formatCurrency(social.totalCost)}</strong> total
+        Breakdown: {social.durationHours}h @ {formatMinor(social.courtCostPerHourMinor, social.currency)}/hr (
+        {formatMinor(social.totalCourtCostMinor, social.currency)}) + {social.tubesUsed} tubes @{' '}
+        {formatMinor(social.tubesCostPerSessionMinor, social.currency)} ({formatMinor(social.totalTubesCostMinor, social.currency)}) ={' '}
+        <strong>{formatMinor(social.totalCostMinor, social.currency)}</strong> total
       </div>
 
       <Box variant="note">
@@ -389,8 +386,8 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
           <div className="cost-breakdown-display">
             <span>
               <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Cost breakdown:</Typography>{' '}
-              {formatCurrency(social.courtCostPerHour)}/hr × {social.durationHours}h +{' '}
-              {formatCurrency(social.tubesCostPerSession)} × {social.tubesUsed} tubes
+              {formatMinor(social.courtCostPerHourMinor, social.currency)}/hr × {social.durationHours}h +{' '}
+              {formatMinor(social.tubesCostPerSessionMinor, social.currency)} × {social.tubesUsed} tubes
             </span>
             <Button
               variant="secondary"
@@ -513,7 +510,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                       </Badge>
                     ) : (
                       <>
-                        — {formatCurrency(payment.amount)}{' '}
+                        — {formatMinor(payment.amountMinor, social.currency)}{' '}
                         <Badge variant={payment.paid ? 'success' : 'danger'}>
                           {payment.paid ? 'Paid' : 'Owes'}
                         </Badge>
@@ -684,35 +681,35 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                       )}
                     </td>
                     <td>
-                      {formatCurrency(social.totalCost)}
+                      {formatMinor(social.totalCostMinor, social.currency)}
                       {social.pricingMode === 'distributed' && social.participants > 0 && (
                         <div className="social-meta">
-                          {formatCurrency(social.distributedCost)}/ea
+                          {formatMinor(social.distributedCostMinor, social.currency)}/ea
                         </div>
                       )}
                     </td>
                     <td>
-                      <Badge mode={social.pricingMode} price={social.chargePerPerson} />
+                      <Badge mode={social.pricingMode} priceMinor={social.chargePerPersonMinor} currency={social.currency} />
                     </td>
                     <td>
                       <strong
                         className={
-                          social.potentialProfit > 0
+                          social.potentialProfitMinor > 0
                             ? 'text-success'
-                            : social.potentialProfit < 0
+                            : social.potentialProfitMinor < 0
                               ? 'text-danger'
                               : ''
                         }
                       >
-                        {social.potentialProfit > 0 ? '+' : ''}
-                        {formatCurrency(social.potentialProfit)}
+                        {social.potentialProfitMinor > 0 ? '+' : ''}
+                        {formatMinor(social.potentialProfitMinor, social.currency)}
                       </strong>
                     </td>
                     <td>
-                      <span className="text-success">{formatCurrency(social.collectedAmount)}</span>{' '}
+                      <span className="text-success">{formatMinor(social.collectedMinor, social.currency)}</span>{' '}
                       /{' '}
-                      <span className={social.outstandingAmount > 0 ? 'text-danger' : ''}>
-                        {formatCurrency(social.outstandingAmount)}
+                      <span className={social.outstandingMinor > 0 ? 'text-danger' : ''}>
+                        {formatMinor(social.outstandingMinor, social.currency)}
                       </span>
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>

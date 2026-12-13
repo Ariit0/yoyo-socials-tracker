@@ -86,7 +86,7 @@ export interface Payment {
   id: string;
   socialId: string;
   participantName: string;
-  amount: number;
+  amountMinor: number; // integer minor units of the social's currency
   paid: boolean;
   paidUTC?: string;
   createdAt: string;
@@ -105,25 +105,26 @@ export interface SocialSummary {
   participants: number;
   totalParticipants: number;
   attendedCount: number;
-  courtCostPerHour: number;
-  tubesCostPerSession: number;
+  // All money is integer minor units of `currency` (2500 = $25.00 AUD).
+  courtCostPerHourMinor: number;
+  tubesCostPerSessionMinor: number;
   tubesUsed: number;
   durationHours: number;
   pricingMode: PricingMode;
-  fixedPrice?: number;
+  fixedPriceMinor?: number;
   createdUTC: string;
   updatedUTC: string;
   deletedUTC?: string | null;
-  currency?: string; // ISO 4217 code for drink prices; missing = 'AUD'
-  totalCourtCost: number;
-  totalTubesCost: number;
-  totalCost: number;
-  distributedCost: number;
-  chargePerPerson: number;
-  projectedRevenue: number;
-  potentialProfit: number;
-  collectedAmount: number;
-  outstandingAmount: number;
+  currency: string; // ISO 4217 code for all of the social's money
+  totalCourtCostMinor: number;
+  totalTubesCostMinor: number;
+  totalCostMinor: number;
+  distributedCostMinor: number;
+  chargePerPersonMinor: number;
+  projectedRevenueMinor: number;
+  potentialProfitMinor: number;
+  collectedMinor: number;
+  outstandingMinor: number;
   payments: Payment[];
 }
 
@@ -133,12 +134,12 @@ export interface CreateSocialInput {
   startTime?: string;
   endTime?: string;
   note?: string;
-  courtCostPerHour: number;
-  tubesCostPerSession: number;
+  courtCostPerHourMinor: number;
+  tubesCostPerSessionMinor: number;
   tubesUsed: number;
   durationHours: number;
   pricingMode: PricingMode;
-  fixedPrice?: number;
+  fixedPriceMinor?: number;
   headcountLimit?: number;
   currency?: string; // ISO 4217; server defaults to AUD
 }
@@ -148,10 +149,10 @@ export interface UpdateSocialInput {
   startTime?: string;
   endTime?: string;
   pricingMode?: PricingMode;
-  fixedPrice?: number;
-  courtCostPerHour?: number;
+  fixedPriceMinor?: number;
+  courtCostPerHourMinor?: number;
   durationHours?: number;
-  tubesCostPerSession?: number;
+  tubesCostPerSessionMinor?: number;
   tubesUsed?: number;
   headcountLimit?: number;
   currency?: string; // ISO 4217; locked once the social has drinks or drink orders
@@ -166,7 +167,7 @@ export interface PublicSocialInfo {
   timezone?: string;
   note?: string;
   headcountLimit?: number;
-  currency: string; // ISO 4217 — for formatting drink prices
+  currency: string; // ISO 4217 — for all of the social's money
   /** Distributed costs are only final after the session, so they're left out of cost breakdowns. */
   pricingMode: PricingMode;
   durationHours: number;
@@ -187,7 +188,7 @@ export interface MyRegistration {
   id: string; // Payment.id
   name: string;
   waitlistPosition: number | null;
-  amount: number; // court share in AUD dollars (float) — only ever the caller's own group
+  amountMinor: number; // court share in minor units of the social's currency — only ever the caller's own group
   paid: boolean;
 }
 

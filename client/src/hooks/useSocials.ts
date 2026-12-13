@@ -11,6 +11,7 @@ import {
 } from '../api';
 import { SocialSummary, Payment, UpdateSocialInput } from '../types';
 import { addToast } from '../contexts/ToastStore';
+import { DEFAULT_CURRENCY } from '../utils/money';
 
 export const SOCIALS_QUERY_KEY = ['socials'] as const;
 
@@ -120,36 +121,36 @@ export function useSocialMutations() {
   const createSocialMutation = useMutation({
     mutationFn: (payload: Parameters<typeof createSocial>[0]) => createSocial(payload),
     onMutate: async (payload) => {
-      const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
-        | SocialSummary[]
-        | undefined;
-      const optimisticSocial = {
+      const previousSocials = queryClient.getQueryData<SocialSummary[]>(SOCIALS_QUERY_KEY);
+      const now = new Date().toISOString();
+      const optimisticSocial: SocialSummary = {
         id: `pending-${Date.now()}`,
         name: payload.name,
         date: payload.date,
         note: payload.note,
-        courtCostPerHour: payload.courtCostPerHour,
+        courtCostPerHourMinor: payload.courtCostPerHourMinor,
         durationHours: payload.durationHours,
-        tubesCostPerSession: payload.tubesCostPerSession,
+        tubesCostPerSessionMinor: payload.tubesCostPerSessionMinor,
         tubesUsed: payload.tubesUsed,
         pricingMode: payload.pricingMode,
-        fixedPrice: payload.fixedPrice,
-        createdUTC: new Date().toISOString(),
-        updatedUTC: new Date().toISOString(),
+        fixedPriceMinor: payload.fixedPriceMinor,
+        currency: payload.currency ?? DEFAULT_CURRENCY,
+        createdUTC: now,
+        updatedUTC: now,
         participants: 0,
         totalParticipants: 0,
-        totalCourtCost: 0,
-        totalTubesCost: 0,
-        totalCost: 0,
-        distributedCost: 0,
-        chargePerPerson: 0,
-        projectedRevenue: 0,
-        potentialProfit: 0,
-        collectedAmount: 0,
-        outstandingAmount: 0,
+        totalCourtCostMinor: 0,
+        totalTubesCostMinor: 0,
+        totalCostMinor: 0,
+        distributedCostMinor: 0,
+        chargePerPersonMinor: 0,
+        projectedRevenueMinor: 0,
+        potentialProfitMinor: 0,
+        collectedMinor: 0,
+        outstandingMinor: 0,
         attendedCount: 0,
         payments: [],
-      } as SocialSummary;
+      };
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
         old ? [optimisticSocial, ...old] : [optimisticSocial]
       );
@@ -202,7 +203,7 @@ export function useSocialMutations() {
     },
     onSettled: (data) => {
       // Replace optimistic data with the actual server response so recalculated
-      // totals (totalCost, distributedCost, chargePerPerson, etc.) are correct.
+      // totals (totalCostMinor, distributedCostMinor, chargePerPersonMinor, etc.) are correct.
       // No refetch needed — this is seamless.
       if (data) {
         queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>

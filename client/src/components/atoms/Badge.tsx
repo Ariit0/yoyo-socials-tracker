@@ -1,12 +1,14 @@
 import React from 'react';
 import { PricingMode } from '../../types';
-import { formatCurrency } from '../../utils/format';
+import { formatMinor } from '../../utils/money';
 
 type BadgeVariant = 'success' | 'danger' | 'warning' | 'info';
 
 export interface BadgeProps {
   mode?: PricingMode;
-  price?: number;
+  /** Fixed price per person, in minor units of `currency`. */
+  priceMinor?: number;
+  currency?: string;
   variant?: BadgeVariant;
   children?: React.ReactNode;
 }
@@ -18,11 +20,11 @@ const variantToClass: Record<BadgeVariant, string> = {
   info: 'badge-blue',
 };
 
-const Badge: React.FC<BadgeProps> = ({ mode, price, variant, children }) => {
+const Badge: React.FC<BadgeProps> = ({ mode, priceMinor, currency = 'AUD', variant, children }) => {
   if (mode) {
     const isFixed = mode === 'fixed';
     const label = isFixed
-      ? `Fixed ${formatCurrency(price ?? 0)}`
+      ? `Fixed ${formatMinor(priceMinor ?? 0, currency)}`
       : 'Distributed';
 
     return (

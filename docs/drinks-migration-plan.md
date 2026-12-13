@@ -205,9 +205,8 @@ Atomic Design rules apply (`FRONTEND_STANDARDS.md`): templates make no API calls
 
 - **Frontend tests:** the client has no test runner. Components were checked by server-rendering them with sample data, and the API functions against a dev server; clicking through and hook behaviour were not automated. Adding Vitest + Testing Library would cover these.
 - **Payment receivers:** drinks and the social cost can be paid to different people, but the app doesn't record who (e.g. name and PayID per social). Could be shown to players next to "Your costs".
-- **Combined totals for non-AUD socials:** the breakdown only adds social cost and drinks when the drinks currency is AUD; this goes away with the court-money currency migration.
-
-- **Migrate social pricing to multiple currencies** (deferred by decision, 2026-12-13). Court/payment money (`Payment.amount`, `Social.courtCostPerHour`, `tubesCostPerSession`, `fixedPrice`, `costCalculator.ts`) is still float dollars with AUD implied. Needs integer minor-unit fields, cost-calculator rework, client formatting by currency, and a read-time data migration (same fallback pattern as the payments-path / `paidAt` migration).
+- [x] **Social pricing in minor units + currency** (done 2026-12-13): court/tube/fixed prices and payment amounts are `…Minor` integers in the social's currency, so the breakdown always adds social cost and drinks. Legacy dollar data converts on read (`migrateMoney`, see `docs/architecture/storage.md`).
+- **Currency picker for socials:** the UI is AUD-only. Choosing another currency needs a field on the social form (locked once anyone registers or drinks exist) and per-currency totals on the dashboard and debt page, which currently add across socials.
 - **Tab orders → court-share charge:** design how `tab` orders are added to a payment's amount.
 - **Stock limits** (`SocialDrink.stock`), deferred from v1.
 - **Cross-instance concurrency:** drinks writes use the per-process write queue only. Two Lambda instances can overwrite each other's order writes; add a version check (as `Payment.version`) if this matters.

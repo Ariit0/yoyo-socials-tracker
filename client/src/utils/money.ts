@@ -1,9 +1,12 @@
 /**
- * Money in integer minor units + ISO 4217 currency (drinks). Court/payment money is still
- * float AUD and uses `formatCurrency` in format.ts — see docs/drinks-migration-plan.md.
+ * All money is integer minor units + an ISO 4217 currency: drinks, social costs and payments.
+ * Socials are AUD-only for now (no currency picker yet), but amounts always carry a currency.
  */
 
 const DEFAULT_LOCALE = 'en-AU';
+
+/** Currency of socials created before `currency` existed, and of new socials (no picker yet). */
+export const DEFAULT_CURRENCY = 'AUD';
 
 /** Number of minor-unit digits for a currency: 2 for AUD, 0 for JPY, 3 for KWD. */
 export function currencyExponent(currency: string): number {
@@ -30,6 +33,15 @@ export function minorToInput(minor: number, currency: string): string {
   const whole = Math.floor(abs / 10 ** exponent);
   const frac = String(abs % 10 ** exponent).padStart(exponent, '0');
   return `${minor < 0 ? '-' : ''}${whole}.${frac}`;
+}
+
+/**
+ * A number typed in major units (e.g. a number input's 32.5) -> integer minor units, rounded
+ * to the currency's precision. Negative or non-finite input gives 0.
+ */
+export function majorToMinor(major: number, currency: string): number {
+  if (!Number.isFinite(major) || major <= 0) return 0;
+  return Math.round(major * 10 ** currencyExponent(currency));
 }
 
 /**

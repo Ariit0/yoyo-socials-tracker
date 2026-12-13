@@ -22,6 +22,7 @@ Older data uses a different shape. Rather than a one-off migration script (the A
 | Legacy | Current | How it's handled |
 |--------|---------|------------------|
 | `{socialId}.json` (payments in the root) | `payments/{socialId}.json` | Reads fall back to the legacy path when the new one is missing. Writes always go to the new path, so each social migrates on its next payments write (`updatePayments` always writes; `updateStore` writes only socials whose payment amounts changed). Legacy files are left in place. |
+| `Social.courtCostPerHour`, `tubesCostPerSession`, `fixedPrice`, `Payment.amount` (float dollars) | `…Minor` integer fields (cents) | `migrateMoney` (`store/store-migrate.ts`) converts them on every read and before every write (×100: legacy money was always AUD) and drops the old keys. Socials are rewritten on their next write; a payments file on its next payments write. |
 | `Payment.paidAt` | `Payment.paidUTC` | `migrateTimestamps` (`store/store-migrate.ts`) renames it on every read, never overwriting an existing `paidUTC`. |
 | `DrinkOrder` without `toppings` (placed before toppings were add-ons) | `toppings: []` | `migrateDrinkOrders` (`store/store-migrate.ts`) backfills it in the store dispatcher (`store/index.ts`) on every read and before every write, for both backends. |
 
@@ -116,12 +117,13 @@ Flat items, no nesting. Three tables matching the current file layout.
 | `date` | String | YYYY-MM-DD |
 | `timezone` | String | IANA timezone |
 | `note` | String | Optional note |
-| `courtCostPerHour` | Number | Court cost |
-| `tubesCostPerSession` | Number | Tube cost |
+| `courtCostPerHourMinor` | Number | Court cost per hour, minor units of `currency` |
+| `tubesCostPerSessionMinor` | Number | Cost per tube, minor units |
 | `tubesUsed` | Number | Tubes used |
 | `durationHours` | Number | Session duration |
 | `pricingMode` | String | `'distributed' \| 'fixed'` |
-| `fixedPrice` | Number | Optional fixed price |
+| `fixedPriceMinor` | Number | Optional fixed price, minor units |
+| `currency` | String | ISO 4217, for all of the social's money (missing = AUD) |
 | `headcountLimit` | Number | Optional active attendee cap |
 | `deletedUTC` | String | Soft delete timestamp |
 | `createdUTC` | String | Creation timestamp |
@@ -135,7 +137,7 @@ Flat items, no nesting. Three tables matching the current file layout.
 | `sk` | String | Sort key — `social:{socialId}` |
 | `socialId` | String | Indexed via GSI |
 | `participantName` | String | Attendee name |
-| `amount` | Number | Charge amount |
+| `amountMinor` | Number | Charge, minor units of the social's currency |
 | `paid` | Boolean | Payment status |
 | `paidUTC` | String | Payment timestamp |
 | `waitlistPosition` | Number | Null = active, positive = waitlist position |
@@ -210,7 +212,7 @@ Every entity is a separate file (S3) / item (DynamoDB). No embedded arrays or ob
   "id": "pay_123",
   "socialId": "soc_456",
   "participantName": "Alice",
-  "amount": 10.00,
+  "amountMinor": 1000,
   "paid": false
 }
 
@@ -233,9 +235,9 @@ Field names on the server match the DynamoDB attribute names directly. No transf
 | `socialId` | string | FK reference, used in DynamoDB SK/GSI |
 | `participantName` | string | Maps to DynamoDB String |
 | `paid` | boolean | Maps to DynamoDB Boolean |
-| `amount` | number | Float dollars, AUD implied — see the currency note below |
+| `amountMinor` | number | Integer minor units of the social's currency |
 | `priceMinor` / `unitPriceMinor` | number | Drinks: integer minor units (650 = $6.50) |
-| `currency` | string | ISO 4217 code (drinks, `Social.currency`) |
+| `currency` | string | ISO 4217 code (`Social.currency`, drinks) |
 | `createdAt` | string | YYYY-MM-DD or ISO 8601 |
 | `createdUTC` | string | ISO 8601 timestamp |
 | `updatedUTC` | string | ISO 8601 timestamp |
@@ -260,7 +262,7 @@ Mutator functions are pure — they receive data and return mutated data. No sid
 ```ts
 // Pure: input → output, no I/O
 updateStore((data) => {
-  data.socials[idx].fixedPrice = newPrice;
+  data.socials[idx].fixedPriceMinor = newPriceMinor;
   return data;
 });
 ```
@@ -278,13 +280,13 @@ if (payment.version !== expectedVersion) throw new ConflictError();
 // DynamoDB: conditional update
 UpdateItem({
   Key: { pk: `payment:${id}` },
-  UpdateExpression: 'SET amount = :amount, version = version + :inc',
+  UpdateExpression: 'SET amountMinor = :amountMinor, version = version + :inc',
   ConditionExpression: 'version = :expectedVersion',
 });
 ```
 
 ### 6. Money and currency
 
-Drink prices use **integer minor units + an ISO 4217 `currency`** (`priceMinor`, `unitPriceMinor`), and `Social.currency` (missing = `'AUD'`) sets the currency for a social's drinks. Integers avoid float rounding drift and work for currencies with 0 or 3 decimal places.
+All money is **integer minor units + an ISO 4217 `currency`**: every money field ends in `Minor` (`courtCostPerHourMinor`, `tubesCostPerSessionMinor`, `fixedPriceMinor`, `Payment.amountMinor`, drinks' `priceMinor` / `unitPriceMinor`). `Social.currency` (missing = `'AUD'`) is the currency of everything on that social. Integers avoid float rounding drift and work for currencies with 0 or 3 decimal places.
 
-Court/payment money (`Payment.amount`, `Social.courtCostPerHour`, `tubesCostPerSession`, `fixedPrice`) is still float dollars with AUD implied. Migrating it is a tracked follow-up (see `docs/drinks-migration-plan.md` → Follow-ups); new money fields should follow the drinks convention.
+Only hours × rate, tubes × price and the distributed split can produce fractions; each rounds to the nearest minor unit at that step (so distributed shares can sum to a cent or two off the total). The UI is AUD-only for now: there is no currency picker, and cross-social totals (dashboard, debt page, `GET /payments`) assume one currency. New money fields must follow this convention.

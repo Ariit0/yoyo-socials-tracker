@@ -7,9 +7,7 @@ import { AttendeeBreakdown, BreakdownTotals } from '../../utils/costBreakdown';
 interface AttendeeCostBreakdownProps {
   rows: AttendeeBreakdown[];
   totals: BreakdownTotals;
-  currency: string;
-  /** Social + drinks can only be added up when both are AUD (court money is float AUD). */
-  combined: boolean;
+  currency: string; // the social's: social cost and drinks share it
   /** False to show drinks only (no Social cost or Total columns), e.g. on the drinks page. */
   showSocial?: boolean;
   /** Optional note under the table (e.g. why the social cost is left out). */
@@ -22,8 +20,8 @@ const muted: React.CSSProperties = { color: 'var(--color-text-secondary)', fontS
 const columns = (money: number) => `minmax(7rem, 2fr) repeat(${money}, minmax(4.5rem, 1fr))`;
 const cell: React.CSSProperties = { textAlign: 'right' };
 
-const Money: React.FC<{ minor: number | null; currency: string; dash?: string }> = ({ minor, currency, dash = '—' }) => (
-  <Typography variant="span">{minor === null ? dash : formatMinor(minor, currency)}</Typography>
+const Money: React.FC<{ minor: number | null; currency: string }> = ({ minor, currency }) => (
+  <Typography variant="span">{minor === null ? '—' : formatMinor(minor, currency)}</Typography>
 );
 
 /**
@@ -34,7 +32,6 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
   rows,
   totals,
   currency,
-  combined,
   showSocial = true,
   footnote,
   showTotals = true,
@@ -90,11 +87,11 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
           </Box>
           {showSocial && (
             <Box style={{ ...cell, fontWeight: 600 }}>
-              <Money minor={row.totalMinor} currency={currency} dash="n/a" />
+              <Money minor={row.totalMinor} currency={currency} />
             </Box>
           )}
-          <Box style={{ ...cell, color: (row.owedMinor ?? 0) > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>
-            <Money minor={row.owedMinor} currency={currency} dash="n/a" />
+          <Box style={{ ...cell, color: row.owedMinor > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>
+            <Money minor={row.owedMinor} currency={currency} />
           </Box>
         </Box>
       ))}
@@ -104,9 +101,9 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
           <Typography variant="span">Total</Typography>
           {showSocial && (
             <Box style={cell}>
-              <Money minor={totals.socialMinor} currency="AUD" />
+              <Money minor={totals.socialMinor} currency={currency} />
               <Typography variant="span" style={{ ...muted, display: 'block', fontWeight: 400 }}>
-                {formatMinor(totals.socialOwedMinor, 'AUD')} owed
+                {formatMinor(totals.socialOwedMinor, currency)} owed
               </Typography>
             </Box>
           )}
@@ -116,18 +113,12 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
               {formatMinor(totals.drinksOwedMinor, currency)} owed
             </Typography>
           </Box>
-          {showSocial && <Box style={cell}><Money minor={totals.totalMinor} currency={currency} dash="n/a" /></Box>}
-          <Box style={cell}><Money minor={totals.owedMinor} currency={currency} dash="n/a" /></Box>
+          {showSocial && <Box style={cell}><Money minor={totals.totalMinor} currency={currency} /></Box>}
+          <Box style={cell}><Money minor={totals.owedMinor} currency={currency} /></Box>
         </Box>
       )}
 
       {footnote && <Typography style={{ ...muted, marginTop: '0.5rem' }}>{footnote}</Typography>}
-
-      {showSocial && !combined && (
-        <Typography style={{ ...muted, marginTop: '0.5rem' }}>
-          Social costs are in AUD and drinks in {currency}, so they aren't added together.
-        </Typography>
-      )}
     </Box>
   );
 };
