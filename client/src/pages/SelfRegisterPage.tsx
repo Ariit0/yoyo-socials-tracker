@@ -105,13 +105,13 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       initialTokenRef.current = { socialId, ...takeInitialToken(socialId) };
     }
     const initial = initialTokenRef.current;
-    if (!socialId || !initial.token) return;
+    if (!socialId || !token) return;
 
     let cancelled = false;
-    getMyRegistration(socialId, initial.token)
+    getMyRegistration(socialId, token)
       .then((result) => {
         if (cancelled) return;
-        saveToken(initial.token);
+        saveToken(token);
         setMine(result.payments);
       })
       .catch(() => {
