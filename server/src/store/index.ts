@@ -13,8 +13,9 @@ let _updateAttendances: (
   mutator: (attendances: Attendance[]) => unknown
 ) => Promise<unknown> | undefined;
 
-/** Drinks store functions — every backend module must export these. */
+/** Drinks and per-social file functions — every backend module must export these. */
 interface DrinksBackend {
+  deleteSocialFiles(socialId: string): Promise<void>;
   readCatalogDrinks(): Promise<CatalogDrink[]>;
   updateCatalogDrinks<T>(mutator: (drinks: CatalogDrink[]) => T | Promise<T>): Promise<T>;
   readDrinkMenu(socialId: string): Promise<SocialDrink[]>;
@@ -154,3 +155,7 @@ export const updateDrinkOrders = async <T>(
   mutator: (orders: DrinkOrder[]) => T | Promise<T>
 ): Promise<T> =>
   (await drinksBackend()).updateDrinkOrders(socialId, (orders) => mutator(migrateDrinkOrders(orders)));
+
+/** Delete a social's own files (payments, drink menu, drink orders). For purging only. */
+export const deleteSocialFiles = async (socialId: string): Promise<void> =>
+  (await drinksBackend()).deleteSocialFiles(socialId);

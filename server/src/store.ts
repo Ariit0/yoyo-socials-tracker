@@ -311,3 +311,18 @@ export function updateDrinkOrders<T>(
 ): Promise<T> {
   return updateJsonArray(drinkOrdersPath(socialId), mutator);
 }
+
+/**
+ * Delete a social's own files: payments (new and legacy paths), drink menu and drink orders.
+ * Used when a soft-deleted social is purged. Missing files are fine.
+ */
+export function deleteSocialFiles(socialId: string): Promise<void> {
+  const run = async (): Promise<void> => {
+    const paths = [paymentsPath(socialId), legacyPaymentsPath(socialId), drinkMenuPath(socialId), drinkOrdersPath(socialId)];
+    await Promise.all(paths.map((filePath) => fs.rm(filePath, { force: true })));
+  };
+
+  const next = writeQueue.then(run, run);
+  writeQueue = next.then(() => undefined, () => undefined);
+  return next;
+}

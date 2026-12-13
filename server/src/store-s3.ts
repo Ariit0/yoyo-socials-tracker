@@ -11,6 +11,7 @@ let _lazyS3: {
   S3Client: any;
   GetObjectCommand: any;
   PutObjectCommand: any;
+  DeleteObjectCommand: any;
   client: any;
 } | null = null;
 
@@ -18,6 +19,7 @@ async function getS3(): Promise<{
   S3Client: any;
   GetObjectCommand: any;
   PutObjectCommand: any;
+  DeleteObjectCommand: any;
   client: any;
 }> {
   if (!_lazyS3) {
@@ -25,8 +27,9 @@ async function getS3(): Promise<{
     const S3Client = sdk.S3Client;
     const GetObjectCommand = sdk.GetObjectCommand;
     const PutObjectCommand = sdk.PutObjectCommand;
+    const DeleteObjectCommand = sdk.DeleteObjectCommand;
     const client = new S3Client({ region: REGION });
-    _lazyS3 = { S3Client, GetObjectCommand, PutObjectCommand, client };
+    _lazyS3 = { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, client };
   }
   return _lazyS3;
 }
@@ -327,4 +330,26 @@ export function updateDrinkOrders<T>(
   mutator: (orders: DrinkOrder[]) => T | Promise<T>
 ): Promise<T> {
   return updateJsonArray(drinkOrdersObjectKey(socialId), mutator);
+}
+
+/**
+ * Delete a social's own objects: payments (new and legacy keys), drink menu and drink orders.
+ * Used when a soft-deleted social is purged. Deleting a missing key is not an error; with
+ * bucket versioning the old versions stay recoverable.
+ */
+export function deleteSocialFiles(socialId: string): Promise<void> {
+  const run = async (): Promise<void> => {
+    const { DeleteObjectCommand, client } = await getS3();
+    const keys = [
+      paymentsObjectKey(socialId),
+      legacyPaymentsObjectKey(socialId),
+      drinkMenuObjectKey(socialId),
+      drinkOrdersObjectKey(socialId),
+    ];
+    await Promise.all(keys.map((key) => client.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }))));
+  };
+
+  const next = writeQueue.then(run, run);
+  writeQueue = next.then(() => undefined, () => undefined);
+  return next;
 }
