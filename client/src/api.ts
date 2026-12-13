@@ -1,6 +1,11 @@
 import {
+  CatalogDrink,
   CreateSocialInput,
+  DrinkKind,
+  DrinkOrder,
+  DrinkOrderStatus,
   MyRegistration,
+  SocialDrink,
   Payment,
   PublicSocialInfo,
   ReturnLinkResponse,
@@ -207,4 +212,120 @@ export function toggleAttendance(
     `/badminton/attendances/${paymentId}`,
     { method: 'PATCH', body: JSON.stringify({ attended }) }
   );
+}
+
+// ---------------------------------------------------------------------------
+// Drinks (/badminton/drinks) — see docs/drinks-migration-plan.md
+// ---------------------------------------------------------------------------
+
+export interface CreateCatalogDrinkInput {
+  name: string;
+  priceMinor: number;
+  currency?: string; // ISO 4217; server defaults to AUD
+  kind?: DrinkKind;
+}
+
+/** `deletedUTC` set → soft-delete; `null` → restore. */
+export interface UpdateDrinkInput {
+  name?: string;
+  priceMinor?: number;
+  kind?: DrinkKind;
+  deletedUTC?: string | null;
+}
+
+export interface UpdateCatalogDrinkInput extends UpdateDrinkInput {
+  currency?: string;
+}
+
+/** Either copy a catalog drink, or a custom drink priced in the social's currency. */
+export type CreateMenuDrinkInput =
+  | { catalogDrinkId: string }
+  | { name: string; priceMinor: number; kind?: DrinkKind };
+
+export interface PlaceOrderInput {
+  attendeeId: string; // must be in the caller's registration group
+  drinkId: string;
+  qty: number;
+  status: 'tab' | 'unpaid';
+  note?: string;
+}
+
+const DRINKS = '/badminton/drinks';
+
+// Organiser
+
+export function listCatalogDrinks(): Promise<CatalogDrink[]> {
+  return fetchJson<CatalogDrink[]>(`${DRINKS}/catalog`);
+}
+
+export function createCatalogDrink(input: CreateCatalogDrinkInput): Promise<CatalogDrink> {
+  return fetchJson<CatalogDrink>(`${DRINKS}/catalog`, { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function updateCatalogDrink(id: string, input: UpdateCatalogDrinkInput): Promise<CatalogDrink> {
+  return fetchJson<CatalogDrink>(`${DRINKS}/catalog/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+}
+
+export function listSocialMenu(socialId: string): Promise<SocialDrink[]> {
+  return fetchJson<SocialDrink[]>(`${DRINKS}/socials/${socialId}/menu`);
+}
+
+export function addMenuDrink(socialId: string, input: CreateMenuDrinkInput): Promise<SocialDrink> {
+  return fetchJson<SocialDrink>(`${DRINKS}/socials/${socialId}/menu`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateMenuDrink(socialId: string, drinkId: string, input: UpdateDrinkInput): Promise<SocialDrink> {
+  return fetchJson<SocialDrink>(`${DRINKS}/socials/${socialId}/menu/${drinkId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+/** Copy another social's menu. 409 if this menu isn't empty and `replace` is false. Returns the copies. */
+export function copySocialMenu(socialId: string, fromSocialId: string, replace = false): Promise<SocialDrink[]> {
+  return fetchJson<SocialDrink[]>(`${DRINKS}/socials/${socialId}/menu/copy`, {
+    method: 'POST',
+    body: JSON.stringify({ fromSocialId, replace }),
+  });
+}
+
+export function listSocialOrders(socialId: string): Promise<DrinkOrder[]> {
+  return fetchJson<DrinkOrder[]>(`${DRINKS}/socials/${socialId}/orders`);
+}
+
+export function updateOrderStatus(socialId: string, orderId: string, status: DrinkOrderStatus): Promise<DrinkOrder> {
+  return fetchJson<DrinkOrder>(`${DRINKS}/socials/${socialId}/orders/${orderId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+// Public (players) — order routes need the return-link token
+
+export function getPublicMenu(socialId: string): Promise<SocialDrink[]> {
+  return fetchJson<SocialDrink[]>(`${DRINKS}/public/${socialId}/menu`);
+}
+
+/** Orders for everyone in the token's registration group. */
+export function listMyOrders(socialId: string, token: string): Promise<DrinkOrder[]> {
+  return fetchJson<DrinkOrder[]>(`${DRINKS}/public/${socialId}/orders`, { headers: registrationHeaders(token) });
+}
+
+export function placeOrder(socialId: string, token: string, input: PlaceOrderInput): Promise<DrinkOrder> {
+  return fetchJson<DrinkOrder>(`${DRINKS}/public/${socialId}/orders`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+    headers: registrationHeaders(token),
+  });
+}
+
+export function cancelMyOrder(socialId: string, token: string, orderId: string): Promise<DrinkOrder> {
+  return fetchJson<DrinkOrder>(`${DRINKS}/public/${socialId}/orders/${orderId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'cancelled' }),
+    headers: registrationHeaders(token),
+  });
 }
