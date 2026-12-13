@@ -39,6 +39,11 @@ function paymentsObjectKey(socialId: string): string {
   return `payments/${socialId}.json`;
 }
 
+/** Pre-f2b7402 key of a social's payments ({socialId}.json). Read-only fallback. */
+function legacyPaymentsObjectKey(socialId: string): string {
+  return objectKey(socialId);
+}
+
 const DRINK_CATALOG_KEY = 'drinks/catalog.json';
 
 function drinkMenuObjectKey(socialId: string): string {
@@ -97,15 +102,7 @@ export async function readStore(): Promise<StoreData> {
 
   const payments: StoreData['payments'] = [];
   for (const social of socials) {
-    try {
-      const filePayments = await readJson<StoreData['payments']>(paymentsObjectKey(social.id));
-      if (Array.isArray(filePayments)) {
-        payments.push(...filePayments);
-      }
-    } catch (err: unknown) {
-      if (isNoSuchKey(err)) continue;
-      throw err;
-    }
+    payments.push(...(await readPaymentsObject(social.id)));
   }
 
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
@@ -130,14 +127,33 @@ export async function readStore(): Promise<StoreData> {
   };
 }
 
-export async function readPayments(socialId: string): Promise<StoreData['payments']> {
+/** Read one payments object, returning null if it does not exist. */
+async function readPaymentsAt(key: string): Promise<StoreData['payments'] | null> {
   try {
-    const data = await readJson<StoreData['payments']>(paymentsObjectKey(socialId));
+    const data = await readJson<StoreData['payments']>(key);
     return Array.isArray(data) ? data : [];
   } catch (err: unknown) {
-    if (isNoSuchKey(err)) return [];
+    if (isNoSuchKey(err)) return null;
     throw err;
   }
+}
+
+/**
+ * Read a social's payments from payments/{socialId}.json, falling back to the legacy
+ * {socialId}.json. Writes always go to the new key, so a social migrates on its next write.
+ */
+async function readPaymentsObject(socialId: string): Promise<StoreData['payments']> {
+  return (
+    (await readPaymentsAt(paymentsObjectKey(socialId))) ??
+    (await readPaymentsAt(legacyPaymentsObjectKey(socialId))) ??
+    []
+  );
+}
+
+export async function readPayments(socialId: string): Promise<StoreData['payments']> {
+  const payments = await readPaymentsObject(socialId);
+  migrateTimestamps([], payments);
+  return payments;
 }
 
 export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T>): Promise<T> {

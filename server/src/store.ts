@@ -16,6 +16,11 @@ function paymentsPath(socialId: string): string {
   return path.join(DATA_DIR, 'payments', `${socialId}.json`);
 }
 
+/** Pre-d357c40 location of a social's payments (data/{socialId}.json). Read-only fallback. */
+function legacyPaymentsPath(socialId: string): string {
+  return path.join(DATA_DIR, `${socialId}.json`);
+}
+
 function attendancesPath(): string {
   return path.join(DATA_DIR, 'attendances.json');
 }
@@ -60,15 +65,7 @@ export async function readStore(): Promise<StoreData> {
 
   const payments: Payment[] = [];
   for (const social of socials) {
-    try {
-      const filePayments = await readJson<Payment[]>(paymentsPath(social.id));
-      if (Array.isArray(filePayments)) {
-        payments.push(...filePayments);
-      }
-    } catch (err: unknown) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code !== 'ENOENT') throw err;
-    }
+    payments.push(...(await readPaymentsFile(social.id)));
   }
 
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
@@ -90,16 +87,31 @@ export async function readStore(): Promise<StoreData> {
   };
 }
 
-/** Read payments for a single social from its dedicated file. */
-export async function readPayments(socialId: string): Promise<Payment[]> {
+/** Read one payments file, returning null if it does not exist. */
+async function readPaymentsAt(filePath: string): Promise<Payment[] | null> {
   try {
-    const data = await readJson<Payment[]>(paymentsPath(socialId));
+    const data = await readJson<Payment[]>(filePath);
     return Array.isArray(data) ? data : [];
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT') return [];
+    if (code === 'ENOENT') return null;
     throw err;
   }
+}
+
+/**
+ * Read a social's payments from payments/{socialId}.json, falling back to the legacy
+ * {socialId}.json. Writes always go to the new path, so a social migrates on its next write.
+ */
+async function readPaymentsFile(socialId: string): Promise<Payment[]> {
+  return (await readPaymentsAt(paymentsPath(socialId))) ?? (await readPaymentsAt(legacyPaymentsPath(socialId))) ?? [];
+}
+
+/** Read payments for a single social from its dedicated file. */
+export async function readPayments(socialId: string): Promise<Payment[]> {
+  const payments = await readPaymentsFile(socialId);
+  migrateTimestamps([], payments);
+  return payments;
 }
 
 /**
