@@ -8,11 +8,9 @@ import Typography from '../components/atoms/Typography';
 import { DrinkFormValues } from '../components/molecules/DrinkForm';
 import { setError } from '../contexts/ErrorStore';
 import { addToast } from '../contexts/ToastStore';
-import { useDrinkCatalog, useSocialDrinkMenu, useSocialDrinkOrders } from '../hooks/useDrinks';
-import { DrinkOrder, DrinkOrderStatus, SocialDrink, SocialSummary } from '../types';
+import { useDrinkCatalog, useDrinkSocials, useSocialDrinkMenu, useSocialDrinkOrders } from '../hooks/useDrinks';
+import { DrinkOrder, DrinkOrderStatus, DrinkSocial, SocialDrink } from '../types';
 import { ORDER_STATUS_LABEL } from '../utils/drinkOrderStatus';
-
-const DEFAULT_CURRENCY = 'AUD';
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
@@ -20,19 +18,22 @@ function errorMessage(err: unknown, fallback: string): string {
 
 interface SocialDrinksPageProps {
   socialId: string;
-  /** The organiser's socials (from useDashboard); the page finds its own in here. */
-  allSocials: SocialSummary[];
-  socialsLoading: boolean;
   onNavigate: (path: string) => void;
 }
 
-/** Organiser page for one social's drinks (/drinks/:socialId). */
-const SocialDrinksPage: React.FC<SocialDrinksPageProps> = ({ socialId, allSocials, socialsLoading, onNavigate }) => {
+/** Organiser page for one social's drinks (/drinks/:socialId). Works for the drinks-only login. */
+const SocialDrinksPage: React.FC<SocialDrinksPageProps> = ({ socialId, onNavigate }) => {
+  const { query, socials: allSocials } = useDrinkSocials();
+
+  useEffect(() => {
+    if (query.isError) setError(errorMessage(query.error, 'Failed to load socials'));
+  }, [query.isError, query.error]);
+
   const social = allSocials.find((s) => s.id === socialId);
   if (!social) {
     return (
       <Box variant="card">
-        <Typography>{socialsLoading ? 'Loading social…' : 'Social not found.'}</Typography>
+        <Typography>{query.isLoading ? 'Loading social…' : 'Social not found.'}</Typography>
       </Box>
     );
   }
@@ -40,12 +41,12 @@ const SocialDrinksPage: React.FC<SocialDrinksPageProps> = ({ socialId, allSocial
 };
 
 const SocialDrinks: React.FC<{
-  social: SocialSummary;
-  allSocials: SocialSummary[];
+  social: DrinkSocial;
+  allSocials: DrinkSocial[];
   onNavigate: (path: string) => void;
 }> = ({ social, allSocials, onNavigate }) => {
   const [tab, setTab] = useState<SocialDrinksTab>('menu');
-  const currency = social.currency ?? DEFAULT_CURRENCY;
+  const currency = social.currency;
   const { query, menu, add, update, copyFrom } = useSocialDrinkMenu(social.id);
   const catalog = useDrinkCatalog();
   // The prep queue refreshes faster so new orders reach the drink maker quickly.
@@ -96,7 +97,7 @@ const SocialDrinks: React.FC<{
   };
 
   const copySources: MenuSourceSocial[] = allSocials
-    .filter((s) => s.id !== social.id && (s.currency ?? DEFAULT_CURRENCY) === currency)
+    .filter((s) => s.id !== social.id && s.currency === currency)
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((s) => ({ id: s.id, name: s.name, date: s.date }));
 

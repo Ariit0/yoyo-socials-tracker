@@ -8,6 +8,7 @@ import {
   CreateMenuDrinkInput,
   getPublicMenu,
   listCatalogDrinks,
+  listDrinkSocials,
   listMyOrders,
   listSocialMenu,
   listSocialOrders,
@@ -20,12 +21,14 @@ import {
   updateOrderStatus,
   setOrderPrepared,
 } from '../api';
-import { CatalogDrink, DrinkOrder, DrinkOrderStatus, SocialDrink } from '../types';
+import { CatalogDrink, DrinkOrder, DrinkOrderStatus, DrinkSocial, SocialDrink } from '../types';
 import { isOpenOrder } from '../utils/drinkOrderStatus';
 
 // Query keys. Every drinks key starts with 'drinks' so one invalidation can refresh them all.
 export const drinkKeys = {
   all: ['drinks'] as const,
+  // Under ['socials'] so the dashboard's social mutations (which invalidate that prefix) refresh it.
+  socials: ['socials', 'drinks'] as const,
   catalog: ['drinks', 'catalog'] as const,
   menu: (socialId: string) => ['drinks', 'menu', socialId] as const,
   orders: (socialId: string) => ['drinks', 'orders', socialId] as const,
@@ -65,6 +68,14 @@ function useOptimisticList<T>(key: QueryKey) {
       return queryClient.invalidateQueries({ queryKey: key });
     },
   };
+}
+
+// ─── Organiser: socials list for the drinks pages ───
+
+/** Socials with only what the drinks pages need; works for the admin and drinks-only logins. */
+export function useDrinkSocials() {
+  const query = useQuery({ queryKey: drinkKeys.socials, queryFn: listDrinkSocials });
+  return { query, socials: query.data ?? [] };
 }
 
 // ─── Organiser: catalog ───

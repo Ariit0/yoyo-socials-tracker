@@ -197,3 +197,14 @@ export interface ReturnLinkResponse {
   registrationToken: string;
   path: string; // `/register/{socialId}#t={token}` — prefix with the frontend origin
 }
+
+/** Who is signed in: `admin` sees everything; `drinks` can only manage drinks (interim role). */
+export type AuthRole = 'admin' | 'drinks';
+
+/** A social as the drinks pages see it (GET /drinks/socials): no attendees or amounts. */
+export interface DrinkSocial {
+  id: string;
+  name: string;
+  date: string;
+  currency: string;
+}

@@ -12,6 +12,8 @@ import {
   SelfRegisterResponse,
   SocialSummary,
   UpdateSocialInput,
+  AuthRole,
+  DrinkSocial,
 } from './types';
 
 export const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -103,8 +105,17 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
   return res.json();
 }
 
-export function login(username: string, password: string): Promise<{ token: string }> {
-  return fetchJson<{ token: string }>('/badminton/auth/login', {
+/**
+ * The signed-in role, read from the token (`<expiry>.<role>.<signature>`). Display only: the
+ * server checks the signature and role on every request.
+ */
+export function getAuthRole(token: string | null = getAuthToken()): AuthRole | null {
+  const role = token?.split('.')[1];
+  return role === 'admin' || role === 'drinks' ? role : null;
+}
+
+export function login(username: string, password: string): Promise<{ token: string; role: AuthRole }> {
+  return fetchJson<{ token: string; role: AuthRole }>('/badminton/auth/login', {
     method: 'POST',
     body: JSON.stringify({ username, password }),
   });
@@ -260,6 +271,11 @@ export interface PlaceOrderInput {
 const DRINKS = '/badminton/drinks';
 
 // Organiser
+
+/** Socials for the drinks pages (id, name, date, currency); open to the drinks-only login. */
+export function listDrinkSocials(): Promise<DrinkSocial[]> {
+  return fetchJson<DrinkSocial[]>(`${DRINKS}/socials`);
+}
 
 export function listCatalogDrinks(): Promise<CatalogDrink[]> {
   return fetchJson<CatalogDrink[]>(`${DRINKS}/catalog`);

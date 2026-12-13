@@ -13,7 +13,8 @@ import {
   useOutletContext,
   useParams,
 } from 'react-router';
-import { clearAuthExpired, getAuthToken, isAuthExpired, issueReturnLink, logout as apiLogout, setAuthToken } from './api';
+import { clearAuthExpired, getAuthRole, isAuthExpired, issueReturnLink, logout as apiLogout, setAuthToken } from './api';
+import { AuthRole } from './types';
 import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
 import DebtPage from './pages/DebtPage';
@@ -55,17 +56,68 @@ const ScrollToTop: React.FC = () => {
   return null;
 };
 
-// ---------------------------------------------------------------------------
-// OrganiserLayout — header, nav and dashboard data for every signed-in route
-// ---------------------------------------------------------------------------
-const OrganiserLayout: React.FC<{
+interface SignedInProps {
   onLogout: () => void;
   onLogin: (token: string) => void;
   authExpired: boolean;
-}> = ({ onLogout, onLogin, authExpired }) => {
+}
+
+/** Header (title, nav, Logout), page content, auth-expired modal and error banner. */
+const SignedInShell: React.FC<SignedInProps & {
+  subtitle: string;
+  nav: Array<{ label: string; path: string; active: boolean }>;
+  children: React.ReactNode;
+}> = ({ onLogout, onLogin, authExpired, subtitle, nav, children }) => {
   const navigate = useNavigate();
-  const dashboard = useDashboard();
   const { error, dismiss } = useErrorBanner();
+  return (
+    <>
+      <div className="app-container">
+        <header className="app-header">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+            <div>
+              <Typography variant="h1">Badminton Social Tracker</Typography>
+              <p className="app-subtitle">{subtitle}</p>
+            </div>
+            <nav className="app-nav">
+              {nav.map((item) => (
+                <Button key={item.path} variant={item.active ? 'primary' : 'secondary'} onClick={() => navigate(item.path)}>
+                  {item.label}
+                </Button>
+              ))}
+              <Button variant="secondary" onClick={onLogout}>
+                Logout
+              </Button>
+            </nav>
+          </div>
+        </header>
+
+        {children}
+      </div>
+      {authExpired && <AuthExpiredModal onLogin={onLogin} />}
+      <ErrorBanner message={error} onClose={dismiss} />
+    </>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// DrinksLayout — the drinks-only login: Drinks pages only, no dashboard data
+// ---------------------------------------------------------------------------
+const DrinksLayout: React.FC<SignedInProps> = (props) => (
+  <SignedInShell
+    {...props}
+    subtitle="Manage the drinks catalog, each social's menu, drink payments and the prep queue."
+    nav={[{ label: 'Drinks', path: '/drinks', active: true }]}
+  >
+    <Outlet />
+  </SignedInShell>
+);
+
+// ---------------------------------------------------------------------------
+// OrganiserLayout — the admin login: header, nav and dashboard data
+// ---------------------------------------------------------------------------
+const OrganiserLayout: React.FC<SignedInProps> = ({ onLogout, onLogin, authExpired }) => {
+  const dashboard = useDashboard();
   const onDashboard = useMatch('/');
   const onDebt = useMatch('/debt');
   const onDrinks = useMatch({ path: '/drinks', end: false });
@@ -107,40 +159,20 @@ const OrganiserLayout: React.FC<{
     dashboard.createSocialMutation.isError, dashboard.createSocialMutation.error,
   ]);
 
-  const navLink = (active: boolean, label: string, path: string) => (
-    <Button variant={active ? 'primary' : 'secondary'} onClick={() => navigate(path)}>
-      {label}
-    </Button>
-  );
-
   return (
-    <>
-      <div className="app-container">
-        <header className="app-header">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-            <div>
-              <Typography variant="h1">Badminton Social Tracker</Typography>
-              <p className="app-subtitle">
-                Track who owes you for sessions, split costs by formula, or set a fixed price to see
-                potential profit.
-              </p>
-            </div>
-            <nav className="app-nav">
-              {navLink(Boolean(onDashboard), 'Dashboard', '/')}
-              {navLink(Boolean(onDebt), 'Debts', '/debt')}
-              {navLink(Boolean(onDrinks), 'Drinks', '/drinks')}
-              <Button variant="secondary" onClick={onLogout}>
-                Logout
-              </Button>
-            </nav>
-          </div>
-        </header>
-
-        <Outlet context={dashboard} />
-      </div>
-      {authExpired && <AuthExpiredModal onLogin={onLogin} />}
-      <ErrorBanner message={error} onClose={dismiss} />
-    </>
+    <SignedInShell
+      onLogout={onLogout}
+      onLogin={onLogin}
+      authExpired={authExpired}
+      subtitle="Track who owes you for sessions, split costs by formula, or set a fixed price to see potential profit."
+      nav={[
+        { label: 'Dashboard', path: '/', active: Boolean(onDashboard) },
+        { label: 'Debts', path: '/debt', active: Boolean(onDebt) },
+        { label: 'Drinks', path: '/drinks', active: Boolean(onDrinks) },
+      ]}
+    >
+      <Outlet context={dashboard} />
+    </SignedInShell>
   );
 };
 
@@ -183,24 +215,16 @@ const DebtRoute: React.FC = () => {
   return <DebtPage socials={dashboard.socials} onTogglePaid={dashboard.togglePaid} onBack={() => navigate('/')} />;
 };
 
+// Drinks routes don't use the dashboard context: they also serve the drinks-only login.
 const DrinkCatalogRoute: React.FC = () => {
-  const dashboard = useDashboardContext();
   const navigate = useNavigate();
-  return <DrinkCatalogPage socials={dashboard.socials} onOpenSocial={(id) => navigate(`/drinks/${encodeURIComponent(id)}`)} />;
+  return <DrinkCatalogPage onOpenSocial={(id) => navigate(`/drinks/${encodeURIComponent(id)}`)} />;
 };
 
 const SocialDrinksRoute: React.FC = () => {
-  const dashboard = useDashboardContext();
   const navigate = useNavigate();
   const { socialId = '' } = useParams();
-  return (
-    <SocialDrinksPage
-      socialId={socialId}
-      allSocials={dashboard.socials}
-      socialsLoading={dashboard.socialsQuery.isLoading}
-      onNavigate={(path) => navigate(path)}
-    />
-  );
+  return <SocialDrinksPage socialId={socialId} onNavigate={(path) => navigate(path)} />;
 };
 
 const RegisterRoute: React.FC = () => {
@@ -213,7 +237,8 @@ const RegisterRoute: React.FC = () => {
 // ---------------------------------------------------------------------------
 const App: React.FC = () => {
   const navigate = useNavigate();
-  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
+  // Signed-in role (from the token); null = signed out, or a token from before roles existed.
+  const [role, setRole] = useState<AuthRole | null>(() => getAuthRole());
   const [authExpired, setAuthExpired] = useState(isAuthExpired());
 
   // Watch for auth-expired flag set by the API client
@@ -231,7 +256,7 @@ const App: React.FC = () => {
       setAuthToken(token);
       clearAuthExpired();
       setAuthExpired(false);
-      setIsAuthenticated(true);
+      setRole(getAuthRole(token));
       // Stay on the current page (e.g. re-login from the auth-expired modal on /drinks/:id).
       // Refetch all queries with the fresh token so the UI shows up-to-date data.
       void queryClient.invalidateQueries();
@@ -246,7 +271,7 @@ const App: React.FC = () => {
       // Ignore logout errors (token may be expired or body parser rejects empty body)
     }
     setAuthToken(null);
-    setIsAuthenticated(false);
+    setRole(null);
     navigate('/');
   }, [navigate]);
 
@@ -257,22 +282,28 @@ const App: React.FC = () => {
         {/* Public: players register with the link; no organiser login. */}
         <Route path="/register/:socialId?" element={<RegisterRoute />} />
 
-        {/* Organiser: the login page until signed in. */}
-        <Route
-          element={
-            isAuthenticated ? (
-              <OrganiserLayout onLogout={handleLogout} onLogin={handleLogin} authExpired={authExpired} />
-            ) : (
-              <LoginPage onLogin={handleLogin} />
-            )
-          }
-        >
-          <Route index element={<DashboardRoute />} />
-          <Route path="debt" element={<DebtRoute />} />
-          <Route path="drinks" element={<DrinkCatalogRoute />} />
-          <Route path="drinks/:socialId" element={<SocialDrinksRoute />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
+        {/* Signed out: the login page on any other path (logging in keeps the page). */}
+        {role === null && <Route path="*" element={<LoginPage onLogin={handleLogin} />} />}
+
+        {/* Drinks-only login: the drinks pages; anything else goes to /drinks. */}
+        {role === 'drinks' && (
+          <Route element={<DrinksLayout onLogout={handleLogout} onLogin={handleLogin} authExpired={authExpired} />}>
+            <Route path="drinks" element={<DrinkCatalogRoute />} />
+            <Route path="drinks/:socialId" element={<SocialDrinksRoute />} />
+            <Route path="*" element={<Navigate to="/drinks" replace />} />
+          </Route>
+        )}
+
+        {/* Admin login: everything. */}
+        {role === 'admin' && (
+          <Route element={<OrganiserLayout onLogout={handleLogout} onLogin={handleLogin} authExpired={authExpired} />}>
+            <Route index element={<DashboardRoute />} />
+            <Route path="debt" element={<DebtRoute />} />
+            <Route path="drinks" element={<DrinkCatalogRoute />} />
+            <Route path="drinks/:socialId" element={<SocialDrinksRoute />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        )}
       </Routes>
     </>
   );

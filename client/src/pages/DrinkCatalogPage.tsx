@@ -3,8 +3,8 @@ import DrinkCatalogView from '../components/templates/DrinkCatalogView';
 import { DrinkFormValues } from '../components/molecules/DrinkForm';
 import { setError } from '../contexts/ErrorStore';
 import { addToast } from '../contexts/ToastStore';
-import { useDrinkCatalog } from '../hooks/useDrinks';
-import { CatalogDrink, SocialSummary } from '../types';
+import { useDrinkCatalog, useDrinkSocials } from '../hooks/useDrinks';
+import { CatalogDrink } from '../types';
 import { SocialLink } from '../components/templates/DrinkCatalogView';
 
 const DEFAULT_CURRENCY = 'AUD';
@@ -14,7 +14,6 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 interface DrinkCatalogPageProps {
-  socials: SocialSummary[];
   onOpenSocial: (socialId: string) => void;
 }
 
@@ -24,8 +23,13 @@ function todayLocal(): string {
 }
 
 /** Organiser page for the global drink catalog and links to each social's drinks (/drinks). */
-const DrinkCatalogPage: React.FC<DrinkCatalogPageProps> = ({ socials, onOpenSocial }) => {
+const DrinkCatalogPage: React.FC<DrinkCatalogPageProps> = ({ onOpenSocial }) => {
   const { query, drinks, create, update } = useDrinkCatalog();
+  const { query: socialsQuery, socials } = useDrinkSocials();
+
+  useEffect(() => {
+    if (socialsQuery.isError) setError(errorMessage(socialsQuery.error, 'Failed to load socials'));
+  }, [socialsQuery.isError, socialsQuery.error]);
 
   useEffect(() => {
     if (query.isError) setError(errorMessage(query.error, 'Failed to load drinks'));
