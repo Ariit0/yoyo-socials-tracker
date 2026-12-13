@@ -32,7 +32,7 @@ export function buildPaymentReminder(input: PaymentReminderInput): CalendarEvent
     `Social cost: ${socialLine}`,
     `Drinks: ${drinksOwed ? `${formatMinor(totals.drinksOwedMinor, social.currency)} owed` : 'paid'}`,
   ];
-  if (showSocialCost && totals.owedMinor !== null) {
+  if (showSocialCost) {
     lines.push(`Total still owed: ${formatMinor(totals.owedMinor, social.currency)}`);
   }
 

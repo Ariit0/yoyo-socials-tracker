@@ -4,25 +4,17 @@ import Button from '../atoms/Button';
 import TextArea from '../atoms/TextArea';
 import Typography from '../atoms/Typography';
 import { setError } from '../../contexts/ErrorStore';
-import { PricingMode } from '../../types';
-import { formatCurrency, roundCurrency } from '../../utils/format';
+import { CreateSocialInput, PricingMode } from '../../types';
+import { DEFAULT_CURRENCY, formatMinor, majorToMinor } from '../../utils/money';
 
 interface SocialFormProps {
-  onCreateSocial: (payload: {
-    name: string;
-    date: string;
-    startTime?: string;
-    endTime?: string;
-    note?: string;
-    courtCostPerHour: number;
-    tubesCostPerSession: number;
-    tubesUsed: number;
-    durationHours: number;
-    pricingMode: PricingMode;
-    fixedPrice?: number;
-    headcountLimit?: number;
-  }) => Promise<void>;
+  onCreateSocial: (payload: CreateSocialInput) => Promise<void>;
 }
+
+/** Socials are AUD-only for now; prices are typed in dollars and sent as cents. */
+const CURRENCY = DEFAULT_CURRENCY;
+const toMinor = (major: number | '') => majorToMinor(major || 0, CURRENCY);
+const money = (minor: number) => formatMinor(minor, CURRENCY);
 
 function todayDateString(): string {
   return new Date().toISOString().slice(0, 10);
@@ -49,13 +41,14 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
   };
 
   const preview = useMemo(() => {
-    const courtCost = roundCurrency((courtCostPerHour || 0) * (durationHours || 0));
-    const tubesCost = roundCurrency((tubesCostPerSession || 0) * (tubesUsed || 0));
-    const totalCost = roundCurrency(courtCost + tubesCost);
+    // Same maths as the server's cost calculator, in minor units.
+    const courtCost = Math.round(toMinor(courtCostPerHour) * (durationHours || 0));
+    const tubesCost = Math.round(toMinor(tubesCostPerSession) * (tubesUsed || 0));
+    const totalCost = courtCost + tubesCost;
 
     const headcount = expectedHeadcount || 0;
-    const revenue = roundCurrency((fixedPrice || 0) * headcount);
-    const expectedProfit = roundCurrency(revenue - totalCost);
+    const revenue = toMinor(fixedPrice) * headcount;
+    const expectedProfit = revenue - totalCost;
 
     return {
       courtCost,
@@ -85,12 +78,12 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         startTime: startTime || undefined,
         endTime: endTime || undefined,
         note: note.trim() || undefined,
-        courtCostPerHour: courtCostPerHour || 0,
-        tubesCostPerSession: tubesCostPerSession || 0,
+        courtCostPerHourMinor: toMinor(courtCostPerHour),
+        tubesCostPerSessionMinor: toMinor(tubesCostPerSession),
         tubesUsed: tubesUsed || 0,
         durationHours: durationHours || 0,
         pricingMode,
-        fixedPrice: pricingMode === 'fixed' ? (fixedPrice || 0) : undefined,
+        fixedPriceMinor: pricingMode === 'fixed' ? toMinor(fixedPrice) : undefined,
         headcountLimit: headcountLimit || undefined,
       });
       setName('');
@@ -282,21 +275,21 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
 
       <Box variant="preview">
         <div className="preview-formula">
-          Formula: {formatCurrency(courtCostPerHour || 0)} × {durationHours || 0}h +{' '}
-          {formatCurrency(tubesCostPerSession || 0)} × {tubesUsed || 0}
+          Formula: {money(toMinor(courtCostPerHour))} × {durationHours || 0}h +{' '}
+          {money(toMinor(tubesCostPerSession))} × {tubesUsed || 0}
         </div>
         <div className="preview-row">
           <span>Total Session Cost</span>
           <strong>
-            {formatCurrency(preview.totalCost)} ({formatCurrency(preview.courtCost)} court +{' '}
-            {formatCurrency(preview.tubesCost)} tubes)
+            {money(preview.totalCost)} ({money(preview.courtCost)} court +{' '}
+            {money(preview.tubesCost)} tubes)
           </strong>
         </div>
         <div className="preview-row">
           <span>Cost per Person</span>
           <strong>
             {pricingMode === 'fixed'
-              ? formatCurrency(fixedPrice || 0)
+              ? money(toMinor(fixedPrice))
               : 'Add attendees after creating'}
           </strong>
         </div>
@@ -304,8 +297,8 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
         {pricingMode === 'fixed' && (
           <>
             <div className="preview-row">
-              <span>Expected Revenue ({expectedHeadcount || 0} × {formatCurrency(fixedPrice || 0)})</span>
-              <strong>{formatCurrency(preview.revenue)}</strong>
+              <span>Expected Revenue ({expectedHeadcount || 0} × {money(toMinor(fixedPrice))})</span>
+              <strong>{money(preview.revenue)}</strong>
             </div>
             <div className="preview-row">
               <span>Expected Profit</span>
@@ -314,7 +307,7 @@ const SocialForm: React.FC<SocialFormProps> = ({ onCreateSocial }) => {
                   color: preview.expectedProfit >= 0 ? '#059669' : '#dc2626',
                 }}
               >
-                {formatCurrency(preview.expectedProfit)}
+                {money(preview.expectedProfit)}
               </strong>
             </div>
           </>

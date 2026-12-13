@@ -6,8 +6,8 @@ import { isOpenOrder, orderTotalMinor } from './drinkOrderStatus';
  * people, plus a combined total. Pure; used by the organiser's drinks page and the player's
  * register page.
  *
- * Court money is still float AUD dollars (see the drinks plan's currency follow-up), so the
- * combined total is only computed when the social's drinks currency is AUD.
+ * Both are integer minor units of the social's currency (drinks on a social are always priced
+ * in its currency), so they always add up.
  *
  * Distributed socials leave the social cost out entirely (`includeSocial: false`): their
  * per-person share is only final after the session, so totals are drinks only.
@@ -16,7 +16,7 @@ import { isOpenOrder, orderTotalMinor } from './drinkOrderStatus';
 export interface BreakdownPerson {
   id: string; // Payment.id
   name: string;
-  amount: number; // court share, AUD dollars
+  amountMinor: number; // court share, minor units of the social's currency
   paid: boolean; // court share paid
   waitlisted: boolean; // waitlisted people aren't charged
 }
@@ -30,10 +30,10 @@ export interface AttendeeBreakdown {
   drinksOwedMinor: number; // tab + pay-in-person orders
   drinksPaidMinor: number;
   drinksMinor: number; // owed + paid (cancelled/refunded excluded)
-  /** Social + drinks; null when the currencies differ. */
-  totalMinor: number | null;
-  /** What's still unpaid across both; null when the currencies differ. */
-  owedMinor: number | null;
+  /** Social + drinks. */
+  totalMinor: number;
+  /** What's still unpaid across both. */
+  owedMinor: number;
   orders: DrinkOrder[]; // every order, oldest first, including cancelled/refunded
   removed: boolean; // has orders but is no longer on the social
 }
@@ -43,17 +43,8 @@ export interface BreakdownTotals {
   socialOwedMinor: number;
   drinksMinor: number;
   drinksOwedMinor: number;
-  totalMinor: number | null;
-  owedMinor: number | null;
-}
-
-/** Court dollars → minor units. Only valid for AUD (2 decimal places). */
-export function courtAmountToMinor(amount: number): number {
-  return Math.round(amount * 100);
-}
-
-export function canCombine(currency: string): boolean {
-  return currency === 'AUD';
+  totalMinor: number;
+  owedMinor: number;
 }
 
 /** Distributed pricing is only finalised after the session, so it isn't part of breakdowns. */
@@ -64,11 +55,8 @@ export function includesSocialCost(pricingMode: PricingMode): boolean {
 export function buildBreakdown(
   people: BreakdownPerson[],
   orders: DrinkOrder[],
-  currency: string,
   { includeSocial = true }: { includeSocial?: boolean } = {}
 ): { rows: AttendeeBreakdown[]; totals: BreakdownTotals } {
-  // Without a social cost the totals are drinks only, so currencies never mix.
-  const combine = !includeSocial || canCombine(currency);
   const byAttendee = new Map<string, DrinkOrder[]>();
   for (const order of [...orders].sort((a, b) => a.createdUTC.localeCompare(b.createdUTC))) {
     byAttendee.set(order.attendeeId, [...(byAttendee.get(order.attendeeId) ?? []), order]);
@@ -89,8 +77,8 @@ export function buildBreakdown(
       drinksOwedMinor,
       drinksPaidMinor,
       drinksMinor,
-      totalMinor: combine ? social + drinksMinor : null,
-      owedMinor: combine ? (socialPaid ? 0 : social) + drinksOwedMinor : null,
+      totalMinor: social + drinksMinor,
+      owedMinor: (socialPaid ? 0 : social) + drinksOwedMinor,
       orders: own,
       removed,
     };
@@ -98,7 +86,7 @@ export function buildBreakdown(
 
   const known = new Set(people.map((p) => p.id));
   const rows = people.map((p) =>
-    row(p.id, p.name, p.waitlisted || !includeSocial ? null : courtAmountToMinor(p.amount), p.paid, false)
+    row(p.id, p.name, p.waitlisted || !includeSocial ? null : p.amountMinor, p.paid, false)
   );
   // Orders from attendees who have since been removed still count.
   for (const [attendeeId, list] of byAttendee) {
@@ -110,8 +98,8 @@ export function buildBreakdown(
     socialOwedMinor: rows.reduce((t, r) => t + (r.socialPaid ? 0 : r.socialMinor ?? 0), 0),
     drinksMinor: rows.reduce((t, r) => t + r.drinksMinor, 0),
     drinksOwedMinor: rows.reduce((t, r) => t + r.drinksOwedMinor, 0),
-    totalMinor: combine ? rows.reduce((t, r) => t + (r.totalMinor ?? 0), 0) : null,
-    owedMinor: combine ? rows.reduce((t, r) => t + (r.owedMinor ?? 0), 0) : null,
+    totalMinor: rows.reduce((t, r) => t + r.totalMinor, 0),
+    owedMinor: rows.reduce((t, r) => t + r.owedMinor, 0),
   };
   return { rows, totals };
 }

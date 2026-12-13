@@ -1,6 +1,5 @@
 import React from 'react';
 import { Payment, SocialSummary } from '../types';
-import { roundCurrency } from '../utils/format';
 import DebtSummary from '../components/templates/DebtSummary';
 
 interface DebtPageProps {
@@ -13,23 +12,25 @@ interface OwedEntry {
   payment: Payment;
   socialName: string;
   socialDate: string;
+  currency: string;
 }
 
 interface PersonBalance {
   name: string;
-  totalOwed: number;
+  totalOwedMinor: number;
   entries: OwedEntry[];
 }
 
 const DebtPage: React.FC<DebtPageProps> = ({ socials, onTogglePaid, onBack }) => {
-  let totalOwed = 0;
-  let totalCollected = 0;
+  // Totals add across socials, so they assume one currency (every social is AUD for now).
+  let totalOwedMinor = 0;
+  let totalCollectedMinor = 0;
   let unpaidCount = 0;
   const byPerson = new Map<string, PersonBalance>();
 
   for (const social of socials) {
-    totalOwed += social.outstandingAmount;
-    totalCollected += social.collectedAmount;
+    totalOwedMinor += social.outstandingMinor;
+    totalCollectedMinor += social.collectedMinor;
 
     for (const payment of social.payments) {
       if (payment.paid) continue;
@@ -40,26 +41,27 @@ const DebtPage: React.FC<DebtPageProps> = ({ socials, onTogglePaid, onBack }) =>
         payment,
         socialName: social.name,
         socialDate: social.date,
+        currency: social.currency,
       };
       if (existing) {
-        existing.totalOwed = roundCurrency(existing.totalOwed + payment.amount);
+        existing.totalOwedMinor += payment.amountMinor;
         existing.entries.push(entry);
       } else {
         byPerson.set(key, {
           name: payment.participantName,
-          totalOwed: roundCurrency(payment.amount),
+          totalOwedMinor: payment.amountMinor,
           entries: [entry],
         });
       }
     }
   }
 
-  const debtors = Array.from(byPerson.values()).sort((a, b) => b.totalOwed - a.totalOwed);
+  const debtors = Array.from(byPerson.values()).sort((a, b) => b.totalOwedMinor - a.totalOwedMinor);
 
   return (
     <DebtSummary
-      totalOwed={totalOwed}
-      totalCollected={totalCollected}
+      totalOwedMinor={totalOwedMinor}
+      totalCollectedMinor={totalCollectedMinor}
       unpaidCount={unpaidCount}
       socialCount={socials.length}
       debtors={debtors}

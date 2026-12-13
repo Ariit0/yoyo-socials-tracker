@@ -3,7 +3,7 @@ import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial, getMyR
 import { setError } from '../contexts/ErrorStore';
 import { DrinkOrder, MyRegistration, Payment, PublicSocialInfo } from '../types';
 import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
-import { buildBreakdown, canCombine, includesSocialCost } from '../utils/costBreakdown';
+import { buildBreakdown, includesSocialCost } from '../utils/costBreakdown';
 import { googleCalendarUrl, PAYMENT_REMINDER } from '../utils/calendar';
 import { buildPaymentReminder } from '../utils/paymentReminder';
 import CalendarLink from '../components/atoms/CalendarLink';
@@ -36,7 +36,7 @@ function takeInitialToken(socialId: string | null): { token: string | null; from
 }
 
 function toMyRegistration(p: Payment): MyRegistration {
-  return { id: p.id, name: p.participantName, waitlistPosition: p.waitlistPosition ?? null, amount: p.amount, paid: p.paid };
+  return { id: p.id, name: p.participantName, waitlistPosition: p.waitlistPosition ?? null, amountMinor: p.amountMinor, paid: p.paid };
 }
 
 const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
@@ -306,9 +306,8 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   // Distributed socials show drinks only: their share is only final after the session.
   const showSocialCost = includesSocialCost(social.pricingMode);
   const breakdown = buildBreakdown(
-    mine.map((r) => ({ id: r.id, name: r.name, amount: r.amount, paid: r.paid, waitlisted: r.waitlistPosition != null })),
+    mine.map((r) => ({ id: r.id, name: r.name, amountMinor: r.amountMinor, paid: r.paid, waitlisted: r.waitlistPosition != null })),
     drinks.orders,
-    social.currency,
     { includeSocial: showSocialCost }
   );
   // Payment reminder: offered while anything in the visitor's group is unpaid.
@@ -344,7 +343,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
             rows={breakdown.rows}
             totals={breakdown.totals}
             currency={social.currency}
-            combined={canCombine(social.currency)}
             showSocial={showSocialCost}
             footnote={showSocialCost ? undefined : 'Social cost is finalised after the session.'}
           />

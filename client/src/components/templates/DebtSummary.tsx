@@ -3,23 +3,25 @@ import Box from '../atoms/Box';
 import Button from '../atoms/Button';
 import Typography from '../atoms/Typography';
 import { Payment, SocialSummary } from '../../types';
-import { formatCurrency, roundCurrency } from '../../utils/format';
+import { DEFAULT_CURRENCY, formatMinor } from '../../utils/money';
 
 interface OwedEntry {
   payment: Payment;
   socialName: string;
   socialDate: string;
+  currency: string;
 }
 
 interface PersonBalance {
   name: string;
-  totalOwed: number;
+  totalOwedMinor: number;
   entries: OwedEntry[];
 }
 
 interface DebtSummaryProps {
-  totalOwed: number;
-  totalCollected: number;
+  /** Across all socials, in DEFAULT_CURRENCY minor units (every social is AUD for now). */
+  totalOwedMinor: number;
+  totalCollectedMinor: number;
   unpaidCount: number;
   socialCount: number;
   debtors: PersonBalance[];
@@ -28,8 +30,8 @@ interface DebtSummaryProps {
 }
 
 const DebtSummary: React.FC<DebtSummaryProps> = ({
-  totalOwed,
-  totalCollected,
+  totalOwedMinor,
+  totalCollectedMinor,
   unpaidCount,
   socialCount,
   debtors,
@@ -47,8 +49,8 @@ const DebtSummary: React.FC<DebtSummaryProps> = ({
       <div className="summary-grid">
         <Box variant="stat">
           <div className="stat-label">Total Still Owed to You</div>
-          <div className={`stat-value ${totalOwed > 0 ? 'text-danger' : 'text-success'}`}>
-            {formatCurrency(roundCurrency(totalOwed))}
+          <div className={`stat-value ${totalOwedMinor > 0 ? 'text-danger' : 'text-success'}`}>
+            {formatMinor(totalOwedMinor, DEFAULT_CURRENCY)}
           </div>
           <div className="stat-meta">
             {debtors.length} {debtors.length === 1 ? 'person' : 'people'} ({unpaidCount} unpaid)
@@ -57,7 +59,7 @@ const DebtSummary: React.FC<DebtSummaryProps> = ({
 
         <Box variant="stat">
           <div className="stat-label">Total Collected</div>
-          <div className="stat-value text-success">{formatCurrency(roundCurrency(totalCollected))}</div>
+          <div className="stat-value text-success">{formatMinor(totalCollectedMinor, DEFAULT_CURRENCY)}</div>
           <div className="stat-meta">Across {socialCount} socials</div>
         </Box>
       </div>
@@ -82,14 +84,14 @@ const DebtSummary: React.FC<DebtSummaryProps> = ({
               </thead>
               <tbody>
                 {debtors.flatMap((person) =>
-                  person.entries.map(({ payment, socialName, socialDate }) => (
+                  person.entries.map(({ payment, socialName, socialDate, currency }) => (
                     <tr key={payment.id}>
                       <td>
                         <strong>{person.name}</strong>
                       </td>
                       <td>{socialName}</td>
                       <td>{socialDate}</td>
-                      <td className="text-danger">{formatCurrency(payment.amount)}</td>
+                      <td className="text-danger">{formatMinor(payment.amountMinor, currency)}</td>
                       <td>
                         <Button
                           variant="icon"
@@ -109,7 +111,7 @@ const DebtSummary: React.FC<DebtSummaryProps> = ({
                     Total Owed
                   </td>
                   <td className="text-danger" style={{ fontWeight: 700 }}>
-                    {formatCurrency(roundCurrency(totalOwed))}
+                    {formatMinor(totalOwedMinor, DEFAULT_CURRENCY)}
                   </td>
                   <td />
                 </tr>
