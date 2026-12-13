@@ -141,10 +141,14 @@ Implemented in `server/src/utils/drinkOrderStatus.ts` (pure functions).
 |---|---|---|
 | `tab` / `unpaid` | `paid`, `cancelled` | Yes, before the cutoff |
 | `paid` | `refunded`, or back to `tab` / `unpaid` (un-mark paid) | No |
-| `cancelled` | `unpaid` (undo) | No |
+| `cancelled` | `unpaid` or `tab` (undo, back to its payment mode) | No |
 | `refunded` | — | No |
 
 Marking an open order paid records its old status in `paidFrom`; the UI un-marks back to it (or `unpaid` when missing) and the server then clears `paidFrom`.
+
+Cancelled orders are hidden in both UIs (the organiser gets an Undo toast right after cancelling; players confirm first, since they can't undo). Refunded orders stay visible.
+
+**Prep:** `DrinkOrder.preparedUTC` (null/missing = still to make) is set by the organiser via `PATCH /socials/:socialId/orders/:orderId/prepared` `{ prepared }`, separate from payment status; only tab/unpaid/paid orders (409 otherwise). Players can't cancel a drink once it's made (409).
 
 Anything else returns 409 (including setting the same status). A player cancelling someone else's order gets 404. Organisers can still settle orders after the social's date.
 

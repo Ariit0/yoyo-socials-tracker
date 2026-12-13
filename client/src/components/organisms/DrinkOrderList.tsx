@@ -37,11 +37,6 @@ const STATUS_BADGE: Record<DrinkOrderStatus, BadgeVariant> = {
   cancelled: 'danger',
 };
 
-/** Labels for the text buttons; paid ↔ open is the icon toggle instead. */
-const ACTION_LABEL: Partial<Record<DrinkOrderStatus, string>> = {
-  cancelled: 'Cancel',
-  refunded: 'Refund',
-};
 
 const muted: React.CSSProperties = { color: color.textSecondary, fontSize: '0.85rem' };
 
@@ -58,7 +53,7 @@ const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
 
 /** Organiser view of one social's drink payments: totals, then orders grouped by attendee. */
 const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
-  orders,
+  orders: allOrders,
   drinkNames,
   currency,
   loading,
@@ -66,6 +61,8 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
   onSetStatus,
   onMarkAllPaid,
 }) => {
+  // Cancelled orders are hidden (undo is offered as a toast right after cancelling).
+  const orders = allOrders.filter((o) => o.status !== DrinkOrderStatus.cancelled);
   const byStatus = (statuses: DrinkOrderStatus[]) => orders.filter((o) => statuses.includes(o.status));
   const tab = byStatus([DrinkOrderStatus.tab]);
   const unpaid = byStatus([DrinkOrderStatus.unpaid]);
@@ -99,12 +96,19 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
       ) : orders.length === 0 ? (
         <Typography style={muted}>No drink orders yet.</Typography>
       ) : (
-        sortedGroups.map((group) => {
+        sortedGroups.map((group, index) => {
           const open = group.orders.filter((o) => isOpenOrder(o.status));
           return (
-            <Box key={group.name + group.orders[0].attendeeId} style={{ marginBottom: '0.75rem' }}>
+            <Box
+              key={group.name + group.orders[0].attendeeId}
+              // A line between people so each person's orders read as one block.
+              style={{
+                padding: '0.6rem 0',
+                borderTop: index > 0 ? `1px solid ${color.borderSecondary}` : 'none',
+              }}
+            >
               <Box style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
-                <Typography variant="h4" spacing="none" style={{ fontSize: '0.95rem', flex: '1 1 auto' }}>
+                <Typography variant="h4" spacing="none" style={{ fontSize: '0.95rem', fontWeight: 700, flex: '1 1 auto' }}>
                   {group.name}
                   <Typography variant="span" style={{ ...muted, fontWeight: 400 }}>
                     {open.length > 0 ? ` · owes ${formatMinor(sumMinor(open), currency)}` : ' · drinks settled'}
@@ -127,7 +131,7 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
                       gap: '0.6rem',
                       flexWrap: 'wrap',
                       padding: '0.3rem 0',
-                      opacity: order.status === DrinkOrderStatus.cancelled || order.status === DrinkOrderStatus.refunded ? 0.6 : 1,
+                      opacity: order.status === DrinkOrderStatus.refunded ? 0.6 : 1,
                     }}
                   >
                     <Typography variant="span" style={{ flex: '1 1 12rem' }}>
@@ -141,30 +145,6 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
                     >
                       {formatMinor(orderTotalMinor(order), order.currency)}
                     </Typography>
-                    {order.status === DrinkOrderStatus.cancelled ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={updatingId === order.id}
-                        onClick={() => onSetStatus(order, DrinkOrderStatus.unpaid)}
-                      >
-                        Undo cancel
-                      </Button>
-                    ) : (
-                      organiserTransitions(order.status)
-                        .filter((next) => ACTION_LABEL[next])
-                        .map((next) => (
-                          <Button
-                            key={next}
-                            size="sm"
-                            variant="secondary"
-                            disabled={updatingId === order.id}
-                            onClick={() => onSetStatus(order, next)}
-                          >
-                            {ACTION_LABEL[next]}
-                          </Button>
-                        ))
-                    )}
                     {(isOpenOrder(order.status) || order.status === DrinkOrderStatus.paid) && (
                       <Button
                         variant="icon"
@@ -182,6 +162,33 @@ const DrinkOrderList: React.FC<DrinkOrderListProps> = ({
                           style={{ fontSize: '20px', color: 'inherit', lineHeight: 1 }}
                         >
                           {order.status === DrinkOrderStatus.paid ? 'check_circle' : 'radio_button_unchecked'}
+                        </Typography>
+                      </Button>
+                    )}
+                    {/* Paid orders can be refunded, open ones cancelled: never both on one row. */}
+                    {organiserTransitions(order.status).includes(DrinkOrderStatus.refunded) && (
+                      <Button
+                        variant="icon"
+                        title="Refund"
+                        aria-label="Refund order"
+                        disabled={updatingId === order.id}
+                        onClick={() => onSetStatus(order, DrinkOrderStatus.refunded)}
+                      >
+                        <Typography variant="span" className="material-symbols-outlined" style={{ fontSize: '20px', color: 'inherit', lineHeight: 1 }}>
+                          currency_exchange
+                        </Typography>
+                      </Button>
+                    )}
+                    {organiserTransitions(order.status).includes(DrinkOrderStatus.cancelled) && (
+                      <Button
+                        variant="icon"
+                        title="Cancel order"
+                        aria-label="Cancel order"
+                        disabled={updatingId === order.id}
+                        onClick={() => onSetStatus(order, DrinkOrderStatus.cancelled)}
+                      >
+                        <Typography variant="span" className="material-symbols-outlined" style={{ fontSize: '20px', color: 'inherit', lineHeight: 1 }}>
+                          close
                         </Typography>
                       </Button>
                     )}

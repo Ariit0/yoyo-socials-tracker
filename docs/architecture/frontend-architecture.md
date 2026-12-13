@@ -38,9 +38,11 @@ client/src/
 │   ├── money.ts              # Minor-unit money by currency (drinks)
 │   ├── drinkOrderStatus.ts   # Client mirror of the order transition rules; order totals and labels
 │   ├── costBreakdown.ts      # Per-attendee social cost + drinks + total (pure)
+│   ├── calendar.ts           # Google Calendar event links, date helpers, payment reminder timing
+│   ├── paymentReminder.ts    # "Pay for …" reminder event text from a player's costs
 │   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
 ├── components/
-│   ├── atoms/                # Badge, Box, Button, CheckboxGroup, Input, Modal, RadioSelect, Select, TextArea, Typography
+│   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Input, Modal, RadioSelect, Select, TextArea, Typography
 │   ├── molecules/            # AuthExpiredModal, DrinkForm, ErrorBanner, LoginForm
 │   ├── organisms/            # AttendeeCostBreakdown, DrinkCatalogTable, DrinkOrderList, OwedSummary,
 │   │                         # PublicDrinkOrder, SocialDrinkMenu, SocialForm, SocialList
@@ -60,7 +62,7 @@ Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there 
 | `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
 | `/debt` | `debt` | ✓ | `DebtPage` |
 | `/drinks` | `drinks` | ✓ | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
-| `/drinks/:socialId` | `socialDrinks` | ✓ | `SocialDrinksPage` (Menu and Drink payments tabs) |
+| `/drinks/:socialId` | `socialDrinks` | ✓ | `SocialDrinksPage` (Menu, Drink payments and Prep tabs; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
 | `/register`, `/register/:socialId` | `register` | — | `SelfRegisterPage` (registration + drink ordering) |
 | any, signed out | `login` | — | `LoginPage` |
 
@@ -139,8 +141,8 @@ All paths are under `/badminton`. The Vite dev server proxies `/badminton/{auth,
 |---|---|---|
 | `/drinks` | `DrinkCatalogPage` → `DrinkCatalogView` → `DrinkForm`, `DrinkCatalogTable` | Links to each social's drinks page (upcoming first). Global catalog, drinks and toppings listed separately: add (name, price, currency, drink/topping), edit inline, remove with Undo |
 | `/drinks/:socialId` → Menu | `SocialDrinksPage` → `SocialDrinksView` → `SocialDrinkMenu` | Drinks and toppings (add-ons) in separate sections. Add from catalog (same currency, not already on it), custom drinks, copy another social's menu |
-| `/drinks/:socialId` → Drink payments | `DrinkOrderList` | Tracked apart from the social cost, since drinks may be paid to someone else. Totals, orders grouped by attendee, a paid/unpaid icon toggle like the attendee list (un-marking restores tab or pay in person), Cancel / Refund / Undo cancel buttons (refund confirms), "Mark all paid" per attendee |
-| `/register/:socialId` | `SelfRegisterPage` → `AttendeeCostBreakdown` (via `costsSection`), `PublicDrinkOrder` (via `drinksSection`) | Two columns once there are costs or a menu: sign-up and attendees on the left; "Your costs" then drinks on the right (stacked first below 980px). "Your costs" (`AttendeeCostBreakdown`, `utils/costBreakdown.ts`: social cost, drinks, total, still owed, each with a plain paid/owed line) covers the visitor's group (amounts from the registration lookup; drinks only for distributed socials, hidden when there are none). Ordering, shown once the social has a menu: one drink plus topping checkboxes, for people in the visitor's group ("Ordering for"), tab or pay at the session, cancel open orders until the date passes |
+| `/drinks/:socialId` → Drink payments | `DrinkOrderList` | Tracked apart from the social cost, since drinks may be paid to someone else. Totals, orders grouped by attendee, bold names with a line between people, a paid/unpaid icon toggle like the attendee list (un-marking restores tab or pay in person), then a refund icon on paid orders (confirms) or an ✕ to cancel open ones (the order is then hidden, with an Undo toast), "Mark all paid" per attendee |
+| `/register/:socialId` | `SelfRegisterPage` → `AttendeeCostBreakdown` (via `costsSection`), `PublicDrinkOrder` (via `drinksSection`) | Two columns once there are costs or a menu: sign-up and attendees on the left; "Your costs" then drinks on the right (stacked first below 980px). "Your costs" (`AttendeeCostBreakdown`, `utils/costBreakdown.ts`: social cost, drinks, total, still owed, each with a plain paid/owed line) has a "Remind me to pay" Google Calendar link (10:00 AM 3 days after the session, never in the past; amounts owed but no private link in the event; shown while anything is unpaid, also for distributed socials with no drinks) and covers the visitor's group (amounts from the registration lookup; drinks only for distributed socials, hidden when there are none). Ordering, shown once the social has a menu: one drink plus topping checkboxes, for people in the visitor's group ("Ordering for"), tab or pay at the session, cancel open orders with an ✕ until the date passes (cancelled orders are hidden) |
 
 Money in the drinks UI is integer minor units plus an ISO 4217 code: `formatMinor` displays it and `parseMajorToMinor` parses typed prices from the string (no float arithmetic). Court/payment money is still float AUD via `formatCurrency` (migration tracked in the drinks plan).
 

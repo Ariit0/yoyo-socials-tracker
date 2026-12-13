@@ -82,7 +82,9 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
   // Default to the only person when there's just one.
   const selectedPerson = canOrderFor.length === 1 ? canOrderFor[0].id : personId;
   const drinkNames = new Map(menu.map((d) => [d.id, d.name]));
-  const owed = orders.filter((o) => isOpenOrder(o.status)).reduce((sum, o) => sum + orderTotalMinor(o), 0);
+  // Cancelled orders are left out: nothing to pay and nothing left to do with them.
+  const shownOrders = orders.filter((o) => o.status !== 'cancelled');
+  const owed = shownOrders.filter((o) => isOpenOrder(o.status)).reduce((sum, o) => sum + orderTotalMinor(o), 0);
   const names = new Map(people.map((p) => [p.id, p.name]));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -234,12 +236,12 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
         </form>
       )}
 
-      {orders.length > 0 && (
+      {shownOrders.length > 0 && (
         <Box style={{ marginTop: '1rem' }}>
           <Typography variant="h4" spacing="xs" style={{ fontSize: '0.95rem' }}>
             Your orders{owed > 0 ? ` · ${formatMinor(owed, currency)} to pay` : ''}
           </Typography>
-          {[...orders]
+          {[...shownOrders]
             .sort((a, b) => a.createdUTC.localeCompare(b.createdUTC))
             .map((order) => (
               <Box
@@ -261,14 +263,20 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                   {ORDER_STATUS_LABEL[order.status]}
                 </Badge>
                 <Typography variant="span">{formatMinor(orderTotalMinor(order), order.currency)}</Typography>
-                {isOpenOrder(order.status) && !closed && (
+                {order.preparedUTC && (
+                  <Badge variant="success">Made</Badge>
+                )}
+                {isOpenOrder(order.status) && !closed && !order.preparedUTC && (
                   <Button
-                    variant="secondary"
-                    size="sm"
+                    variant="icon"
+                    title="Cancel order"
+                    aria-label="Cancel order"
                     disabled={cancellingId === order.id}
                     onClick={() => onCancel(order)}
                   >
-                    Cancel
+                    <Typography variant="span" className="material-symbols-outlined" style={{ fontSize: '20px', color: 'inherit', lineHeight: 1 }}>
+                      close
+                    </Typography>
                   </Button>
                 )}
               </Box>
