@@ -83,7 +83,7 @@ All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
 Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `/socials/:id/registration`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. Public routes that act on a player need their return-link token in `X-Registration-Token`. Design: `docs/plan/registration-tokens.md`.
 
-Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`.
+Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`. UI: catalog at `/drinks`, menu and orders in each social's dashboard panel, player ordering on the register page (`docs/architecture/frontend-architecture.md` → Drinks UI).
 
 ### Storage Architecture
 

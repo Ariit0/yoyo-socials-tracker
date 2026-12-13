@@ -4,7 +4,7 @@
 
 Migrate drinks functionality from `raymiie/ybc-socials` into this app as a self-contained module under `/badminton/drinks`. Drinks are scoped to a social and tracked separately from attendee court-share payments.
 
-**Status (2026-12-13):** backend done (storage, routes, ordering, status rules, currency) and client types mirrored. Frontend (API client, hooks, UI, routing) not started.
+**Status (2026-12-13):** backend and frontend done. Organisers manage the catalog at `/drinks` and each social's menu and orders in its dashboard panel; players order from the register page with their return link. Remaining work is under Follow-ups.
 
 ## Architecture Decisions
 
@@ -22,7 +22,9 @@ Migrate drinks functionality from `raymiie/ybc-socials` into this app as a self-
 | Cost tracking | Separate from attendee payments | Tab orders are included in the court-share charge later (not built yet) |
 | Stripe | Not integrated | Tracking only |
 | Stock limits | Deferred | Avoids decrement/restore rules and cross-file consistency for v1 |
-| Routing (frontend) | React Router v7 (planned) | Replaces the manual `pushState`/`popstate` routing; not started |
+| Routing (frontend) | Extend the existing `pushState`/`popstate` routing | Decided 2026-12-13: one new route (`/drinks`) didn't justify React Router; revisit as its own refactor |
+| Organiser UI | Catalog page (`/drinks`) + a Drinks section in each social's expanded panel | Menu and orders sit next to the social's attendees |
+| Player UI | A Drinks section on the register page | The return link already lands there and identifies the player's group |
 
 ## Storage
 
@@ -159,20 +161,24 @@ Anything else returns 409 (including setting the same status). A player cancelli
 - [x] Currency on drinks and socials (`48c3704`)
 - [x] Vite proxy entry for `/badminton/drinks` (`395a819`)
 
-### Frontend — not started
+### Frontend — done
+
+Details: `docs/architecture/frontend-architecture.md` → Drinks UI.
 
 - [x] Types mirrored in `client/src/types.ts` (`74e6d5d`, `991ac49`)
-- [ ] API client functions in `client/src/api.ts`
-- [ ] React Query hooks: `useDrinkCatalog()`, `useSocialDrinkMenu(socialId)`, `useSocialDrinkOrders(socialId)`, `usePublicDrinks(socialId)`
-- [ ] Organisms: `DrinkCard`, `DrinkMenu`, `DrinkOrderList`, `DrinkConfigTable`, `DrinkStats`, `DrinkKindFilter`
-- [ ] Templates: `AdminDrinksView` (catalog + social menu tabs), `PublicDrinkOrderView`
-- [ ] Pages: `AdminDrinksPage` (`/manage/drinks`), `PublicDrinkOrderPage` (`/socials/:socialId/drinks`) — takes the return-link token like `SelfRegisterPage` (`utils/returnLink.ts`) and offers only the token's group as "Ordering for"
-- [ ] React Router v7 + navigation links (social detail → drinks, public page → drinks)
-- [ ] Price formatting by currency (`Intl.NumberFormat` with the currency's minor-unit exponent)
+- [x] API client functions and minor-unit money formatting (`utils/money.ts`) (`b827ae4`)
+- [x] React Query hooks: `useDrinkCatalog`, `useSocialDrinkMenu`, `useSocialDrinkOrders`, `usePublicDrinks` (`c2dd6fa`)
+- [x] Catalog page at `/drinks`: `DrinkForm`, `DrinkCatalogTable`, `DrinkCatalogView`, `DrinkCatalogPage` (`6922b43`, `57f252b`)
+- [x] Per-social menu in the dashboard panel: `Select` atom, `SocialDrinkMenu`, `SocialDrinksPanel` (`41ef1b4`, `6c95f8d`)
+- [x] Per-social orders with totals and status actions: `DrinkOrderList`, `utils/drinkOrderStatus.ts` (`27656d8`)
+- [x] Player ordering on the register page: `PublicDrinkOrder` (`4c30357`, `6a77dbf`)
 
 Atomic Design rules apply (`FRONTEND_STANDARDS.md`): templates make no API calls, pages own data fetching and `setError`.
 
 ## Follow-ups
+
+- **Frontend tests:** the client has no test runner. Components were checked by server-rendering them with sample data, and the API functions against a dev server; clicking through and hook behaviour were not automated. Adding Vitest + Testing Library would cover these.
+- **Order a drink with toppings:** toppings are ordered as separate lines; there's no "drink + toppings" grouping.
 
 - **Migrate social pricing to multiple currencies** (deferred by decision, 2026-12-13). Court/payment money (`Payment.amount`, `Social.courtCostPerHour`, `tubesCostPerSession`, `fixedPrice`, `costCalculator.ts`) is still float dollars with AUD implied. Needs integer minor-unit fields, cost-calculator rework, client formatting by currency, and a read-time data migration (same fallback pattern as the payments-path / `paidAt` migration).
 - **Tab orders → court-share charge:** design how `tab` orders are added to a payment's amount.
