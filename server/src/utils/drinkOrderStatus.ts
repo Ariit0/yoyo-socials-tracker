@@ -42,3 +42,37 @@ export function isOpenStatus(status: DrinkOrderStatus): boolean {
 export function canPlayerCancel(status: DrinkOrderStatus): boolean {
   return OPEN_STATUSES.includes(status);
 }
+
+/** Counts for a social's drinks list entry: people and drinks only, no money. */
+export interface DrinkActivitySummary {
+  /** Live (not deleted) drinks and toppings on the menu. */
+  menuItems: number;
+  /** Attendees with at least one live order (not cancelled or refunded). */
+  people: number;
+  /** Of those, attendees with nothing left to pay. */
+  peoplePaid: number;
+  /** Of those, attendees with an open (tab or unpaid) order. */
+  peopleToPay: number;
+  /** Drinks ordered (sum of qty over live orders). */
+  drinksOrdered: number;
+  /** Drinks not yet ticked off in the prep queue. */
+  drinksToMake: number;
+}
+
+/** Summarise a social's menu and orders for the drinks socials list. */
+export function summariseDrinkActivity(
+  menu: Array<{ deletedUTC?: string | null }>,
+  orders: Array<{ attendeeId: string; status: DrinkOrderStatus; qty: number; preparedUTC?: string | null }>
+): DrinkActivitySummary {
+  const live = orders.filter((o) => isOpenStatus(o.status) || o.status === DrinkOrderStatus.paid);
+  const people = new Set(live.map((o) => o.attendeeId));
+  const toPay = new Set(live.filter((o) => isOpenStatus(o.status)).map((o) => o.attendeeId));
+  return {
+    menuItems: menu.filter((d) => !d.deletedUTC).length,
+    people: people.size,
+    peoplePaid: people.size - toPay.size,
+    peopleToPay: toPay.size,
+    drinksOrdered: live.reduce((n, o) => n + o.qty, 0),
+    drinksToMake: live.filter((o) => !o.preparedUTC).reduce((n, o) => n + o.qty, 0),
+  };
+}

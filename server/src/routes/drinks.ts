@@ -17,6 +17,8 @@ import {
   canOrganiserTransition,
   canPlayerCancel,
   isOpenStatus,
+  summariseDrinkActivity,
+  type DrinkActivitySummary,
   INITIAL_ORDER_STATUSES,
   isInitialOrderStatus,
   isOrderStatus,
@@ -142,6 +144,7 @@ interface DrinkSocial {
   name: string;
   date: string;
   currency: string;
+  drinks: DrinkActivitySummary;
 }
 
 export default async function drinksPlugin(f: FastifyInstance) {
@@ -164,9 +167,20 @@ export default async function drinksPlugin(f: FastifyInstance) {
    */
   f.get('/socials', organiser, async (): Promise<DrinkSocial[]> => {
     const store = await readStore();
-    return store.socials
-      .filter((s) => !s.deletedUTC)
-      .map((s) => ({ id: s.id, name: s.name, date: s.date, currency: socialCurrency(s) }));
+    return Promise.all(
+      store.socials
+        .filter((s) => !s.deletedUTC)
+        .map(async (s) => {
+          const [menu, orders] = await Promise.all([readDrinkMenu(s.id), readDrinkOrders(s.id)]);
+          return {
+            id: s.id,
+            name: s.name,
+            date: s.date,
+            currency: socialCurrency(s),
+            drinks: summariseDrinkActivity(menu, orders),
+          };
+        })
+    );
   });
 
   // ─── Catalog (organiser) ───
