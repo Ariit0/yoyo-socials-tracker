@@ -26,3 +26,6 @@ export type { SelectOption, SelectProps } from './Select';
 
 export { default as CheckboxGroup } from './CheckboxGroup';
 export type { CheckboxOption, CheckboxGroupProps } from './CheckboxGroup';
+
+export { default as CalendarLink } from './CalendarLink';
+export type { CalendarLinkProps } from './CalendarLink';

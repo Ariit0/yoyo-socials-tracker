@@ -4,6 +4,9 @@ import { setError } from '../contexts/ErrorStore';
 import { DrinkOrder, MyRegistration, Payment, PublicSocialInfo } from '../types';
 import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
 import { buildBreakdown, canCombine, includesSocialCost } from '../utils/costBreakdown';
+import { googleCalendarUrl, PAYMENT_REMINDER } from '../utils/calendar';
+import { buildPaymentReminder } from '../utils/paymentReminder';
+import CalendarLink from '../components/atoms/CalendarLink';
 import { usePublicDrinks } from '../hooks/useDrinks';
 import PublicDrinkOrder, { OrderingPerson, PublicOrderValues } from '../components/organisms/PublicDrinkOrder';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
@@ -300,21 +303,48 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     social.currency,
     { includeSocial: showSocialCost }
   );
-  // With drinks only and nothing ordered there's nothing to show.
+  // Payment reminder: offered while anything in the visitor's group is unpaid.
+  const reminder = buildPaymentReminder({
+    social,
+    group: mine,
+    totals: breakdown.totals,
+    showSocialCost,
+  });
+  const reminderUrl = reminder ? googleCalendarUrl(reminder) : null;
+
+  // Distributed socials with no drinks have no table to show, but still offer the reminder.
+  const hasTable = showSocialCost || drinks.orders.length > 0;
   const costsSection =
-    mine.length > 0 && (showSocialCost || drinks.orders.length > 0) ? (
+    mine.length > 0 && (hasTable || reminderUrl) ? (
       <Box>
-        <Typography variant="h3" spacing="xs" style={{ fontSize: '1rem' }}>
-          Your costs
-        </Typography>
-        <AttendeeCostBreakdown
-          rows={breakdown.rows}
-          totals={breakdown.totals}
-          currency={social.currency}
-          combined={canCombine(social.currency)}
-          showSocial={showSocialCost}
-          footnote={showSocialCost ? undefined : 'Social cost is finalised after the session.'}
-        />
+        <Box style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+          <Typography variant="h3" spacing="none" style={{ fontSize: '1rem' }}>
+            Your costs
+          </Typography>
+          {reminderUrl && (
+            <CalendarLink
+              href={reminderUrl}
+              label="Remind me to pay"
+              icon="notifications"
+              compact
+              title={`Adds a Google Calendar reminder for ${PAYMENT_REMINDER.label}`}
+            />
+          )}
+        </Box>
+        {hasTable ? (
+          <AttendeeCostBreakdown
+            rows={breakdown.rows}
+            totals={breakdown.totals}
+            currency={social.currency}
+            combined={canCombine(social.currency)}
+            showSocial={showSocialCost}
+            footnote={showSocialCost ? undefined : 'Social cost is finalised after the session.'}
+          />
+        ) : (
+          <Typography style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
+            Social cost is finalised after the session.
+          </Typography>
+        )}
       </Box>
     ) : null;
 

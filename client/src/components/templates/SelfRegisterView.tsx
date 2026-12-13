@@ -3,6 +3,8 @@ import Box from '../atoms/Box';
 import Button from '../atoms/Button';
 import Badge from '../atoms/Badge';
 import Typography from '../atoms/Typography';
+import CalendarLink from '../atoms/CalendarLink';
+import { googleCalendarUrl } from '../../utils/calendar';
 import { PublicSocialInfo } from '../../types';
 
 interface SelfRegisterViewProps {
@@ -258,98 +260,25 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   );
 };
 
-function buildGoogleCalendarUrl(social: {
-  name: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  timezone?: string;
-  note?: string;
-}): string {
-  const datePart = social.date; // YYYY-MM-DD
-  const strip = (s: string) => s.replace(/[-:]/g, '');
-  const start = `${strip(datePart)}T${strip(social.startTime)}00`;
-  const end = `${strip(datePart)}T${strip(social.endTime)}00`;
-  const timezone = social.timezone || 'Australia/Brisbane';
-
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: social.name,
-    dates: `${start}/${end}`,
-    details: social.note || '',
-    ctz: timezone,
-  });
-
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
 const AddToCalendarButton: React.FC<{ social: PublicSocialInfo; compact?: boolean }> = ({
   social,
   compact,
 }) => {
   if (!social.startTime || !social.endTime) return null;
 
-  const url = buildGoogleCalendarUrl({
-    name: social.name,
+  const url = googleCalendarUrl({
+    title: social.name,
     date: social.date,
     startTime: social.startTime,
     endTime: social.endTime,
     timezone: social.timezone,
-    note: social.note,
+    details: social.note,
   });
 
-  if (compact) {
-    return (
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '4px',
-          padding: '4px 10px',
-          borderRadius: '20px',
-          background: '#4285f4',
-          color: '#fff',
-          textDecoration: 'none',
-          fontSize: '0.78rem',
-          fontWeight: 600,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-          calendar_add_on
-        </span>
-        Add to Calendar
-      </a>
-    );
-  }
-
+  if (compact) return <CalendarLink href={url} label="Add to Calendar" compact />;
   return (
     <div style={{ marginBottom: '1rem' }}>
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          padding: '8px 16px',
-          borderRadius: '6px',
-          background: '#4285f4',
-          color: '#fff',
-          textDecoration: 'none',
-          fontSize: '0.875rem',
-          fontWeight: 600,
-        }}
-      >
-        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-          calendar_add_on
-        </span>
-        Add to Calendar
-      </a>
+      <CalendarLink href={url} label="Add to Calendar" />
     </div>
   );
 };
