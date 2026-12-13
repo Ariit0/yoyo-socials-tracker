@@ -33,4 +33,10 @@ variable "admin_username" {
   default     = "admin"
 }
 
+variable "drinks_username" {
+  description = "Username of the drinks-only login (manages drinks, nothing else)"
+  type        = string
+  default     = "drinks"
+}
+
 
