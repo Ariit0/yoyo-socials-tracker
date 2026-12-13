@@ -1,5 +1,5 @@
 import { Attendance, DrinkOrder, CatalogDrink, SocialDrink, StoreData } from './types.js';
-import { migrateTimestamps } from './store/store-migrate.js';
+import { migrateMoney, migrateTimestamps } from './store/store-migrate.js';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
 const REGION = process.env.REGION || 'ap-southeast-2';
@@ -107,6 +107,7 @@ export async function readStore(): Promise<StoreData> {
 
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
   migrateTimestamps(socials, payments);
+  migrateMoney(socials, payments);
 
   let attendances: StoreData['attendances'] = [];
   try {
@@ -153,6 +154,7 @@ async function readPaymentsObject(socialId: string): Promise<StoreData['payments
 export async function readPayments(socialId: string): Promise<StoreData['payments']> {
   const payments = await readPaymentsObject(socialId);
   migrateTimestamps([], payments);
+  migrateMoney([], payments);
   return payments;
 }
 
@@ -163,18 +165,19 @@ export async function updateStore<T>(mutator: (data: StoreData) => T | Promise<T
     const data = await readStore();
 
     // Snapshot payment versions before mutation for change detection.
-    const beforeAmounts = new Map(data.payments.map((p) => [p.id, p.amount]));
+    const beforeAmounts = new Map(data.payments.map((p) => [p.id, p.amountMinor]));
     const beforeVersions = new Map(data.payments.map((p) => [p.id, p.version]));
 
     // Migrate legacy entities that lack createdUTC/updatedUTC (writes back on this call).
     migrateTimestamps(data.socials, data.payments);
+    migrateMoney(data.socials, data.payments);
 
     const result = await mutator(data);
 
     // Verify versions haven't changed for payments that will be written back.
     const changedSocials = new Set<string>();
     for (const payment of data.payments) {
-      if (beforeAmounts.get(payment.id) !== payment.amount) {
+      if (beforeAmounts.get(payment.id) !== payment.amountMinor) {
         changedSocials.add(payment.socialId);
       }
     }
@@ -231,6 +234,7 @@ export async function updatePayments<T>(
     const payments = await readPayments(socialId);
     // Migrate legacy payments that lack createdUTC/updatedUTC (writes back on this call).
     migrateTimestamps([], payments);
+    migrateMoney([], payments);
     const result = await mutator(payments);
     // Bump version for all payments in this social (right before write).
     for (const payment of payments) {

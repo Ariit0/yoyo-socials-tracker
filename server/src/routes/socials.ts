@@ -15,10 +15,9 @@ import {
   calculateChargePerPerson,
   reassignWaitlistPositions,
   resolvePricingMode,
-  roundCurrency,
   syncUnpaidDistributedPayments,
 } from '../utils/costCalculator.js';
-import { DEFAULT_CURRENCY, isCurrencyCode, socialCurrency } from '../utils/currency.js';
+import { DEFAULT_CURRENCY, isCurrencyCode, isValidMinorAmount, socialCurrency } from '../utils/currency.js';
 import { getTodayInTimezone } from '../utils/date.js';
 import {
   REGISTRATION_TOKEN_HEADER,
@@ -34,12 +33,12 @@ interface CreateSocialBody {
   startTime?: string;
   endTime?: string;
   note?: string;
-  courtCostPerHour?: number;
-  tubesCostPerSession?: number;
+  courtCostPerHourMinor?: number; // integer minor units of the social's currency
+  tubesCostPerSessionMinor?: number;
   tubesUsed?: number;
   durationHours?: number;
   pricingMode?: PricingMode;
-  fixedPrice?: number;
+  fixedPriceMinor?: number;
   headcountLimit?: number;
   currency?: string; // ISO 4217; defaults to AUD
   participantNames?: string[];
@@ -53,7 +52,7 @@ interface UpdateSocialBody extends CreateSocialBody {
 interface AddPaymentBody {
   participantName?: string;
   participantNames?: string[];
-  amount?: number;
+  amountMinor?: number;
   paid?: boolean;
 }
 
@@ -82,6 +81,13 @@ export interface PublicSocialInfo {
 function toNonNegativeNumber(value: unknown, fallback: number): number {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+const SOCIAL_MONEY_FIELDS = ['courtCostPerHourMinor', 'tubesCostPerSessionMinor', 'fixedPriceMinor'] as const;
+
+/** The first money field that is present but not a non-negative integer of minor units, if any. */
+function invalidMoneyField(data: CreateSocialBody): string | undefined {
+  return SOCIAL_MONEY_FIELDS.find((key) => data[key] !== undefined && !isValidMinorAmount(data[key]));
 }
 
 function normalizeOptionalNote(note?: string): string | undefined {
@@ -207,7 +213,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
             id: uuidv4(),
             socialId: social.id,
             participantName,
-            amount: defaultAmount,
+            amountMinor: defaultAmount,
             paid: false,
             createdAt: now,
             createdUTC: now,
@@ -311,7 +317,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
         id: p.id,
         name: p.participantName,
         waitlistPosition: p.waitlistPosition ?? null,
-        amount: p.amount,
+        amountMinor: p.amountMinor,
         paid: p.paid,
       })),
     });
@@ -398,9 +404,13 @@ export default async function socialsPlugin(f: FastifyInstance) {
       return reply.code(400).send({ error: 'currency must be an ISO 4217 code, e.g. AUD' });
     }
 
+    const badMoney = invalidMoneyField(data);
+    if (badMoney) {
+      return reply.code(400).send({ error: `${badMoney} must be a non-negative integer (minor units, e.g. cents)` });
+    }
+
     const pricingMode = resolvePricingMode(data);
-    const fixedPrice =
-      pricingMode === 'fixed' ? toNonNegativeNumber(data.fixedPrice, 0) : undefined;
+    const fixedPriceMinor = pricingMode === 'fixed' ? data.fixedPriceMinor ?? 0 : undefined;
 
     const now = new Date().toISOString();
 
@@ -412,12 +422,12 @@ export default async function socialsPlugin(f: FastifyInstance) {
       endTime: data.endTime?.trim() || undefined,
       timezone: data.timezone?.trim() || undefined,
       note: normalizeOptionalNote(data.note),
-      courtCostPerHour: toNonNegativeNumber(data.courtCostPerHour, 0),
-      tubesCostPerSession: toNonNegativeNumber(data.tubesCostPerSession, 0),
+      courtCostPerHourMinor: data.courtCostPerHourMinor ?? 0,
+      tubesCostPerSessionMinor: data.tubesCostPerSessionMinor ?? 0,
       tubesUsed: toNonNegativeNumber(data.tubesUsed, 0),
       durationHours: Math.max(0.5, toNonNegativeNumber(data.durationHours, 1)),
       pricingMode,
-      fixedPrice,
+      fixedPriceMinor,
       headcountLimit:
         typeof data.headcountLimit === 'number' && data.headcountLimit > 0
           ? data.headcountLimit
@@ -432,7 +442,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
       id: uuidv4(),
       socialId: newSocial.id,
       participantName,
-      amount: chargePerPerson,
+      amountMinor: chargePerPerson,
       paid: false,
       createdAt: now,
       createdUTC: now,
@@ -497,6 +507,10 @@ export default async function socialsPlugin(f: FastifyInstance) {
       }
 
       // ── Normal update ────────────────────────────────────────────
+      const badMoney = invalidMoneyField(data);
+      if (badMoney) {
+        return reply.code(400).send({ error: `${badMoney} must be a non-negative integer (minor units, e.g. cents)` });
+      }
       if (data.currency !== undefined) {
         if (!isCurrencyCode(data.currency)) {
           return reply.code(400).send({ error: 'currency must be an ISO 4217 code, e.g. AUD' });
@@ -526,13 +540,11 @@ export default async function socialsPlugin(f: FastifyInstance) {
           ? data.pricingMode
           : resolvePricingMode({
               pricingMode: existing.pricingMode,
-              fixedPrice: data.fixedPrice ?? existing.fixedPrice,
+              fixedPriceMinor: data.fixedPriceMinor ?? existing.fixedPriceMinor,
             });
 
-        const nextFixedPrice =
-          nextPricingMode === 'fixed'
-            ? toNonNegativeNumber(data.fixedPrice ?? existing.fixedPrice, 0)
-            : undefined;
+        const nextFixedPriceMinor =
+          nextPricingMode === 'fixed' ? data.fixedPriceMinor ?? existing.fixedPriceMinor ?? 0 : undefined;
 
         const nextSocial: Social = {
           ...existing,
@@ -542,14 +554,8 @@ export default async function socialsPlugin(f: FastifyInstance) {
           endTime: data.endTime !== undefined ? (data.endTime.trim() || undefined) : existing.endTime,
           timezone: data.timezone !== undefined ? data.timezone.trim() || undefined : existing.timezone,
           note: data.note !== undefined ? normalizeOptionalNote(data.note) : existing.note,
-          courtCostPerHour:
-            data.courtCostPerHour !== undefined
-              ? toNonNegativeNumber(data.courtCostPerHour, existing.courtCostPerHour)
-              : existing.courtCostPerHour,
-          tubesCostPerSession:
-            data.tubesCostPerSession !== undefined
-              ? toNonNegativeNumber(data.tubesCostPerSession, existing.tubesCostPerSession)
-              : existing.tubesCostPerSession,
+          courtCostPerHourMinor: data.courtCostPerHourMinor ?? existing.courtCostPerHourMinor,
+          tubesCostPerSessionMinor: data.tubesCostPerSessionMinor ?? existing.tubesCostPerSessionMinor,
           tubesUsed:
             data.tubesUsed !== undefined
               ? toNonNegativeNumber(data.tubesUsed, existing.tubesUsed)
@@ -559,7 +565,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
               ? Math.max(0.5, toNonNegativeNumber(data.durationHours, existing.durationHours))
               : existing.durationHours,
           pricingMode: nextPricingMode,
-          fixedPrice: nextFixedPrice,
+          fixedPriceMinor: nextFixedPriceMinor,
           headcountLimit:
             data.headcountLimit !== undefined && data.headcountLimit > 0
               ? data.headcountLimit
@@ -590,8 +596,8 @@ export default async function socialsPlugin(f: FastifyInstance) {
         // Recalculate unpaid per-person cost
         const nextCharge = calculateChargePerPerson(nextSocial, activePayments.length);
         for (const payment of socialPayments) {
-          if (!payment.paid && payment.amount !== nextCharge) {
-            payment.amount = nextCharge;
+          if (!payment.paid && payment.amountMinor !== nextCharge) {
+            payment.amountMinor = nextCharge;
           }
         }
 
@@ -613,6 +619,10 @@ export default async function socialsPlugin(f: FastifyInstance) {
       );
       if (names.length === 0) {
         return reply.code(400).send({ error: 'Attendee name is required' });
+      }
+
+      if (data.amountMinor !== undefined && !isValidMinorAmount(data.amountMinor)) {
+        return reply.code(400).send({ error: 'amountMinor must be a non-negative integer (minor units, e.g. cents)' });
       }
 
       const store = await readStore();
@@ -645,17 +655,13 @@ export default async function socialsPlugin(f: FastifyInstance) {
         let nextWaitlistPosition = waitlistPayments.length + 1;
 
         for (const participantName of names) {
-          const defaultAmount = calculateChargePerPerson(social, activeCount + created.length + 1);
-          const amount =
-            data.amount !== undefined
-              ? roundCurrency(toNonNegativeNumber(data.amount, defaultAmount))
-              : defaultAmount;
+          const amountMinor = data.amountMinor ?? calculateChargePerPerson(social, activeCount + created.length + 1);
           const paid = Boolean(data.paid);
           const payment: Payment = {
             id: uuidv4(),
             socialId: social.id,
             participantName,
-            amount,
+            amountMinor,
             paid,
             paidUTC: paid ? now : undefined,
             createdAt: now,
@@ -692,7 +698,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
           }
         }
 
-        if (data.amount === undefined) {
+        if (data.amountMinor === undefined) {
           syncUnpaidDistributedPayments(socialPayments, social);
         }
 

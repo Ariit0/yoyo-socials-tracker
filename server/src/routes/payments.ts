@@ -1,10 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import { readStore, updateStore, updatePayments } from '../store/index.js';
 import { requireAuth } from './auth.js';
+import { isValidMinorAmount, socialCurrency } from '../utils/currency.js';
 import {
   buildSocialSummary,
   reassignWaitlistPositions,
-  roundCurrency,
   syncUnpaidDistributedPayments,
 } from '../utils/costCalculator.js';
 
@@ -15,7 +15,7 @@ interface PaymentsQuery {
 
 interface UpdatePaymentBody {
   paid?: boolean;
-  amount?: number;
+  amountMinor?: number; // integer minor units of the social's currency
   participantName?: string;
 }
 
@@ -40,6 +40,7 @@ export default async function paymentsPlugin(f: FastifyInstance) {
           ...p,
           socialName: social?.name ?? 'Unknown Social',
           socialDate: social?.date ?? '',
+          currency: social ? socialCurrency(social) : 'AUD',
         };
       })
       .sort((a, b) => {
@@ -47,16 +48,17 @@ export default async function paymentsPlugin(f: FastifyInstance) {
         return b.createdAt.localeCompare(a.createdAt);
       });
 
-    let totalOwed = 0;
-    let totalPaid = 0;
+    // Totals add amounts across socials, so they assume one currency (every social is AUD for now).
+    let totalOwedMinor = 0;
+    let totalPaidMinor = 0;
     for (const p of enriched) {
-      if (p.paid) totalPaid += p.amount;
-      else totalOwed += p.amount;
+      if (p.paid) totalPaidMinor += p.amountMinor;
+      else totalOwedMinor += p.amountMinor;
     }
 
     reply.send({
-      totalOwed: roundCurrency(totalOwed),
-      totalPaid: roundCurrency(totalPaid),
+      totalOwedMinor,
+      totalPaidMinor,
       payments: enriched,
     });
   });
@@ -66,6 +68,9 @@ export default async function paymentsPlugin(f: FastifyInstance) {
     { preHandler: requireAuth },
     async (request, reply) => {
       const data = request.body ?? {};
+      if (data.amountMinor !== undefined && !isValidMinorAmount(data.amountMinor)) {
+        return reply.code(400).send({ error: 'amountMinor must be a non-negative integer (minor units, e.g. cents)' });
+      }
 
       // Look up the payment to find its social.
       const store = await readStore();
@@ -79,8 +84,8 @@ export default async function paymentsPlugin(f: FastifyInstance) {
         if (typeof data.participantName === 'string' && data.participantName.trim()) {
           target.participantName = data.participantName.trim();
         }
-        if (typeof data.amount === 'number' && Number.isFinite(data.amount) && data.amount >= 0) {
-          target.amount = roundCurrency(data.amount);
+        if (data.amountMinor !== undefined) {
+          target.amountMinor = data.amountMinor;
         }
         if (typeof data.paid === 'boolean') {
           target.paid = data.paid;

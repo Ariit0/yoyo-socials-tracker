@@ -6,7 +6,7 @@ import {
   QueryCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { Attendance, Payment, StoreData } from './types.js';
-import { migrateTimestamps } from './store/store-migrate.js';
+import { migrateMoney, migrateTimestamps } from './store/store-migrate.js';
 
 const TABLE_NAME = process.env.DYNAMODB_TABLE_NAME;
 const REGION = process.env.REGION || 'ap-southeast-2';
@@ -62,6 +62,7 @@ export async function readStore(): Promise<StoreData> {
 
   /** Migrate legacy entities that lack createdUTC/updatedUTC. */
   migrateTimestamps(socials, payments);
+  migrateMoney(socials, payments);
 
   return {
     socials,
@@ -82,10 +83,11 @@ export async function updateStore<T>(
 ): Promise<T> {
   const data = await readStore();
 
-  const before = new Map(data.payments.map((p) => [p.id, p.amount]));
+  const before = new Map(data.payments.map((p) => [p.id, p.amountMinor]));
 
   // Migrate legacy entities that lack createdUTC/updatedUTC (writes back on this call).
   migrateTimestamps(data.socials, data.payments);
+  migrateMoney(data.socials, data.payments);
 
   const result = await mutator(data);
 
@@ -95,7 +97,7 @@ export async function updateStore<T>(
   // Persist any payment changes made in-place by the mutator.
   const changedSocials = new Set<string>();
   for (const payment of data.payments) {
-    if (before.get(payment.id) !== payment.amount) {
+    if (before.get(payment.id) !== payment.amountMinor) {
       changedSocials.add(payment.socialId);
     }
   }
@@ -122,6 +124,7 @@ export async function updatePayments<T>(
   const payments = await readPayments(socialId);
   // Migrate legacy payments that lack createdUTC/updatedUTC (writes back on this call).
   migrateTimestamps([], payments);
+  migrateMoney([], payments);
   const result = await mutator(payments);
   await putItem({
     id: `${PK_PAYMENTS_PREFIX}${socialId}`,

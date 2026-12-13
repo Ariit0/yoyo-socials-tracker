@@ -1,57 +1,57 @@
 import { Attendance, Payment, PricingMode, Social, SocialSummary } from '../types.js';
+import { socialCurrency } from './currency.js';
 
-/** Round a numeric value to 2 decimal places for currency display and calculations. */
-export function roundCurrency(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
+/*
+ * All money here is integer minor units of the social's currency (cents for AUD). Only
+ * multiplying by hours/tubes or dividing by headcount can produce fractions; those round
+ * to the nearest minor unit, once, at that step.
+ */
 
 /** Resolve the effective pricing mode for a social record. */
 export function resolvePricingMode(social: Partial<Social>): PricingMode {
   if (social.pricingMode === 'fixed' || social.pricingMode === 'distributed') {
     return social.pricingMode;
   }
-  return typeof social.fixedPrice === 'number' && social.fixedPrice > 0 ? 'fixed' : 'distributed';
+  return typeof social.fixedPriceMinor === 'number' && social.fixedPriceMinor > 0 ? 'fixed' : 'distributed';
 }
 
-export function calculateCourtCost(social: Pick<Social, 'courtCostPerHour' | 'durationHours'>): number {
-  return roundCurrency(social.courtCostPerHour * social.durationHours);
+export function calculateCourtCost(social: Pick<Social, 'courtCostPerHourMinor' | 'durationHours'>): number {
+  return Math.round(social.courtCostPerHourMinor * social.durationHours);
 }
 
-export function calculateTubesCost(social: Pick<Social, 'tubesCostPerSession' | 'tubesUsed'>): number {
-  return roundCurrency(social.tubesCostPerSession * social.tubesUsed);
+export function calculateTubesCost(social: Pick<Social, 'tubesCostPerSessionMinor' | 'tubesUsed'>): number {
+  return Math.round(social.tubesCostPerSessionMinor * social.tubesUsed);
 }
 
 export function calculateTotalCost(
-  social: Pick<Social, 'courtCostPerHour' | 'durationHours' | 'tubesCostPerSession' | 'tubesUsed'>
+  social: Pick<Social, 'courtCostPerHourMinor' | 'durationHours' | 'tubesCostPerSessionMinor' | 'tubesUsed'>
 ): number {
-  return roundCurrency(calculateCourtCost(social) + calculateTubesCost(social));
+  return calculateCourtCost(social) + calculateTubesCost(social);
 }
 
 /**
- * Distributed cost per person:
- * (court hire cost ($/hr * hours) + cost of tubes used per session) / number of attendees
+ * Distributed cost per person: (court hire + tubes) / number of attendees, each share rounded
+ * to the nearest minor unit (so the shares can sum to a cent or two off the total).
  */
 export function calculateDistributedCost(social: Social, participantCount: number): number {
   if (participantCount <= 0) return 0;
-  return roundCurrency(calculateTotalCost(social) / participantCount);
+  return Math.round(calculateTotalCost(social) / participantCount);
 }
 
 export function calculateChargePerPerson(social: Social, participantCount: number): number {
   const mode = resolvePricingMode(social);
-  if (mode === 'fixed' && typeof social.fixedPrice === 'number') {
-    return roundCurrency(social.fixedPrice);
+  if (mode === 'fixed' && typeof social.fixedPriceMinor === 'number') {
+    return social.fixedPriceMinor;
   }
   return calculateDistributedCost(social, participantCount);
 }
 
 export function calculatePotentialProfit(social: Social, participantCount: number): number {
   const mode = resolvePricingMode(social);
-  if (mode !== 'fixed' || typeof social.fixedPrice !== 'number') {
+  if (mode !== 'fixed' || typeof social.fixedPriceMinor !== 'number') {
     return 0;
   }
-  const revenue = roundCurrency(social.fixedPrice * participantCount);
-  const cost = calculateTotalCost(social);
-  return roundCurrency(revenue - cost);
+  return social.fixedPriceMinor * participantCount - calculateTotalCost(social);
 }
 
 /** Update unpaid payment amounts for a social when distributed per-person cost changes. */
@@ -61,8 +61,8 @@ export function syncUnpaidDistributedPayments(allPayments: Payment[], social: So
   const activePayments = socialPayments.filter((p) => p.waitlistPosition == null);
   const nextCharge = calculateDistributedCost(social, activePayments.length);
   for (const payment of socialPayments) {
-    if (!payment.paid && payment.amount !== nextCharge) {
-      payment.amount = nextCharge;
+    if (!payment.paid && payment.amountMinor !== nextCharge) {
+      payment.amountMinor = nextCharge;
     }
   }
 }
@@ -99,43 +99,44 @@ export function buildSocialSummary(
   const totalParticipants = payments.length;
   const paymentIds = new Set(payments.map((p) => p.id));
   const attendedCount = attendances.filter((a) => a.attended && paymentIds.has(a.paymentId)).length;
-  const totalCourtCost = calculateCourtCost(normalizedSocial);
-  const totalTubesCost = calculateTubesCost(normalizedSocial);
-  const totalCost = roundCurrency(totalCourtCost + totalTubesCost);
-  const distributedCost = calculateDistributedCost(normalizedSocial, participants);
-  const chargePerPerson = calculateChargePerPerson(normalizedSocial, participants);
-  const projectedRevenue =
-    pricingMode === 'fixed' && typeof normalizedSocial.fixedPrice === 'number'
-      ? roundCurrency(normalizedSocial.fixedPrice * participants)
+  const totalCourtCostMinor = calculateCourtCost(normalizedSocial);
+  const totalTubesCostMinor = calculateTubesCost(normalizedSocial);
+  const totalCostMinor = totalCourtCostMinor + totalTubesCostMinor;
+  const distributedCostMinor = calculateDistributedCost(normalizedSocial, participants);
+  const chargePerPersonMinor = calculateChargePerPerson(normalizedSocial, participants);
+  const projectedRevenueMinor =
+    pricingMode === 'fixed' && typeof normalizedSocial.fixedPriceMinor === 'number'
+      ? normalizedSocial.fixedPriceMinor * participants
       : participants > 0
-        ? totalCost
+        ? totalCostMinor
         : 0;
-  const potentialProfit = calculatePotentialProfit(normalizedSocial, participants);
+  const potentialProfitMinor = calculatePotentialProfit(normalizedSocial, participants);
 
-  let collectedAmount = 0;
-  let outstandingAmount = 0;
+  let collectedMinor = 0;
+  let outstandingMinor = 0;
   for (const payment of activePayments) {
     if (payment.paid) {
-      collectedAmount += payment.amount;
+      collectedMinor += payment.amountMinor;
     } else {
-      outstandingAmount += payment.amount;
+      outstandingMinor += payment.amountMinor;
     }
   }
 
   return {
     ...normalizedSocial,
+    currency: socialCurrency(social),
     participants,
     totalParticipants,
     attendedCount,
-    totalCourtCost,
-    totalTubesCost,
-    totalCost,
-    distributedCost,
-    chargePerPerson,
-    projectedRevenue,
-    potentialProfit,
-    collectedAmount: roundCurrency(collectedAmount),
-    outstandingAmount: roundCurrency(outstandingAmount),
+    totalCourtCostMinor,
+    totalTubesCostMinor,
+    totalCostMinor,
+    distributedCostMinor,
+    chargePerPersonMinor,
+    projectedRevenueMinor,
+    potentialProfitMinor,
+    collectedMinor,
+    outstandingMinor,
     payments,
   };
 }

@@ -80,17 +80,18 @@ export interface Social {
   endTime?: string; // HH:MM — session end time (local)
   timezone?: string; // IANA timezone (e.g. "Australia/Sydney"). Used for registration cutoffs.
   note?: string;
-  courtCostPerHour: number;
-  tubesCostPerSession: number; // cost per tube
+  // Money is integer minor units of `currency` (2500 = $25.00 AUD), like drinks.
+  courtCostPerHourMinor: number;
+  tubesCostPerSessionMinor: number; // cost per tube
   tubesUsed: number;
   durationHours: number;
   pricingMode: PricingMode;
-  fixedPrice?: number;
+  fixedPriceMinor?: number;
   headcountLimit?: number; // optional max registered attendees; excess go to waitlist
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
   deletedUTC?: string | null; // ISO 8601 — set on soft delete
-  currency?: string; // ISO 4217 code for drink prices; missing = 'AUD' (see utils/currency.ts)
+  currency?: string; // ISO 4217 code for all of the social's money; missing = 'AUD' (see utils/currency.ts)
 }
 
 export interface Attendance {
@@ -103,7 +104,7 @@ export interface Payment {
   id: string;
   socialId: string;
   participantName: string;
-  amount: number;
+  amountMinor: number; // integer minor units of the social's currency
   paid: boolean;
   paidUTC?: string;
   createdAt: string;
@@ -115,18 +116,20 @@ export interface Payment {
 }
 
 export interface SocialSummary extends Social {
+  currency: string; // resolved (never missing)
   participants: number;
   totalParticipants: number;
   attendedCount: number;
-  totalCourtCost: number;
-  totalTubesCost: number;
-  totalCost: number;
-  distributedCost: number;
-  chargePerPerson: number;
-  projectedRevenue: number;
-  potentialProfit: number;
-  collectedAmount: number;
-  outstandingAmount: number;
+  // All money in integer minor units of `currency`.
+  totalCourtCostMinor: number;
+  totalTubesCostMinor: number;
+  totalCostMinor: number;
+  distributedCostMinor: number;
+  chargePerPersonMinor: number;
+  projectedRevenueMinor: number;
+  potentialProfitMinor: number;
+  collectedMinor: number;
+  outstandingMinor: number;
   payments: Payment[];
 }
 
