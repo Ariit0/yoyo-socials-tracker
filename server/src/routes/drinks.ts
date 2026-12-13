@@ -22,6 +22,7 @@ import {
   ORDER_STATUSES,
 } from '../utils/drinkOrderStatus.js';
 import { requireAuth } from './auth.js';
+import { findTokenGroup } from '../utils/registrationToken.js';
 
 // ─── Request bodies ───
 
@@ -66,7 +67,7 @@ interface UpdateOrderStatusBody {
 }
 
 interface PlaceOrderBody {
-  attendeeId: string; // Payment.id of a registered (non-waitlisted) attendee
+  attendeeId: string; // Payment.id of a registered (non-waitlisted) attendee in the caller's token group
   drinkId: string; // SocialDrink.id
   qty: number;
   status: DrinkOrderStatus; // payment mode: 'tab' (card) or 'unpaid' (in person)
@@ -74,12 +75,7 @@ interface PlaceOrderBody {
 }
 
 interface CancelOrderBody {
-  attendeeId: string; // must match the order's attendee
-  status: DrinkOrderStatus; // only 'cancelled' is accepted
-}
-
-interface AttendeeOrdersQuery {
-  attendeeId: string;
+  status: DrinkOrderStatus; // only 'cancelled' is accepted; the order must belong to the caller's token group
 }
 
 type SocialParams = { Params: { socialId: string } };
@@ -380,18 +376,17 @@ export default async function drinksPlugin(f: FastifyInstance) {
     }
   );
 
-  /** An attendee's own orders. Attendee IDs are already visible on the public social page. */
-  f.get<SocialParams & { Querystring: AttendeeOrdersQuery }>(
+  /** Orders for everyone in the caller's registration group (X-Registration-Token). */
+  f.get<SocialParams>(
     '/public/:socialId/orders',
     { preHandler: requireSocial },
     async (request, reply) => {
-      const query: Partial<AttendeeOrdersQuery> = request.query ?? {};
-      const { attendeeId } = query;
-      if (typeof attendeeId !== 'string' || !attendeeId) {
-        return reply.code(400).send({ error: 'attendeeId is required' });
-      }
-      const orders = await readDrinkOrders(request.params.socialId);
-      return orders.filter((o) => o.attendeeId === attendeeId);
+      const { socialId } = request.params;
+      const group = findTokenGroup(await readPayments(socialId), request);
+      if (group.length === 0) return reply.code(403).send({ error: 'Invalid registration token' });
+      const groupIds = new Set(group.map((p) => p.id));
+      const orders = await readDrinkOrders(socialId);
+      return orders.filter((o) => groupIds.has(o.attendeeId));
     }
   );
 
@@ -428,8 +423,13 @@ export default async function drinksPlugin(f: FastifyInstance) {
       });
     }
 
-    const attendee = (await readPayments(socialId)).find((p) => p.id === attendeeId);
+    const payments = await readPayments(socialId);
+    const group = findTokenGroup(payments, request);
+    if (group.length === 0) return reply.code(403).send({ error: 'Invalid registration token' });
+    const attendee = payments.find((p) => p.id === attendeeId);
     if (!attendee) return reply.code(404).send({ error: 'Attendee not found' });
+    // Only order for people in your own registration group — never on someone else's tab.
+    if (!group.some((p) => p.id === attendee.id)) return reply.code(403).send({ error: 'Invalid registration token' });
     if (attendee.waitlistPosition != null) {
       return reply.code(403).send({ error: 'Waitlisted attendees cannot order drinks' });
     }
@@ -466,12 +466,9 @@ export default async function drinksPlugin(f: FastifyInstance) {
     async (request, reply) => {
       const { socialId, orderId } = request.params;
       const body: Partial<CancelOrderBody> = request.body ?? {};
-      const { attendeeId, status } = body;
+      const { status } = body;
       if (status !== DrinkOrderStatus.cancelled) {
         return reply.code(400).send({ error: "status must be 'cancelled'" });
-      }
-      if (typeof attendeeId !== 'string' || !attendeeId) {
-        return reply.code(400).send({ error: 'attendeeId is required' });
       }
 
       const social = await findSocial(socialId);
@@ -482,9 +479,13 @@ export default async function drinksPlugin(f: FastifyInstance) {
         });
       }
 
+      const group = findTokenGroup(await readPayments(socialId), request);
+      if (group.length === 0) return reply.code(403).send({ error: 'Invalid registration token' });
+      const groupIds = new Set(group.map((p) => p.id));
+
       const outcome = await updateDrinkOrders(socialId, (orders) => {
-        // Someone else's order is reported as missing, not forbidden.
-        const order = orders.find((o) => o.id === orderId && o.attendeeId === attendeeId);
+        // An order outside the caller's group is reported as missing, not forbidden.
+        const order = orders.find((o) => o.id === orderId && groupIds.has(o.attendeeId));
         if (!order) return { kind: 'missing' as const };
         if (!canPlayerCancel(order.status)) return { kind: 'invalid' as const, from: order.status };
         order.status = DrinkOrderStatus.cancelled;

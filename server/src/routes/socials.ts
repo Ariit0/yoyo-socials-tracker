@@ -703,7 +703,12 @@ export default async function socialsPlugin(f: FastifyInstance) {
 
       const outcome = await updatePayments(request.params.socialId, (socialPayments) => {
         const idx = socialPayments.findIndex((p) => p.id === request.params.paymentId);
-        if (idx === -1) return null;
+        if (idx === -1) return { status: 'missing' as const };
+        // Only the registration group holding the return-link token may remove it; legacy
+        // payments (no token hash) can only be removed by the organiser.
+        if (!findTokenGroup(socialPayments, request).some((p) => p.id === request.params.paymentId)) {
+          return { status: 'forbidden' as const };
+        }
         socialPayments.splice(idx, 1);
 
         // Reassign waitlist positions based on headcount limit
@@ -712,23 +717,21 @@ export default async function socialsPlugin(f: FastifyInstance) {
         }
 
         syncUnpaidDistributedPayments(socialPayments, social);
-        return buildSocialSummary(social, socialPayments, store.attendances);
+        return { status: 'ok' as const, summary: buildSocialSummary(social, socialPayments, store.attendances) };
       });
 
-      // Cascade delete: remove the attendance record for the deleted payment.
-      if (outcome) {
-        await updateAttendances((attendances) => {
-          const idx = attendances.findIndex(
-            (a) => a.paymentId === request.params.paymentId
-          );
-          if (idx >= 0) attendances.splice(idx, 1);
-          return attendances;
-        });
-      }
+      if (outcome.status === 'missing') return reply.code(404).send({ error: 'Payment not found' });
+      if (outcome.status === 'forbidden') return reply.code(403).send({ error: 'Invalid registration token' });
 
-      if (!outcome) return reply.code(404).send({ error: 'Payment not found' });
+      // Cascade delete: remove the attendance record for the deleted payment.
+      await updateAttendances((attendances) => {
+        const idx = attendances.findIndex((a) => a.paymentId === request.params.paymentId);
+        if (idx >= 0) attendances.splice(idx, 1);
+        return attendances;
+      });
+
       // Public route: return the public view, never the full summary (amounts, paid status).
-      reply.send({ deleted: true, social: toPublicSocialInfo(outcome) });
+      reply.send({ deleted: true, social: toPublicSocialInfo(outcome.summary) });
     }
   );
 }
