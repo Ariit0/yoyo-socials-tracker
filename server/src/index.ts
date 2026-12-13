@@ -7,6 +7,7 @@ import { stripSecretFields } from './utils/registrationToken.js';
 import pingRouter from './routes/ping.js';
 import attendanceRouter from './routes/attendance.js';
 import drinksRouter from './routes/drinks.js';
+import { pathToFileURL } from 'node:url';
 
 console.log('[index] module loaded, creating app...', { memory: process.memoryUsage() });
 
@@ -34,8 +35,8 @@ export function createApp() {
 }
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
-
-const isEntry = import.meta.url === `file://${process.argv[1]}`;
+// should work across linux mac and windows
+const isEntry = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isEntry) {
   const app = createApp();
