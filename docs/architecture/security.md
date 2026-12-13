@@ -29,22 +29,20 @@ Credentials are configured via environment variables on the server:
 1. The organiser navigates to the app and sees the login page.
 2. They submit their username and password to `POST /auth/login`.
 3. The server validates credentials against the environment variables.
-4. On success, the server generates a random 64-character hex token and returns it.
+4. On success, the server returns a signed token (see [Token Format](#token-format)).
 5. The frontend stores the token in `localStorage` under the key `auth_token`.
 6. Every subsequent API request automatically includes `Authorization: Bearer <token>` (note: the HTTP header name `Authorization` is per the HTTP specification and is not localised).
-7. The token expires after **24 hours**. Each request carrying a still-valid token extends expiry by another 24 hours (sliding window). This runs in the app-level `extendTokenExpiry` hook; expired tokens are never revived.
-8. Calling `POST /auth/logout` invalidates the token server-side. Logging out from the UI also clears `localStorage`.
+7. The token expires after **24 hours**. Sliding window: once a still-valid token is over an hour old, the response carries a fresh 24-hour token in the `X-Auth-Token` header (app-level `extendTokenExpiry` hook) and the client stores it. Expired tokens are never revived.
+8. Logging out clears the token from `localStorage`. Tokens are stateless, so `POST /auth/logout` can't revoke one server-side; a copied token stays valid until it expires (changing the admin password revokes all tokens).
 
 ### Token Storage
 
 - **Frontend:** `localStorage` (persists across page reloads and browser restarts).
-- **Backend:** In-memory `Map` (cleared when the server restarts).
+- **Backend:** nothing stored. Tokens verify by signature, so every Lambda instance accepts them, and restarts or cold starts don't sign anyone out. (Tokens used to live in an in-memory `Map`; concurrent Lambda instances didn't share it, so parallel requests failed with 401.)
 
-Because tokens are in-memory on the server, a server restart invalidates all active sessions. Users will need to log in again.
+### Token Format
 
-### Token Generation
-
-Tokens are generated using `crypto.getRandomValues()` (32 random bytes → 64 hex characters), providing cryptographically strong randomness.
+`<expiresAtMs>.<signature>`: the signature is HMAC-SHA256 over `v1.<expiresAtMs>`, base64url. The HMAC key is SHA-256 of the admin username and password (Secrets Manager on Lambda), so changing the password invalidates every token. Signatures are compared in constant time.
 
 ---
 

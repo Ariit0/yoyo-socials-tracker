@@ -81,7 +81,7 @@ Deep docs: `docs/architecture/backend-architecture.md`, `docs/standards/BACKEND_
 
 All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
-Auth: bearer token (24h sliding TTL, in-memory, cleared on restart), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `/socials/:id/registration`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. Public routes that act on a player need their return-link token in `X-Registration-Token`. Design: `docs/plan/registration-tokens.md`.
+Auth: signed stateless bearer token (24h, sliding via a refreshed `X-Auth-Token` response header), enforced with the shared `requireAuth` preHandler from `routes/auth.ts`. Public routes: `/socials/:id/public`, `/socials/:id/register`, `/socials/:id/registration`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. Public routes that act on a player need their return-link token in `X-Registration-Token`. Design: `docs/plan/registration-tokens.md`.
 
 Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`. UI: catalog at `/drinks`, a drinks page per social at `/drinks/:socialId` (menu, drink payments), player ordering and "Your costs" on the register page (`docs/architecture/frontend-architecture.md` → Drinks UI). Toppings are add-ons to a drink, never ordered alone.
 
@@ -127,9 +127,11 @@ Then paste the updated JSON into the **SuperDeveloper role's existing inline pol
 
 If entirely new policies are needed (not part of the SuperDeveloper role), create new JSON files under `infrastructure/aws/` and attach them manually via the AWS Console.
 
-### Auth token is in-memory
+### Auth tokens are stateless
 
-Server-side tokens live in an in-memory `Map`. A server restart invalidates **all** sessions. The frontend detects this via 401 and shows `AuthExpiredModal`.
+Lambda runs several instances at once and they share no memory, so auth must never depend on in-process state (an in-memory token `Map` used to 401 parallel requests). Tokens are HMAC-signed with a key derived from the admin credentials; any instance can verify them. Changing the admin password signs everyone out. The frontend detects a 401 and shows `AuthExpiredModal`.
+
+New response headers the client must read need adding to both CORS configs (`expose_headers` in `apigateway.tf`, `exposedHeaders` in `server/src/index.ts`); new request headers need `allow_headers`.
 
 ### Date handling
 
