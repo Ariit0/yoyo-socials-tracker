@@ -225,7 +225,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                 onChange={(v) => isPaymentMode(v) && setPayment(v)}
               />
             </Box>
-            <Box>
+            <Box style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <Button variant="primary" type="submit" loading={placing} disabled={placing}>
                 Order
               </Button>
