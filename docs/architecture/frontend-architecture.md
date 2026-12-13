@@ -2,133 +2,115 @@
 
 ## Overview
 
-The frontend is a **single-page React application** built with TypeScript and Vite. It provides three views — Dashboard, Debts, and Public Registration — without any routing library. Navigation is handled through the native `window.history` API, and all data is fetched from a Fastify backend via a lightweight fetch-based API client.
+The frontend is a **single-page React application** built with TypeScript and Vite. It has four organiser views (Dashboard, Debts, Drinks, Login) and one public view (Registration, which also hosts drink ordering). Routing is hand-rolled on the native `window.history` API. Server state lives in React Query; all requests go through a small fetch-based API client.
+
+Component rules (Atomic Design, dependency direction, no raw elements, error routing) are in [`FRONTEND_STANDARDS.md`](../standards/FRONTEND_STANDARDS.md); colours come from [`DESIGN_TOKENS.md`](../standards/DESIGN_TOKENS.md).
 
 ## Technology Choices
 
 | Layer | Choice | Rationale |
 |---|---|---|
-| Framework | React 19+ with hooks | Component-based UI, rich ecosystem. Functional components with hooks are the standard pattern. |
-| Build tool | Vite | Fast HMR during development, instant server start, and simple production builds. Chosen over Create React App for speed and modern tooling. |
-| Styling | Plain CSS (`styles.css`) | No CSS-in-JS overhead. Utility classes and BEM-style naming keep styles predictable and easy to debug. |
-| Routing | Native `pushState`/`popstate` | No need for `react-router` with only three routes. The custom approach is lighter and gives full control over navigation state. |
-| HTTP client | Custom `fetch` wrapper | No axios or fetch-boost needed for a small API surface. The wrapper adds error handling and JSON parsing. |
-| State management | React `useState` + `useEffect` | The app has a single source of truth (`socials` array in `App.tsx`). No Redux, Zustand, or React Query is necessary. |
+| Framework | React 19 with hooks | Functional components only. |
+| Build tool | Vite | Fast HMR, simple production builds, dev proxy to the API. |
+| Server state | TanStack React Query v5 | Caching, refetching and optimistic updates with rollback (`hooks/`). |
+| Client state | `useState` + small module stores | `contexts/ErrorStore.ts` (error banner) and `contexts/ToastStore.tsx` (toasts with Undo). |
+| Routing | Native `pushState`/`popstate` | Five routes with simple patterns; see [Routing](#routing). |
+| HTTP client | `fetch` wrapper (`api.ts`) | Adds the bearer token, JSON handling and readable errors. |
+| Styling | Plain CSS (`styles.css`) + tokens (`styles/tokens.ts`) | No CSS-in-JS; inline styles use `color` tokens. |
 
 ## Project Structure
 
 ```
-client/
-├── index.html              # SPA entry point
-├── vite.config.ts          # Vite config with dev proxy
-├── src/
-│   ├── index.tsx           # React root render (StrictMode)
-│   ├── App.tsx             # App shell, routing, global state
-│   ├── api.ts              # API client (fetch wrapper + endpoint functions)
-│   ├── types.ts            # Frontend TypeScript types
-│   ├── utils/
-│   │   ├── format.ts       # Currency formatting, rounding, participant parsing
-│   │   └── returnLink.ts   # Return-link URL building, #t= parsing, per-social token storage
-│   ├── components/
-│   │   ├── SocialForm.tsx       # Create new social session form
-│   │   ├── SocialList.tsx       # Sessions table with expandable detail panels
-│   │   ├── OwedSummary.tsx      # Dashboard summary widget (totals, balances)
-│   │   ├── DebtPage.tsx         # Dedicated debt list page with stat cards
-│   │   └── SelfRegisterPage.tsx # Public registration page (no auth required)
-│   └── styles.css            # Global styles, layout, cards, tables
-└── package.json
+client/src/
+├── index.tsx                 # React root (StrictMode)
+├── App.tsx                   # Routing, auth state, nav, dashboard composition
+├── api.ts                    # fetchJson + one function per endpoint
+├── types.ts                  # Client copies of server types
+├── styles.css, styles/tokens.ts
+├── contexts/
+│   ├── ErrorStore.ts         # setError / useErrorBanner (pages only)
+│   └── ToastStore.tsx        # addToast (optional Undo), ToastProvider
+├── hooks/
+│   ├── useSocials.ts         # Socials query + mutations (useDashboard)
+│   └── useDrinks.ts          # Drinks catalog, menu, orders, public ordering
+├── utils/
+│   ├── format.ts             # Float-dollar formatting for court/payment money
+│   ├── money.ts              # Minor-unit money by currency (drinks)
+│   ├── drinkOrderStatus.ts   # Client mirror of the order transition rules
+│   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
+├── components/
+│   ├── atoms/                # Badge, Box, Button, Input, Modal, RadioSelect, Select, TextArea, Typography
+│   ├── molecules/            # AuthExpiredModal, DrinkForm, ErrorBanner, LoginForm
+│   ├── organisms/            # DrinkCatalogTable, DrinkOrderList, OwedSummary, PublicDrinkOrder,
+│   │                         # SocialDrinkMenu, SocialForm, SocialList
+│   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView
+│   └── shared/               # ErrorBoundary
+└── pages/                    # DebtPage, DrinkCatalogPage, LoginPage, SelfRegisterPage, SocialDrinksPanel
 ```
+
+Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there is no top-level `components/index.ts`.
 
 ## Routing
 
-### Approach: Native History API
+`App.tsx` parses `window.location.pathname`:
 
-The app uses `window.history.pushState` and `popstate` listeners instead of `react-router-dom`. This was chosen because:
+| Path | Route | Auth | Renders |
+|---|---|---|---|
+| `/` | `dashboard` | ✓ | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social also shows `SocialDrinksPanel`) |
+| `/debt` | `debt` | ✓ | `DebtPage` |
+| `/drinks` | `drinks` | ✓ | `DrinkCatalogPage` |
+| `/register`, `/register/:socialId` | `register` | — | `SelfRegisterPage` (registration + drink ordering) |
+| any, signed out | `login` | — | `LoginPage` |
 
-1. **Only three routes** — Dashboard (`/`), Debts (`/debt`), and Registration (`/register` or `/register/:socialId`) — don't justify the bundle size and complexity of a routing library.
-2. **Full control** — The custom `navigate()` function in `App.tsx` sets both the URL and React state in one callback, avoiding race conditions.
-3. **Back/forward support** — The `popstate` listener keeps the React state in sync with the browser URL.
+`navigate(route, path)` pushes the URL and sets the route in one call; a `popstate` listener keeps back/forward in sync. Header buttons use a `navLink` helper that highlights the active route.
 
-### Route Parsing
+The return link `/register/:socialId#t=…` carries the player's token in the URL fragment. `SelfRegisterPage` reads it once (StrictMode-safe via a ref), moves it to `localStorage` and strips it from the address bar.
 
-Two helper functions in `App.tsx` parse the current pathname:
+In production CloudFront serves `index.html` for 403/404, so deep links like `/drinks` load the app.
 
-```ts
-function parseRoute(pathname: string): Route
-// Returns 'dashboard' | 'debt' | 'register'
+## Data Flow
 
-function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socialId: string | null }
-// Extracts optional :socialId from /register/:socialId
+```
+pages/            → hooks (React Query) → api.ts → /badminton/...
+  ↓ props
+templates/organisms/molecules/atoms  (no API calls, no setError)
 ```
 
-The `parseRegisterRoute` function handles both `/register` (general registration) and `/register/:socialId` (session-specific registration), decoding any URL-encoded characters in the ID.
+- **Pages** own data and side effects: they call hooks, route errors to `setError`, show toasts, and pass data and callbacks down.
+- **`SocialDrinksPanel`** is a page-level container rendered through `SocialList`'s `renderDetailExtras` slot, so the organism never fetches. It mounts only while a social is expanded.
+- **Slots** keep templates presentational: `SelfRegisterView` takes `drinksSection`, which the page fills with `PublicDrinkOrder`.
 
-### Navigation
+### React Query keys
 
-```ts
-const navigate = useCallback((route: Route, path: string) => {
-  window.history.pushState({}, '', path);
-  setCurrentRoute(route);
-}, []);
-```
-
-Navigation buttons in the header use a `navLink` helper that passes the route key, display label, and URL path. The active route button receives a `primary` CSS class for visual highlighting.
-
-## State Management
-
-### Global State in `App.tsx`
-
-All application state lives in the `App` component:
-
-| State | Type | Purpose |
+| Key | Hook | Notes |
 |---|---|---|
-| `currentRoute` | `Route` | Which of the three views to render. |
-| `socials` | `SocialSummary[]` | Full list of sessions with computed costs and payments. |
-| `loading` | `boolean` | Loading indicator for the socials list. |
-| `error` | `string \| null` | Global error banner content. |
+| `['socials']` | `useDashboard` | Optimistic updates with rollback |
+| `['drinks', 'catalog']` | `useDrinkCatalog` | |
+| `['drinks', 'menu', socialId]` | `useSocialDrinkMenu` | |
+| `['drinks', 'orders', socialId]` | `useSocialDrinkOrders` | Polls every 30s |
+| `['drinks', 'public', socialId, 'menu']` | `usePublicDrinks` | |
+| `['drinks', 'public', socialId, 'orders', token]` | `usePublicDrinks` | Disabled without a token |
 
-The `socials` array is the single source of truth. Every mutation (create, update, delete, toggle paid) calls `loadSocials()` to refetch the latest data from the server. This **optimistic-update-then-revalidate** pattern is simple and reliable for the app's scale.
-
-### Component-Level State
-
-Each component manages its own local state:
-
-- **`SocialForm`** — Form fields (name, date, costs, pricing mode, attendee names).
-- **`SocialList`** / **`SocialDetailPanel`** — Expanded panel state, inline editing drafts, payment input fields.
-- **`SelfRegisterPage`** — Registration form state, loading, and success/error messages.
-
-### Data Flow
-
-```
-User action → Component state update → API call → loadSocials() refetch → All components re-render with fresh data
-```
-
-No caching layer (like React Query) is used because the data is small and changes are infrequent. The full refetch on every mutation ensures consistency.
+Drinks updates, soft-deletes, status changes and cancels are optimistic with rollback; creates append the server's item (the server assigns IDs). Soft-deleted drinks are restored through an Undo toast, because list endpoints omit deleted items.
 
 ## API Client (`api.ts`)
 
-### Fetch Wrapper
+`fetchJson(url, init)`:
 
-```ts
-export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T>
-```
+1. Prepends `API_BASE` (`import.meta.env.VITE_API_URL`, empty in dev so the Vite proxy is used).
+2. Adds `Authorization: Bearer …` when signed in, and `Content-Type` for bodies.
+3. On a non-2xx response, throws an `Error` with the server's `error` message; a 401 on a non-public path sets the auth-expired flag (`AuthExpiredModal`).
 
-The wrapper:
+Public routes that act on a player send `X-Registration-Token` (see [security.md](security.md#return-links-registration-tokens)).
 
-1. Prepends `API_BASE` to the URL (empty string in dev, configurable in production).
-2. Sends the request and checks `res.ok`.
-3. Parses error responses intelligently — tries JSON `error` field first, falls back to raw text.
-4. Throws a `Error` with a human-readable message.
-
-### Endpoint Functions
+### Endpoint functions
 
 | Function | Method | Endpoint |
 |---|---|---|
 | `listSocials()` | GET | `/socials` |
 | `getPublicSocial(id)` | GET | `/socials/:id/public` |
 | `createSocial(payload)` | POST | `/socials` |
-| `updateSocial(id, payload)` | PATCH | `/socials/:id` |
-| `deleteSocial(id)` | DELETE | `/socials/:id` |
+| `updateSocial(id, payload)` / `softDeleteSocial(id, deletedUTC)` | PATCH | `/socials/:id` |
 | `addPayments(socialId, payload)` | POST | `/socials/:id/payments` |
 | `selfRegisterForSocial(socialId, name, token?)` | POST | `/socials/:id/register` |
 | `getMyRegistration(socialId, token)` | GET | `/socials/:id/registration` |
@@ -136,110 +118,53 @@ The wrapper:
 | `issueReturnLink(socialId, paymentId)` | POST | `/socials/:socialId/payments/:paymentId/return-link` |
 | `updatePayment(id, payload)` | PATCH | `/payments/:id` |
 | `deletePayment(id)` | DELETE | `/payments/:id` |
+| `toggleAttendance(paymentId, attended)` | PATCH | `/attendances/:paymentId` |
+| `listCatalogDrinks()` / `createCatalogDrink(input)` | GET / POST | `/drinks/catalog` |
+| `updateCatalogDrink(id, input)` | PATCH | `/drinks/catalog/:id` |
+| `listSocialMenu(socialId)` / `addMenuDrink(socialId, input)` | GET / POST | `/drinks/socials/:socialId/menu` |
+| `updateMenuDrink(socialId, drinkId, input)` | PATCH | `/drinks/socials/:socialId/menu/:drinkId` |
+| `copySocialMenu(socialId, fromSocialId, replace?)` | POST | `/drinks/socials/:socialId/menu/copy` |
+| `listSocialOrders(socialId)` | GET | `/drinks/socials/:socialId/orders` |
+| `updateOrderStatus(socialId, orderId, status)` | PATCH | `/drinks/socials/:socialId/orders/:orderId` |
+| `getPublicMenu(socialId)` | GET | `/drinks/public/:socialId/menu` |
+| `listMyOrders(socialId, token)` / `placeOrder(socialId, token, input)` | GET / POST | `/drinks/public/:socialId/orders` |
+| `cancelMyOrder(socialId, token, orderId)` | PATCH | `/drinks/public/:socialId/orders/:orderId` |
 
-### API Base URL Strategy
+All paths are under `/badminton`. The Vite dev server proxies `/badminton/{auth,socials,payments,attendances,drinks}` to `localhost:4000` (`vite.config.ts`).
 
-```ts
-export const API_BASE = import.meta.env.VITE_API_URL || '';
-```
+## Drinks UI
 
-- **Development**: `API_BASE` is `''`, so requests go to the Vite dev server (port 5173), which proxies them to the backend via Vite's `server.proxy` config.
-- **Production**: `API_BASE` is set via the `VITE_API_URL` environment variable at build time, pointing to the deployed API URL.
-
-## Component Tree
-
-```
-App
-├── SelfRegisterPage          (when route === 'register')
-└── app-container
-    ├── header
-    │   ├── h1 (title)
-    │   ├── p (subtitle)
-    │   └── nav (Dashboard / Debts buttons)
-    ├── error-banner          (if error state)
-    ├── OwedSummary           (dashboard only)
-    └── main-grid
-        ├── SocialForm
-        └── SocialList        (dashboard only; hidden on /debt)
-            └── SocialDetailPanel  (expanded per session)
-```
-
-### Component Responsibilities
-
-| Component | Props | Key Features |
+| Where | Components | What it does |
 |---|---|---|
-| `App` | — | Routing, global state, error handling, navigation bar. |
-| `SelfRegisterPage` | `socialId: string \| null` | Public-facing registration; fetches session info, submits name to create a payment. Takes the return-link token from `#t=` (or `localStorage`), shows the private link, and lets the visitor add +1s and remove their own registrations. |
-| `OwedSummary` | `socials`, `onTogglePaid`, `showDebtList` | Dashboard widget showing total owed/collected, per-person breakdown, and unpaid count. Hides debt list when `showDebtList` is true (used on `/debt` page). |
-| `SocialForm` | `onCreated` | Full creation form with live cost preview, pricing mode toggle, and multi-attendee support. |
-| `SocialList` | `socials`, `onChanged`, `onTogglePaid` | Table of sessions with expandable detail panels, icon-only action buttons (chevron, trash). |
-| `SocialDetailPanel` | `social`, `onChanged`, `onTogglePaid` | Inline editing of note, pricing mode, costs, fixed price. Add/delete payments, toggle paid status. |
-| `DebtPage` | `socials`, `onTogglePaid` | Dedicated debt view with stat cards (total owed, collected, profit) and full payment table. |
+| `/drinks` | `DrinkCatalogPage` → `DrinkCatalogView` → `DrinkForm`, `DrinkCatalogTable` | Global catalog: add (name, price, currency, drink/topping), edit inline, remove with Undo |
+| Expanded social (dashboard) | `SocialDrinksPanel` → `SocialDrinkMenu`, `DrinkOrderList` | Menu: add from catalog (same currency, not already on it), custom drinks, copy another social's menu. Orders: totals, grouped by attendee, status buttons per the transition rules (refund confirms) |
+| `/register/:socialId` | `SelfRegisterPage` → `PublicDrinkOrder` (via `drinksSection`) | Shown once the social has a menu. Players order for people in their own return-link group ("Ordering for"), choose tab or pay at the session, and cancel open orders until the date passes |
 
-## Styling (`styles.css`)
-
-### Design System
-
-- **CSS custom properties** in `:root` define the colour scheme (light-only, system font stack).
-- **`.app-container`** — Central column layout with `max-width: 1240px`, centred with `margin: 0 auto`. Used by all pages.
-- **`.card`** — White background, subtle border, rounded corners, padding. Used for forms, summaries, and data panels.
-- **`.main-grid`** — Two-column CSS grid for the dashboard (form + list side by side).
-- **`.error-banner`** — Red background, full-width alert for error messages.
-
-### Responsive Design
-
-The CSS uses relative units (`rem`, `%`) and flexbox/grid layouts that adapt to screen size. The `main-grid` stacks vertically on narrow screens via media queries.
+Money in the drinks UI is integer minor units plus an ISO 4217 code: `formatMinor` displays it and `parseMajorToMinor` parses typed prices from the string (no float arithmetic). Court/payment money is still float AUD via `formatCurrency` (migration tracked in the drinks plan).
 
 ## Type Definitions (`types.ts`)
 
-Frontend types mirror the server types but are defined independently to avoid sharing code between client and server bundles:
+Client types are copied from `server/src/types.ts` rather than shared, to keep the bundles independent. Server-only fields (such as `Payment.registrationTokenHash`) are never mirrored.
 
-- **`PricingMode`**: `'distributed'` | `'fixed'`
-- **`Payment`**: Individual payment record.
-- **`SocialSummary`**: Full session data with computed financial fields.
-- **`PublicSocialInfo`**: Minimal session data for public registration (no payment details).
-- **`CreateSocialInput`** / **`UpdateSocialInput`**: Form input shapes for create and update operations.
+- Socials: `SocialSummary`, `PublicSocialInfo`, `CreateSocialInput`, `UpdateSocialInput`, `PricingMode`
+- Payments: `Payment`, `Attendance`
+- Registration: `SelfRegisterResponse`, `MyRegistration`, `ReturnLinkResponse`
+- Drinks: `CatalogDrink`, `SocialDrink`, `DrinkOrder`, `DrinkKind`, `DrinkOrderStatus`
 
-## Utility Functions (`utils/format.ts`)
-
-| Function | Purpose |
-|---|---|
-| `formatCurrency(amount)` | Formats a number as `$X.XX` with sign handling for negative amounts. |
-| `roundCurrency(value)` | Rounds to 2 decimal places (mirrors server-side rounding). |
-| `parseParticipantNames(input)` | Splits comma or newline-separated attendee names into an array. |
-
-## Vite Configuration
-
-The Vite dev server runs on port 5173 and proxies API requests to the Fastify backend on port 4000:
-
-```ts
-// vite.config.ts (simplified)
-export default defineConfig({
-  server: {
-    proxy: {
-      '/socials': 'http://localhost:4000',
-      '/payments': 'http://localhost:4000',
-    },
-  },
-});
-```
-
-This eliminates CORS issues during development and allows the frontend and backend to run simultaneously with a single `npm run dev` command (when orchestrated from the project root).
-
-## Design Decisions Summary
+## Design Decisions
 
 ### Why no routing library?
 
-Three routes with simple path patterns don't warrant `react-router-dom`. The native History API provides everything needed: `pushState` for navigation, `popstate` for back/forward, and full control over the URL format.
+Five routes with simple patterns don't warrant `react-router`. The History API gives `pushState` for navigation and `popstate` for back/forward. The drinks plan originally proposed React Router v7; it was decided (2026-12-13) to extend the existing routing instead and revisit as a separate refactor.
 
-### Why no state management library?
+### Why React Query?
 
-The app has a single data source (`socials` array) and infrequent mutations. React's built-in `useState` + full refetch on mutation is simpler than setting up Redux, Zustand, or React Query, and performs well with the current data volume.
+Several independent server resources (socials, catalog, per-social menus and orders, a player's orders) need caching, background refetching and optimistic updates with rollback. React Query provides these without a global store.
 
 ### Why plain CSS?
 
-No build-time CSS processing, no runtime CSS-in-JS overhead, and easy to reason about. The component count is small enough that CSS naming collisions are unlikely, and the BEM-style `.app-*`, `.card`, `.main-grid` classes provide a clear hierarchy.
+No build-time CSS processing or runtime CSS-in-JS. Colours go through design tokens so they stay consistent.
 
-### Why client-side types duplicated from server?
+### Why are client types duplicated from the server?
 
-Keeping types in both bundles avoids the complexity of a shared package or code generation step. The types are simple and unlikely to diverge significantly — when they do, a simple copy-paste sync is sufficient.
+It avoids a shared package or code generation. When a server type changes, update `client/src/types.ts` in the same change.
