@@ -1184,7 +1184,7 @@ paths:
   /drinks/socials:
     get:
       summary: Socials for the drinks pages
-      description: Identity, date and currency only, so the drinks-only login can pick a social without seeing attendees or amounts. Open to the admin and drinks logins.
+      description: Identity, date, currency and a drinks summary (counts only), so the drinks-only login can pick a social without seeing attendees or amounts. Open to the admin and drinks logins.
       tags: [Drinks]
       security:
         - bearerAuth: []
@@ -1197,12 +1197,22 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [id, name, date, currency]
+                  required: [id, name, date, currency, drinks]
                   properties:
                     id: { type: string, format: uuid }
                     name: { type: string }
                     date: { type: string, format: date }
                     currency: { type: string, pattern: '^[A-Z]{3}$' }
+                    drinks:
+                      type: object
+                      description: Counts only, no money. Live orders are tab, unpaid or paid (not cancelled or refunded).
+                      properties:
+                        menuItems: { type: integer, description: Live drinks and toppings on the menu }
+                        people: { type: integer, description: Attendees with a live order }
+                        peoplePaid: { type: integer, description: Of those, nothing left to pay }
+                        peopleToPay: { type: integer, description: Of those, an open (tab or unpaid) order }
+                        drinksOrdered: { type: integer, description: Sum of qty over live orders }
+                        drinksToMake: { type: integer, description: Not yet ticked off in the prep queue }
         '401':
           description: Authentication required
           content:

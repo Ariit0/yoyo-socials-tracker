@@ -72,6 +72,8 @@ Small composable pieces built from atoms.
 - `LoginForm` — Username/password form with `onLogin` callback
 - `AuthExpiredModal` — Session expired modal wrapping `LoginForm`
 - `ErrorBanner` — Dismissible error notification
+- `List` — Compound component for row lists: `<List>`, `<List.Header count first>` (group divider), `<List.Item onClick className>` (a clickable item is a `Button` variant `row` with a chevron, so its content must be spans, not `Box`). Organisms add their own row layout class (e.g. `DrinkSocialList`)
+- `TabBar` — Row of tab buttons; the active tab is the highlighted one
 
 ### Organisms (`components/organisms/`)
 

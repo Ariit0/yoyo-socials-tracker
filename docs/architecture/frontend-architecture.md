@@ -43,12 +43,12 @@ client/src/
 │   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
 ├── components/
 │   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Input, Modal, RadioSelect, Select, TextArea, Typography
-│   ├── molecules/            # AuthExpiredModal, DrinkForm, ErrorBanner, LoginForm, VersionFooter
+│   ├── molecules/            # AuthExpiredModal, DrinkForm, DrinksSectionTabs, ErrorBanner, List, LoginForm, TabBar, VersionFooter
 │   ├── organisms/            # AttendeeCostBreakdown, DrinkCatalogTable, DrinkOrderList, OwedSummary,
 │   │                         # PublicDrinkOrder, SocialDrinkMenu, SocialForm, SocialList
 │   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView, SocialDrinksView
 │   └── shared/               # ErrorBoundary
-└── pages/                    # DebtPage, DrinkCatalogPage, LoginPage, SelfRegisterPage, SocialDrinksPage
+└── pages/                    # DebtPage, DrinkCatalogPage, DrinkSocialsPage, LoginPage, SelfRegisterPage, SocialDrinksPage
 ```
 
 Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there is no top-level `components/index.ts`.
@@ -59,14 +59,15 @@ Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there 
 
 - **Signed out:** every path but `/register` renders `LoginPage`, so logging in keeps the page.
 - **Admin:** `OrganiserLayout` (header, nav, `useDashboard()`) passes the dashboard data to child routes through `<Outlet context>` (`useDashboardContext()`).
-- **Drinks-only login:** `DrinksLayout` has only the Drinks nav and the two drinks routes; any other path redirects to `/drinks`. It never calls `useDashboard()` (the server refuses `GET /socials` for this role): the drinks pages load their socials from `GET /drinks/socials` (`useDrinkSocials()`) for both roles.
+- **Drinks-only login:** `DrinksLayout` has only the Drinks nav and the drinks routes; any other path redirects to `/drinks`. It never calls `useDashboard()` (the server refuses `GET /socials` for this role): the drinks pages load their socials from `GET /drinks/socials` (`useDrinkSocials()`) for both roles.
 
 | Path | Route element | Auth | Renders |
 |---|---|---|---|
 | `/` | `DashboardRoute` | admin | `OwedSummary`, `SocialForm`, `SocialList` (each expanded social has a Drinks bar with "Manage drinks" under Pricing) |
 | `/debt` | `DebtRoute` | admin | `DebtPage` |
-| `/drinks` | `DrinkCatalogRoute` | admin, drinks | `DrinkCatalogPage` (links to each social's drinks, plus the catalog) |
-| `/drinks/:socialId` | `SocialDrinksRoute` | admin, drinks | `SocialDrinksPage` (Menu, Drink payments and Prep tabs; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
+| `/drinks` | `DrinkSocialsRoute` | admin, drinks | `DrinkSocialsPage`: Drinks → Socials, every social (upcoming, then past) with a drinks summary (menu size, drinks and people, paid / to pay, to make; no money) |
+| `/drinks/catalog` | `DrinkCatalogRoute` | admin, drinks | `DrinkCatalogPage`: Drinks → Catalog (the shared catalog; star = default drink) |
+| `/drinks/:socialId` | `SocialDrinksRoute` | admin, drinks | `SocialDrinksPage` (Drink payments, Prep and Menu tabs, opening on Drink payments; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
 | `/register/:socialId?` | `RegisterRoute` | — | `SelfRegisterPage` (registration + drink ordering) |
 | any other path | — | signed in | Redirects to `/` (admin) or `/drinks` (drinks-only login) |
 | any path but `/register`, signed out | — | — | `LoginPage` |
@@ -144,9 +145,10 @@ All paths are under `/badminton`. The Vite dev server proxies `/badminton/{auth,
 
 | Where | Components | What it does |
 |---|---|---|
-| `/drinks` | `DrinkCatalogPage` → `DrinkCatalogView` → `DrinkForm`, `DrinkCatalogTable` | Links to each social's drinks page (upcoming first). Global catalog, drinks and toppings listed separately: add (name, price, currency, drink/topping), edit inline, remove with Undo |
-| `/drinks/:socialId` → Menu | `SocialDrinksPage` → `SocialDrinksView` → `SocialDrinkMenu` | Drinks and toppings (add-ons) in separate sections. Add from catalog (same currency, not already on it), custom drinks, copy another social's menu |
-| `/drinks/:socialId` → Drink payments | `DrinkOrderList` | Tracked apart from the social cost, since drinks may be paid to someone else. Totals, orders grouped by attendee, bold names with a line between people, a paid/unpaid icon toggle like the attendee list (un-marking restores tab or pay in person), then a refund icon on paid orders (confirms) or an ✕ to cancel open ones (the order is then hidden, with an Undo toast), "Mark all paid" per attendee |
+| `/drinks` (Socials) | `DrinkSocialsPage` → `DrinkSocialsView` → `DrinksSectionTabs`, `DrinkSocialList` (on `List`) | Socials | Catalog tabs (`TabBar`). Each social, upcoming then past (`List.Header`), as a clickable row (`List.Item`), with a counts-only summary from `GET /drinks/socials` (menu size, drinks and people, paid / to pay, to make) |
+| `/drinks/catalog` (Catalog) | `DrinkCatalogPage` → `DrinkCatalogView` → `DrinksSectionTabs`, `DrinkForm`, `DrinkCatalogTable` | Global catalog, drinks and toppings listed separately: add (name, price, currency, drink/topping), edit inline, remove with Undo |
+| `/drinks/:socialId` → Drink payments | `SocialDrinksPage` → `SocialDrinksView` → `DrinkOrderList` | Tracked apart from the social cost, since drinks may be paid to someone else. Totals, orders grouped by attendee, bold names with a line between people, a paid/unpaid icon toggle like the attendee list (un-marking restores tab or pay in person), then a refund icon on paid orders (confirms) or an ✕ to cancel open ones (the order is then hidden, with an Undo toast), "Mark all paid" per attendee |
+| `/drinks/:socialId` → Menu | `SocialDrinkMenu` | Drinks and toppings (add-ons) in separate sections. Add from catalog (same currency, not already on it), custom drinks, copy another social's menu |
 | `/register/:socialId` | `SelfRegisterPage` → `AttendeeCostBreakdown` (via `costsSection`), `PublicDrinkOrder` (via `drinksSection`) | Two columns once there are costs or a menu: sign-up and attendees on the left; "Your costs" then drinks on the right (stacked first below 980px). "Your costs" (`AttendeeCostBreakdown`, `utils/costBreakdown.ts`: social cost, drinks, total, still owed, each with a plain paid/owed line) has a "Remind me to pay" link to the API's `payment-reminder.ics` (plus a Google Calendar link for everyone, which works where .ics files don't: Google Calendar on Android, chat apps' built-in browsers), with an alert at the start (10:00 AM 3 days after the session, never in the past; amounts owed but no private link in the event; shown while anything is unpaid, also for distributed socials with no drinks) and covers the visitor's group (amounts from the registration lookup; drinks only for distributed socials, hidden when there are none). Ordering, shown once the social has a menu: one drink plus topping checkboxes, for people in the visitor's group ("Ordering for"), tab or pay at the session, cancel open orders with an ✕ until the date passes (cancelled orders are hidden) |
 
 All money in the UI is integer minor units plus an ISO 4217 code (`utils/money.ts`): `formatMinor` displays it, `parseMajorToMinor` parses typed prices from strings (no float arithmetic) and `majorToMinor` converts number inputs (the create-social form). Format a social's amounts with `social.currency`; cross-social totals (dashboard, debt page) use `DEFAULT_CURRENCY`, as every social is AUD for now.

@@ -76,7 +76,7 @@ All paths are under `/badminton`. Admin routes use the shared `requireAuth` preH
 | `PATCH` | `/payments/:id` | Update a payment (toggle paid, change amount, rename) |
 | `DELETE` | `/payments/:id` | Delete a payment |
 | `PATCH` | `/attendances/:paymentId` | Toggle attendance |
-| `GET` | `/drinks/socials` | Socials for the drinks pages (id, name, date, currency only) |
+| `GET` | `/drinks/socials` | Socials for the drinks pages (id, name, date, currency and a counts-only drinks summary) |
 | `GET` `POST` | `/drinks/catalog` | Drink catalog |
 | `PATCH` | `/drinks/catalog/:id` | Edit / soft-delete a catalog drink |
 | `GET` `POST` | `/drinks/socials/:socialId/menu` | A social's drink menu |

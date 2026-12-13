@@ -83,7 +83,7 @@ All routes prefixed with `/badminton/`. Full spec: `docs/api/openapi.yaml`
 
 Auth: signed stateless bearer token carrying a role (24h, sliding via a refreshed `X-Auth-Token` response header). Roles: `admin` (everything, `requireAuth`) and an interim drinks-only login (`drinks`: organiser drinks routes only, `requireDrinksAccess`; 403 elsewhere). See `docs/architecture/security.md` → Roles. Public routes: `/socials/:id/public`, `/socials/:id/register`, `/socials/:id/registration`, `DELETE /socials/:socialId/payments/:paymentId` (self-unregister), `/drinks/public/*`. Public routes that act on a player need their return-link token in `X-Registration-Token`. Design: `docs/plan/registration-tokens.md`.
 
-Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`. UI: catalog at `/drinks`, a drinks page per social at `/drinks/:socialId` (menu, drink payments), player ordering and "Your costs" on the register page (`docs/architecture/frontend-architecture.md` → Drinks UI). Toppings are add-ons to a drink, never ordered alone.
+Drinks module (`/badminton/drinks`): catalog, per-social menus and orders. Design, statuses and currency rules: `docs/drinks-migration-plan.md`. UI: socials list with drink summaries at `/drinks`, catalog at `/drinks/catalog`, a drinks page per social at `/drinks/:socialId` (drink payments, prep, menu), player ordering and "Your costs" on the register page (`docs/architecture/frontend-architecture.md` → Drinks UI). Toppings are add-ons to a drink, never ordered alone.
 
 ### Storage Architecture
 
