@@ -3,6 +3,19 @@ import { DrinkOrderStatus } from '../types.js';
 /** Statuses a player may choose when placing an order (card tab, or pay in person). */
 export const INITIAL_ORDER_STATUSES: readonly DrinkOrderStatus[] = [DrinkOrderStatus.tab, DrinkOrderStatus.unpaid];
 
+/** Every valid order status. */
+export const ORDER_STATUSES: readonly DrinkOrderStatus[] = Object.values(DrinkOrderStatus);
+
+/** Type guard: true if `value` is a valid order status. */
+export function isOrderStatus(value: unknown): value is DrinkOrderStatus {
+  return ORDER_STATUSES.some((status) => status === value);
+}
+
+/** Type guard: true if `value` is a status a player may place an order with. */
+export function isInitialOrderStatus(value: unknown): value is DrinkOrderStatus {
+  return INITIAL_ORDER_STATUSES.some((status) => status === value);
+}
+
 /** Open orders: placed but not yet paid, refunded or cancelled. */
 const OPEN_STATUSES: readonly DrinkOrderStatus[] = [DrinkOrderStatus.tab, DrinkOrderStatus.unpaid];
 

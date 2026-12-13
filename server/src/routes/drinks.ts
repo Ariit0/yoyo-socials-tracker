@@ -12,7 +12,14 @@ import {
 } from '../store/index.js';
 import { CatalogDrink, DrinkKind, DrinkOrder, DrinkOrderStatus, Social, SocialDrink } from '../types.js';
 import { getTodayInTimezone } from '../utils/date.js';
-import { canOrganiserTransition, canPlayerCancel, INITIAL_ORDER_STATUSES } from '../utils/drinkOrderStatus.js';
+import {
+  canOrganiserTransition,
+  canPlayerCancel,
+  INITIAL_ORDER_STATUSES,
+  isInitialOrderStatus,
+  isOrderStatus,
+  ORDER_STATUSES,
+} from '../utils/drinkOrderStatus.js';
 import { requireAuth } from './auth.js';
 
 // ─── Request bodies ───
@@ -71,14 +78,13 @@ type SocialParams = { Params: { socialId: string } };
 
 const DRINK_KINDS: readonly DrinkKind[] = ['drink', 'topping'];
 const MAX_NOTE_LENGTH = 200;
-const ORDER_STATUSES = Object.values(DrinkOrderStatus) as readonly DrinkOrderStatus[];
 
 function isValidPrice(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 function isValidKind(value: unknown): value is DrinkKind {
-  return DRINK_KINDS.includes(value as DrinkKind);
+  return DRINK_KINDS.some((kind) => kind === value);
 }
 
 /** Returns an error message, or null if the update body is valid. */
@@ -120,9 +126,8 @@ async function socialExists(socialId: string): Promise<boolean> {
 
 export default async function drinksPlugin(f: FastifyInstance) {
   /** preHandler: 404 if :socialId is missing or soft-deleted. */
-  const requireSocial = async (request: FastifyRequest, reply: FastifyReply) => {
-    const { socialId } = request.params as SocialParams['Params'];
-    if (!(await socialExists(socialId))) {
+  const requireSocial = async (request: FastifyRequest<SocialParams>, reply: FastifyReply) => {
+    if (!(await socialExists(request.params.socialId))) {
       return reply.code(404).send({ error: 'Social not found' });
     }
   };
@@ -255,7 +260,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
     organiserSocial,
     async (request, reply) => {
       const { socialId } = request.params;
-      const { fromSocialId, replace = false } = request.body ?? ({} as CopyMenuBody);
+      const body: Partial<CopyMenuBody> = request.body ?? {};
+      const { fromSocialId, replace = false } = body;
 
       if (typeof fromSocialId !== 'string' || !fromSocialId) {
         return reply.code(400).send({ error: 'fromSocialId is required' });
@@ -310,8 +316,9 @@ export default async function drinksPlugin(f: FastifyInstance) {
     organiserSocial,
     async (request, reply) => {
       const { socialId, orderId } = request.params;
-      const { status } = request.body ?? ({} as UpdateOrderStatusBody);
-      if (!ORDER_STATUSES.includes(status)) {
+      const body: Partial<UpdateOrderStatusBody> = request.body ?? {};
+      const { status } = body;
+      if (!isOrderStatus(status)) {
         return reply.code(400).send({ error: `status must be one of: ${ORDER_STATUSES.join(', ')}` });
       }
 
@@ -350,7 +357,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
     '/public/:socialId/orders',
     { preHandler: requireSocial },
     async (request, reply) => {
-      const { attendeeId } = request.query ?? ({} as AttendeeOrdersQuery);
+      const query: Partial<AttendeeOrdersQuery> = request.query ?? {};
+      const { attendeeId } = query;
       if (typeof attendeeId !== 'string' || !attendeeId) {
         return reply.code(400).send({ error: 'attendeeId is required' });
       }
@@ -365,7 +373,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
    */
   f.post<SocialParams & { Body: PlaceOrderBody }>('/public/:socialId/orders', async (request, reply) => {
     const { socialId } = request.params;
-    const { attendeeId, drinkId, qty, status, note } = request.body ?? ({} as PlaceOrderBody);
+    const body: Partial<PlaceOrderBody> = request.body ?? {};
+    const { attendeeId, drinkId, qty, status, note } = body;
 
     if (typeof attendeeId !== 'string' || !attendeeId) {
       return reply.code(400).send({ error: 'attendeeId is required' });
@@ -376,7 +385,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
     if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1) {
       return reply.code(400).send({ error: 'qty must be a positive integer' });
     }
-    if (!INITIAL_ORDER_STATUSES.includes(status)) {
+    if (!isInitialOrderStatus(status)) {
       return reply.code(400).send({ error: `status must be one of: ${INITIAL_ORDER_STATUSES.join(', ')}` });
     }
     if (note !== undefined && (typeof note !== 'string' || note.length > MAX_NOTE_LENGTH)) {
@@ -427,7 +436,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
     '/public/:socialId/orders/:orderId',
     async (request, reply) => {
       const { socialId, orderId } = request.params;
-      const { attendeeId, status } = request.body ?? ({} as CancelOrderBody);
+      const body: Partial<CancelOrderBody> = request.body ?? {};
+      const { attendeeId, status } = body;
       if (status !== DrinkOrderStatus.cancelled) {
         return reply.code(400).send({ error: "status must be 'cancelled'" });
       }

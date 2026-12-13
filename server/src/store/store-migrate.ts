@@ -26,7 +26,7 @@ export function migrateTimestamps(socials: Social[], payments: Payment[]): void 
       payment.updatedUTC = payment.createdUTC;
     }
     // Rename legacy paidAt → paidUTC (never overwrites an existing paidUTC).
-    const legacy = payment as Payment & { paidAt?: string };
+    const legacy: Payment & { paidAt?: string } = payment;
     if (legacy.paidAt !== undefined) {
       if (!payment.paidUTC) payment.paidUTC = legacy.paidAt;
       delete legacy.paidAt;
