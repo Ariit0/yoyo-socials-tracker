@@ -17,6 +17,8 @@ interface SelfRegisterViewProps {
   /** Private link to manage this visitor's registrations; null when they have none. */
   returnLink: string | null;
   returnLinkCopied: boolean;
+  /** Slot for the drinks menu and ordering (rendered at the bottom of the card). */
+  drinksSection?: React.ReactNode;
   onNameChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onRemove: (paymentId: string, attendeeName: string) => void;
@@ -93,6 +95,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   isRegistrationClosed,
   returnLink,
   returnLinkCopied,
+  drinksSection,
   onNameChange,
   onSubmit,
   onRemove,
@@ -233,6 +236,8 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
             </ul>
           )}
         </div>
+
+        {drinksSection}
       </Box>
     </div>
   );

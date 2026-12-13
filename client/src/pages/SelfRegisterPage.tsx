@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial, getMyRegistration } from '../api';
 import { setError } from '../contexts/ErrorStore';
-import { PublicSocialInfo } from '../types';
+import { DrinkOrder, PublicSocialInfo } from '../types';
+import { usePublicDrinks } from '../hooks/useDrinks';
+import PublicDrinkOrder, { OrderingPerson, PublicOrderValues } from '../components/organisms/PublicDrinkOrder';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
 import Typography from '../components/atoms/Typography';
 import Box from '../components/atoms/Box';
@@ -37,6 +39,8 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [token, setToken] = useState<string | null>(null);
   const [myPaymentIds, setMyPaymentIds] = useState<string[]>([]);
   const [returnLinkCopied, setReturnLinkCopied] = useState(false);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const drinks = usePublicDrinks(socialId ?? '', token);
   // Read once per social: taking the token strips it from the URL, and StrictMode re-runs effects.
   const initialTokenRef = useRef<{ socialId: string | null; token: string | null; fromUrl: boolean } | null>(null);
 
@@ -221,6 +225,32 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
 
   const handleNameChange = (value: string) => setName(value);
 
+  useEffect(() => {
+    if (drinks.ordersQuery.isError) {
+      const err = drinks.ordersQuery.error;
+      setError(err instanceof Error ? err.message : 'Failed to load your drink orders');
+    }
+  }, [drinks.ordersQuery.isError, drinks.ordersQuery.error]);
+
+  const handleOrder = async (values: PublicOrderValues): Promise<boolean> => {
+    try {
+      await drinks.order.mutateAsync(values);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to place order');
+      return false;
+    }
+  };
+
+  const handleCancelOrder = (order: DrinkOrder) => {
+    if (!window.confirm(`Cancel ${order.qty} × drink for ${order.attendeeName}?`)) return;
+    setCancellingOrderId(order.id);
+    drinks.cancel.mutate(order.id, {
+      onError: (err) => setError(err instanceof Error ? err.message : 'Failed to cancel order'),
+      onSettled: () => setCancellingOrderId(null),
+    });
+  };
+
   // Handle the case where social is null (not found / no socialId)
   if (!socialId || !social) {
     return (
@@ -235,8 +265,30 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     );
   }
 
+  // The visitor's own registration group, in attendee-list order.
+  const myPeople: OrderingPerson[] = social.attendees
+    .filter((a) => myPaymentIds.includes(a.id))
+    .map((a) => ({ id: a.id, name: a.name, waitlisted: a.waitlistPosition != null }));
+
+  // Shown once the social has a menu (or the visitor already has orders).
+  const drinksSection =
+    drinks.menu.length > 0 || drinks.orders.length > 0 ? (
+      <PublicDrinkOrder
+        currency={social.currency}
+        menu={drinks.menu}
+        people={myPeople}
+        orders={drinks.orders}
+        closed={isRegistrationClosed}
+        placing={drinks.order.isPending}
+        cancellingId={cancellingOrderId}
+        onOrder={handleOrder}
+        onCancel={handleCancelOrder}
+      />
+    ) : null;
+
   return (
     <SelfRegisterView
+      drinksSection={drinksSection}
       social={social}
       loading={loading}
       name={name}

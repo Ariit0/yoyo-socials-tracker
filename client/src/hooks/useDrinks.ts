@@ -140,16 +140,20 @@ export function useSocialDrinkOrders(socialId: string) {
 
 // ─── Public: a player's view (menu + their group's orders) ───
 
-/** `token` is the player's return-link token; order queries are disabled without it. */
+/** `token` is the player's return-link token; order queries are disabled without it (and everything without a socialId). */
 export function usePublicDrinks(socialId: string, token: string | null) {
   const ordersKey = drinkKeys.myOrders(socialId, token);
   const list = useOptimisticList<DrinkOrder>(ordersKey);
 
-  const menuQuery = useQuery({ queryKey: drinkKeys.publicMenu(socialId), queryFn: () => getPublicMenu(socialId) });
+  const menuQuery = useQuery({
+    queryKey: drinkKeys.publicMenu(socialId),
+    queryFn: () => getPublicMenu(socialId),
+    enabled: Boolean(socialId),
+  });
   const ordersQuery = useQuery({
     queryKey: ordersKey,
     queryFn: () => (token ? listMyOrders(socialId, token) : Promise.resolve([])),
-    enabled: Boolean(token),
+    enabled: Boolean(socialId && token),
   });
 
   const order = useMutation({
