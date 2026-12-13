@@ -8,6 +8,7 @@ import DebtPage from './pages/DebtPage';
 import DrinkCatalogPage from './pages/DrinkCatalogPage';
 import SocialDrinksPage from './pages/SocialDrinksPage';
 import ErrorBanner from './components/molecules/ErrorBanner';
+import VersionFooter from './components/molecules/VersionFooter';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import LoginPage from './pages/LoginPage';
 import OwedSummary from './components/organisms/OwedSummary';
@@ -262,6 +263,7 @@ const Root: React.FC = () => (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <App />
+        <VersionFooter version={__APP_VERSION__} />
       </ToastProvider>
     </QueryClientProvider>
   </ErrorBoundary>

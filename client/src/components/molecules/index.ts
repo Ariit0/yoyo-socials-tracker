@@ -4,5 +4,7 @@ export { default as LoginForm } from './LoginForm';
 
 export { default as ErrorBanner } from './ErrorBanner';
 
+export { default as VersionFooter } from './VersionFooter';
+
 export { default as DrinkForm } from './DrinkForm';
 export type { DrinkFormValues } from './DrinkForm';

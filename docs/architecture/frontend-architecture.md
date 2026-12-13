@@ -43,7 +43,7 @@ client/src/
 │   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
 ├── components/
 │   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Input, Modal, RadioSelect, Select, TextArea, Typography
-│   ├── molecules/            # AuthExpiredModal, DrinkForm, ErrorBanner, LoginForm
+│   ├── molecules/            # AuthExpiredModal, DrinkForm, ErrorBanner, LoginForm, VersionFooter
 │   ├── organisms/            # AttendeeCostBreakdown, DrinkCatalogTable, DrinkOrderList, OwedSummary,
 │   │                         # PublicDrinkOrder, SocialDrinkMenu, SocialForm, SocialList
 │   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView, SocialDrinksView

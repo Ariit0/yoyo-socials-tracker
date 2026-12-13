@@ -107,6 +107,10 @@ Full details: `docs/architecture/storage.md`
 
 Avoid `value as T` and **never** use `as any` — use route generics, annotations, type guards or `unknown` + narrowing instead (`as const` is fine). Full rule: `docs/standards/BACKEND_STANDARDS.md` → "No Type Casts". Remove legacy casts when touching surrounding code.
 
+### App version
+
+The footer shows `v` + `client/package.json` `version` (injected as `__APP_VERSION__` in `vite.config.ts`). Bump it when releasing, so a deploy can be verified by looking at the footer.
+
 ### Node version
 
 Always use Node **v26.14.0** (`~/.nvm/versions/node/v26.14.0/bin/node`). Newer versions will fail type-checks.
