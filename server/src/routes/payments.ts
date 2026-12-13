@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import { readStore, updateStore, updatePayments } from '../store/index.js';
+import { readStore, updateAttendances, updatePayments } from '../store/index.js';
 import { requireAuth } from './auth.js';
 import { isValidMinorAmount, socialCurrency } from '../utils/currency.js';
 import {
@@ -124,6 +124,13 @@ export default async function paymentsPlugin(f: FastifyInstance) {
     });
 
     if (!updatedPayment) return reply.code(404).send({ error: 'Payment not found' });
+
+    // Cascade delete: remove the payment's attendance record (as self-unregister does).
+    await updateAttendances((attendances) => {
+      const idx = attendances.findIndex((a) => a.paymentId === request.params.id);
+      if (idx >= 0) attendances.splice(idx, 1);
+      return attendances;
+    });
 
     // Recalculate distributed costs for remaining attendees.
     const updatedStore = await readStore();
