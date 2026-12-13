@@ -226,7 +226,7 @@ components:
       enum: [tab, unpaid, paid, refunded, cancelled]
       description: |
         Orders are placed as `tab` (card, charged with court share later) or `unpaid` (pay in person).
-        Organiser transitions: tab/unpaid → paid or cancelled; paid → refunded; cancelled → unpaid.
+        Organiser transitions: tab/unpaid → paid or cancelled; paid → refunded, or back to tab/unpaid (un-mark paid); cancelled → unpaid.
         Players may cancel their own tab/unpaid orders until the social's date passes.
         Any other transition returns 409.
 
@@ -277,6 +277,7 @@ components:
         unitPriceMinor: { type: integer, minimum: 0, description: "The drink's price snapshot, excluding toppings. Order total = qty × (unitPriceMinor + Σ toppings)" }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
         status: { $ref: '#/components/schemas/DrinkOrderStatus' }
+        paidFrom: { type: string, enum: [tab, unpaid], description: Set while paid - the status it was paid from, so un-marking can restore it }
         note: { type: string, maxLength: 200 }
         createdUTC: { type: string, format: date-time }
         updatedUTC: { type: string, format: date-time }

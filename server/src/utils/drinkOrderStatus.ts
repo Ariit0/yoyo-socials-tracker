@@ -23,7 +23,7 @@ const OPEN_STATUSES: readonly DrinkOrderStatus[] = [DrinkOrderStatus.tab, DrinkO
 const ORGANISER_TRANSITIONS: Record<DrinkOrderStatus, readonly DrinkOrderStatus[]> = {
   tab: [DrinkOrderStatus.paid, DrinkOrderStatus.cancelled],
   unpaid: [DrinkOrderStatus.paid, DrinkOrderStatus.cancelled],
-  paid: [DrinkOrderStatus.refunded],
+  paid: [DrinkOrderStatus.refunded, DrinkOrderStatus.tab, DrinkOrderStatus.unpaid], // refund, or un-mark paid
   cancelled: [DrinkOrderStatus.unpaid], // undo a cancellation
   refunded: [],
 };
@@ -31,6 +31,11 @@ const ORGANISER_TRANSITIONS: Record<DrinkOrderStatus, readonly DrinkOrderStatus[
 /** True if the organiser may move an order from `from` to `to`. */
 export function canOrganiserTransition(from: DrinkOrderStatus, to: DrinkOrderStatus): boolean {
   return ORGANISER_TRANSITIONS[from].includes(to);
+}
+
+/** True for open statuses (tab / unpaid). */
+export function isOpenStatus(status: DrinkOrderStatus): boolean {
+  return OPEN_STATUSES.includes(status);
 }
 
 /** True if a player may cancel an order in this status (open orders only). */

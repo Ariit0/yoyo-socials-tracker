@@ -88,6 +88,7 @@ interface DrinkOrder {
   unitPriceMinor: number; // the drink's price snapshot, excluding toppings
   currency: string;       // snapshot of the drink's currency
   status: DrinkOrderStatus;
+  paidFrom?: DrinkOrderStatus; // 'tab' | 'unpaid' it was paid from, so un-marking restores it
   note?: string;          // trimmed, max 200 chars
   createdUTC: string;
   updatedUTC: string;
@@ -138,9 +139,11 @@ Implemented in `server/src/utils/drinkOrderStatus.ts` (pure functions).
 | From | Organiser may move to | Player may cancel? |
 |---|---|---|
 | `tab` / `unpaid` | `paid`, `cancelled` | Yes, before the cutoff |
-| `paid` | `refunded` | No |
+| `paid` | `refunded`, or back to `tab` / `unpaid` (un-mark paid) | No |
 | `cancelled` | `unpaid` (undo) | No |
 | `refunded` | — | No |
+
+Marking an open order paid records its old status in `paidFrom`; the UI un-marks back to it (or `unpaid` when missing) and the server then clears `paidFrom`.
 
 Anything else returns 409 (including setting the same status). A player cancelling someone else's order gets 404. Organisers can still settle orders after the social's date.
 

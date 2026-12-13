@@ -16,6 +16,7 @@ import { getTodayInTimezone } from '../utils/date.js';
 import {
   canOrganiserTransition,
   canPlayerCancel,
+  isOpenStatus,
   INITIAL_ORDER_STATUSES,
   isInitialOrderStatus,
   isOrderStatus,
@@ -354,6 +355,9 @@ export default async function drinksPlugin(f: FastifyInstance) {
         if (!canOrganiserTransition(order.status, status)) {
           return { kind: 'invalid' as const, from: order.status };
         }
+        // Remember the payment mode when marking paid, so un-marking can restore it.
+        if (status === DrinkOrderStatus.paid && isOpenStatus(order.status)) order.paidFrom = order.status;
+        if (order.status === DrinkOrderStatus.paid && isOpenStatus(status)) delete order.paidFrom;
         order.status = status;
         order.updatedUTC = new Date().toISOString();
         return { kind: 'ok' as const, order };

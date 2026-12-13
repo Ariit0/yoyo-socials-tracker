@@ -63,6 +63,8 @@ export interface DrinkOrder {
   unitPriceMinor: number; // the drink's price snapshot (minor units), excluding toppings
   currency: string; // ISO 4217 code — snapshot of the drink's currency
   status: DrinkOrderStatus;
+  /** The open status ('tab' | 'unpaid') an order had when marked paid, so un-marking restores it. */
+  paidFrom?: DrinkOrderStatus;
   note?: string; // e.g. "less sugar"
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
