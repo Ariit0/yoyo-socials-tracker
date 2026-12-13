@@ -23,6 +23,8 @@ interface SelfRegisterViewProps {
   drinksSection?: React.ReactNode;
   /** "Add to calendar" for the session; null when the social has no start/end time. */
   calendarLinks: CalendarLinks | null;
+  /** Shown under the calendar buttons, e.g. inside an app's built-in browser. */
+  calendarHint: string | null;
   /** Slot for the visitor's own cost breakdown (top of the right-hand column). */
   costsSection?: React.ReactNode;
   onNameChange: (value: string) => void;
@@ -104,6 +106,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   drinksSection,
   costsSection,
   calendarLinks,
+  calendarHint,
   onNameChange,
   onSubmit,
   onRemove,
@@ -136,6 +139,11 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
                 {formatSocialDateTime(social.date, social.startTime, social.endTime)}
                 {calendarLinks && <AddToCalendarButtons links={calendarLinks} />}
               </div>
+              {calendarLinks && calendarHint && (
+                <Typography variant="p" spacing="none" style={{ marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
+                  {calendarHint}
+                </Typography>
+              )}
               <div style={{ marginTop: '0.25rem', color: 'var(--color-text-secondary)' }}>
                 {social.attendees.length} registered
               </div>
@@ -264,7 +272,7 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
 const AddToCalendarButtons: React.FC<{ links: CalendarLinks }> = ({ links }) => (
   <>
     <CalendarLink href={links.icsUrl} newTab={false} label="Add to Calendar" compact />
-    {links.googleUrl && <CalendarLink href={links.googleUrl} label="Google Calendar" icon="event" compact />}
+    <CalendarLink href={links.googleUrl} label="Google Calendar" icon="event" compact />
   </>
 );
 

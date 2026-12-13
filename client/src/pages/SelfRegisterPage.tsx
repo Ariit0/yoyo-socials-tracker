@@ -11,7 +11,7 @@ import { setError } from '../contexts/ErrorStore';
 import { DrinkOrder, MyRegistration, Payment, PublicSocialInfo } from '../types';
 import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
 import { buildBreakdown, includesSocialCost } from '../utils/costBreakdown';
-import { CalendarLinks, googleCalendarUrl, isAndroid, PAYMENT_REMINDER } from '../utils/calendar';
+import { CalendarLinks, googleCalendarUrl, IN_APP_BROWSER_HINT, isInAppBrowser, PAYMENT_REMINDER } from '../utils/calendar';
 import { buildPaymentReminder } from '../utils/paymentReminder';
 import CalendarLink from '../components/atoms/CalendarLink';
 import { usePublicDrinks } from '../hooks/useDrinks';
@@ -325,28 +325,25 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     totals: breakdown.totals,
     showSocialCost,
   });
-  const android = isAndroid();
   const reminderLinks: CalendarLinks | null = reminder
     ? {
         // Total still owed is only known once the social cost is final.
         icsUrl: paymentReminderIcsUrl(social.id, showSocialCost ? breakdown.totals.owedMinor : undefined),
-        googleUrl: android ? googleCalendarUrl(reminder) : undefined,
+        googleUrl: googleCalendarUrl(reminder),
       }
     : null;
   const sessionLinks: CalendarLinks | null =
     social.startTime && social.endTime
       ? {
           icsUrl: socialEventIcsUrl(social.id),
-          googleUrl: android
-            ? googleCalendarUrl({
-                title: social.name,
-                date: social.date,
-                startTime: social.startTime,
-                endTime: social.endTime,
-                timezone: social.timezone,
-                details: social.note,
-              })
-            : undefined,
+          googleUrl: googleCalendarUrl({
+            title: social.name,
+            date: social.date,
+            startTime: social.startTime,
+            endTime: social.endTime,
+            timezone: social.timezone,
+            details: social.note,
+          }),
         }
       : null;
 
@@ -369,15 +366,13 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
                 compact
                 title={`Adds a calendar reminder for ${PAYMENT_REMINDER.label}`}
               />
-              {reminderLinks.googleUrl && (
-                <CalendarLink
-                  href={reminderLinks.googleUrl}
-                  label="Google Calendar"
-                  icon="event"
-                  compact
-                  title={`Adds a Google Calendar reminder for ${PAYMENT_REMINDER.label}`}
-                />
-              )}
+              <CalendarLink
+                href={reminderLinks.googleUrl}
+                label="Google Calendar"
+                icon="event"
+                compact
+                title={`Adds a Google Calendar reminder for ${PAYMENT_REMINDER.label}`}
+              />
             </Box>
           )}
         </Box>
@@ -418,6 +413,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       drinksSection={drinksSection}
       costsSection={costsSection}
       calendarLinks={sessionLinks}
+      calendarHint={isInAppBrowser() ? IN_APP_BROWSER_HINT : null}
       social={social}
       loading={loading}
       name={name}
