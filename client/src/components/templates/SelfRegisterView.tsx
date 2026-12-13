@@ -14,10 +14,36 @@ interface SelfRegisterViewProps {
   removingId: string | null;
   myPaymentIds: string[];
   isRegistrationClosed: boolean;
+  /** Private link to manage this visitor's registrations; null when they have none. */
+  returnLink: string | null;
+  returnLinkCopied: boolean;
   onNameChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onRemove: (paymentId: string, attendeeName: string) => void;
+  onCopyReturnLink: () => void;
 }
+
+const ReturnLinkPanel: React.FC<{ link: string; copied: boolean; onCopy: () => void }> = ({
+  link,
+  copied,
+  onCopy,
+}) => (
+  <Box variant="note">
+    <Typography variant="h4" spacing="xs" style={{ fontSize: '0.95rem' }}>
+      Your private link
+    </Typography>
+    <Typography spacing="sm" style={{ fontSize: '0.875rem' }}>
+      Save this link to come back and manage your registration — add or remove people, or order
+      drinks. <strong>Don't share it:</strong> anyone with it can change your registration.
+    </Typography>
+    <Typography spacing="sm" style={{ fontSize: '0.8rem', wordBreak: 'break-all', fontFamily: 'monospace' }}>
+      {link}
+    </Typography>
+    <Button variant="secondary" size="sm" type="button" onClick={onCopy}>
+      {copied ? 'Copied!' : 'Copy private link'}
+    </Button>
+  </Box>
+);
 
 function getRegisteredCount(attendees: PublicSocialInfo['attendees']): number {
   return attendees.filter((a) => a.waitlistPosition == null).length;
@@ -65,10 +91,14 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   removingId,
   myPaymentIds,
   isRegistrationClosed,
+  returnLink,
+  returnLinkCopied,
   onNameChange,
   onSubmit,
   onRemove,
+  onCopyReturnLink,
 }) => {
+  const hasRegistration = myPaymentIds.length > 0;
   const registeredCount = getRegisteredCount(social.attendees);
   const waitlistCount = getWaitlistCount(social.attendees);
   const hasLimit = typeof social.headcountLimit === 'number' && social.headcountLimit > 0;
@@ -120,6 +150,10 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
 
         {registeredMessage && <div className="success-banner">{registeredMessage}</div>}
 
+        {returnLink && (
+          <ReturnLinkPanel link={returnLink} copied={returnLinkCopied} onCopy={onCopyReturnLink} />
+        )}
+
         {isRegistrationClosed ? (
           <div className="error-banner" style={{ marginBottom: '1rem', textAlign: 'center' }}>
             Registration is closed for this session. The event date ({social.date}) has already passed.
@@ -127,12 +161,12 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
         ) : (
           <form onSubmit={onSubmit}>
             <div className="form-field" style={{ marginBottom: '0.75rem' }}>
-              <label htmlFor="self-register-name">Your Name</label>
+              <label htmlFor="self-register-name">{hasRegistration ? 'Add another person' : 'Your Name'}</label>
               <div className="attendee-input-row">
                 <input
                   id="self-register-name"
                   type="text"
-                  placeholder="Enter your name"
+                  placeholder={hasRegistration ? 'Their name' : 'Enter your name'}
                   value={name}
                   onChange={(e) => onNameChange(e.target.value)}
                   required

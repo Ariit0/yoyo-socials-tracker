@@ -158,3 +158,24 @@ export interface PublicSocialInfo {
   participants: number;
   attendees: Array<{ id: string; name: string; paid: boolean; waitlistPosition?: number | null }>;
 }
+
+/** POST /socials/:id/register response. `registrationToken` is present only when a new group was created. */
+export interface SelfRegisterResponse {
+  payment: Payment; // first created payment
+  payments: Payment[]; // every payment created by this request
+  registrationToken?: string; // return-link token — shown once, never retrievable again
+  social: PublicSocialInfo;
+}
+
+/** One member of a return-link registration group (GET /socials/:id/registration). */
+export interface MyRegistration {
+  id: string; // Payment.id
+  name: string;
+  waitlistPosition: number | null;
+}
+
+/** POST /socials/:socialId/payments/:paymentId/return-link response (organiser only). */
+export interface ReturnLinkResponse {
+  registrationToken: string;
+  path: string; // `/register/{socialId}#t={token}` — prefix with the frontend origin
+}

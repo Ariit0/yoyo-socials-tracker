@@ -1,7 +1,10 @@
 import {
   CreateSocialInput,
+  MyRegistration,
   Payment,
   PublicSocialInfo,
+  ReturnLinkResponse,
+  SelfRegisterResponse,
   SocialSummary,
   UpdateSocialInput,
 } from './types';
@@ -136,14 +139,41 @@ export function addPayments(
   );
 }
 
+/** Header carrying a player's return-link token on public routes. */
+const REGISTRATION_TOKEN_HEADER = 'X-Registration-Token';
+
+function registrationHeaders(token: string | null | undefined): Record<string, string> {
+  return token ? { [REGISTRATION_TOKEN_HEADER]: token } : {};
+}
+
+/**
+ * Register a name. Without a token the server starts a new registration group and returns
+ * its token once; with a token the name joins that group (e.g. a +1).
+ */
 export function selfRegisterForSocial(
   socialId: string,
-  name: string
-): Promise<{ payment: Payment; social: PublicSocialInfo }> {
-  return fetchJson<{ payment: Payment; social: PublicSocialInfo }>(
-    `/badminton/socials/${socialId}/register`,
-    { method: 'POST', body: JSON.stringify({ name }) }
-  );
+  name: string,
+  token?: string | null
+): Promise<SelfRegisterResponse> {
+  return fetchJson<SelfRegisterResponse>(`/badminton/socials/${socialId}/register`, {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+    headers: registrationHeaders(token),
+  });
+}
+
+/** The registrations a return-link token manages. Rejects (403) if the token is invalid. */
+export function getMyRegistration(socialId: string, token: string): Promise<{ payments: MyRegistration[] }> {
+  return fetchJson<{ payments: MyRegistration[] }>(`/badminton/socials/${socialId}/registration`, {
+    headers: registrationHeaders(token),
+  });
+}
+
+/** Organiser: issue (or rotate) the return link for an attendee's registration group. */
+export function issueReturnLink(socialId: string, paymentId: string): Promise<ReturnLinkResponse> {
+  return fetchJson<ReturnLinkResponse>(`/badminton/socials/${socialId}/payments/${paymentId}/return-link`, {
+    method: 'POST',
+  });
 }
 
 export function updatePayment(
@@ -157,13 +187,15 @@ export function deletePayment(paymentId: string): Promise<{ deleted: boolean; so
   return fetchJson<{ deleted: boolean; social: SocialSummary }>(`/badminton/payments/${paymentId}`, { method: 'DELETE' });
 }
 
+/** Self-unregister. Requires the return-link token of the group the payment belongs to. */
 export function deletePaymentFromSocial(
   socialId: string,
-  paymentId: string
+  paymentId: string,
+  token: string
 ): Promise<{ deleted: boolean; social: PublicSocialInfo }> {
   return fetchJson<{ deleted: boolean; social: PublicSocialInfo }>(
     `/badminton/socials/${socialId}/payments/${paymentId}`,
-    { method: 'DELETE' }
+    { method: 'DELETE', headers: registrationHeaders(token) }
   );
 }
 

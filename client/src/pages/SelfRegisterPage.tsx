@@ -1,30 +1,29 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial } from '../api';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial, getMyRegistration } from '../api';
 import { setError } from '../contexts/ErrorStore';
 import { PublicSocialInfo } from '../types';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
 import Typography from '../components/atoms/Typography';
 import Box from '../components/atoms/Box';
+import { buildReturnLink, loadStoredToken, readTokenFromHash, storeToken } from '../utils/returnLink';
 
 interface SelfRegisterPageProps {
   socialId: string | null;
 }
 
-const STORAGE_KEY_PREFIX = 'selfRegister_paymentIds_';
-
-function getStorageKey(socialId: string): string {
-  return `${STORAGE_KEY_PREFIX}${socialId}`;
-}
-
-function loadStoredPaymentIds(socialId: string): string[] {
-  try {
-    const raw = localStorage.getItem(getStorageKey(socialId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+/**
+ * The token from the return link (`#t=…`), else the one remembered on this device.
+ * A token in the URL is moved into storage and removed from the address bar, so copying
+ * the address bar always yields the public signup link.
+ */
+function takeInitialToken(socialId: string | null): { token: string | null; fromUrl: boolean } {
+  if (!socialId) return { token: null, fromUrl: false };
+  const fromHash = readTokenFromHash(window.location.hash);
+  if (fromHash) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    return { token: fromHash, fromUrl: true };
   }
+  return { token: loadStoredToken(socialId), fromUrl: false };
 }
 
 const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
@@ -35,13 +34,11 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   const [registeredMessage, setRegisteredMessage] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [myPaymentIds, setMyPaymentIds] = useState<string[]>(() =>
-    socialId ? loadStoredPaymentIds(socialId) : []
-  );
-
-  const notify = (message: string) => {
-    setError(message);
-  };
+  const [token, setToken] = useState<string | null>(null);
+  const [myPaymentIds, setMyPaymentIds] = useState<string[]>([]);
+  const [returnLinkCopied, setReturnLinkCopied] = useState(false);
+  // Read once per social: taking the token strips it from the URL, and StrictMode re-runs effects.
+  const initialTokenRef = useRef<{ socialId: string | null; token: string | null; fromUrl: boolean } | null>(null);
 
   const isRegistrationClosed = social
     ? (() => {
@@ -50,6 +47,17 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
         return social.date < today;
       })()
     : false;
+
+  const returnLink = socialId && token ? buildReturnLink(window.location.origin, socialId, token) : null;
+
+  /** Remember (or forget) the token for this social, in state and on this device. */
+  const saveToken = useCallback(
+    (next: string | null) => {
+      setToken(next);
+      if (socialId) storeToken(socialId, next);
+    },
+    [socialId]
+  );
 
   const loadSocial = useCallback(async () => {
     if (!socialId) {
@@ -74,13 +82,35 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     void loadSocial();
   }, [loadSocial]);
 
+  // Resolve which registrations this visitor manages, from their return link or this device.
   useEffect(() => {
-    if (socialId) {
-      setMyPaymentIds(loadStoredPaymentIds(socialId));
-    } else {
-      setMyPaymentIds([]);
+    setMyPaymentIds([]);
+    setToken(null);
+    if (initialTokenRef.current?.socialId !== socialId) {
+      initialTokenRef.current = { socialId, ...takeInitialToken(socialId) };
     }
-  }, [socialId]);
+    const initial = initialTokenRef.current;
+    if (!socialId || !initial.token) return;
+
+    let cancelled = false;
+    getMyRegistration(socialId, initial.token)
+      .then((result) => {
+        if (cancelled) return;
+        saveToken(initial.token);
+        setMyPaymentIds(result.payments.map((p) => p.id));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Rotated by the organiser, or every registration in the group was removed.
+        saveToken(null);
+        if (initial.fromUrl) {
+          setError('This return link is no longer valid. Ask the organiser for a new one.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [socialId, saveToken]);
 
   const findUniqueName = useCallback(
     (baseName: string, attendees: { name: string }[]): string => {
@@ -114,14 +144,13 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       attempt: number,
     ): Promise<void> => {
       try {
-        const result = await selfRegisterForSocial(socialId, regName);
+        // With a token the new name joins this visitor's group (+1); without, a group is created.
+        const result = await selfRegisterForSocial(socialId, regName, token);
         setSocial(result.social);
         setName('');
         setRegisteredMessage(`You're registered, ${result.payment.participantName}!`);
-
-        const newIds = [...myPaymentIds, result.payment.id];
-        setMyPaymentIds(newIds);
-        localStorage.setItem(getStorageKey(socialId), JSON.stringify(newIds));
+        if (result.registrationToken) saveToken(result.registrationToken);
+        setMyPaymentIds((ids) => [...ids, ...result.payments.map((p) => p.id)]);
 
         if (regName !== trimmed) {
           setError(`"${trimmed}" was already registered — added as "${regName}"`);
@@ -135,6 +164,13 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
         } else {
           if (message.toLowerCase().includes('not found')) {
             setSocial(null);
+          }
+          if (message === 'Invalid registration token') {
+            // The stored link was rotated; forget it so the next attempt starts a new group.
+            saveToken(null);
+            setMyPaymentIds([]);
+            setError('Your return link is no longer valid. Please register again.');
+            return;
           }
           setError(err instanceof Error ? err.message : 'Registration failed');
         }
@@ -152,23 +188,34 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   };
 
   const handleRemove = async (paymentId: string, attendeeName: string) => {
-    if (!socialId) return;
+    if (!socialId || !token) return;
     if (!window.confirm(`Remove "${attendeeName}" from this social?`)) return;
 
     setRemovingId(paymentId);
     setError(null);
     try {
-      const result = await deletePaymentFromSocial(socialId, paymentId);
+      const result = await deletePaymentFromSocial(socialId, paymentId, token);
       setSocial(result.social);
-
-      const newIds = myPaymentIds.filter((id) => id !== paymentId);
-      setMyPaymentIds(newIds);
-      localStorage.setItem(getStorageKey(socialId), JSON.stringify(newIds));
+      const remaining = myPaymentIds.filter((id) => id !== paymentId);
+      setMyPaymentIds(remaining);
+      // The token only lives on the group's payments: once all are gone it is worthless.
+      if (remaining.length === 0) saveToken(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to remove entry';
       setError(message);
     } finally {
       setRemovingId(null);
+    }
+  };
+
+  const handleCopyReturnLink = async () => {
+    if (!returnLink) return;
+    try {
+      await navigator.clipboard.writeText(returnLink);
+      setReturnLinkCopied(true);
+      setTimeout(() => setReturnLinkCopied(false), 2000);
+    } catch {
+      setError(`Copy failed — save this link: ${returnLink}`);
     }
   };
 
@@ -198,9 +245,12 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       removingId={removingId}
       myPaymentIds={myPaymentIds}
       isRegistrationClosed={isRegistrationClosed}
+      returnLink={myPaymentIds.length > 0 ? returnLink : null}
+      returnLinkCopied={returnLinkCopied}
       onNameChange={handleNameChange}
       onSubmit={handleSubmit}
       onRemove={handleRemove}
+      onCopyReturnLink={handleCopyReturnLink}
     />
   );
 };
