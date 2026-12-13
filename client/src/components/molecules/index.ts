@@ -3,3 +3,6 @@ export { default as AuthExpiredModal } from './AuthExpiredModal';
 export { default as LoginForm } from './LoginForm';
 
 export { default as ErrorBanner } from './ErrorBanner';
+
+export { default as DrinkForm } from './DrinkForm';
+export type { DrinkFormValues } from './DrinkForm';
