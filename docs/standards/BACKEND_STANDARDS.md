@@ -71,8 +71,8 @@ const social: Social = {
   id: uuidv4(),
   name: 'Morning Badminton',
   date: '2026-12-08',
-  courtCostPerHour: 40,
-  tubesCostPerSession: 15,
+  courtCostPerHourMinor: 4000,
+  tubesCostPerSessionMinor: 1500,
   tubesUsed: 2,
   durationHours: 2,
   pricingMode: 'distributed',
@@ -84,8 +84,8 @@ const social: Social = {
 const updated: Social = {
   ...existing,
   name: data.name,
-  courtCostPerHour: data.courtCostPerHour ?? existing.courtCostPerHour,
-  // pricingMode, fixedPrice, etc. — preserved from existing
+  courtCostPerHourMinor: data.courtCostPerHourMinor ?? existing.courtCostPerHourMinor,
+  // pricingMode, fixedPriceMinor, etc. — preserved from existing
   updatedUTC: new Date().toISOString(), // only this changes
 };
 ```

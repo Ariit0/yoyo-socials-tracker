@@ -124,8 +124,8 @@ Design, statuses and currency rules: [`docs/drinks-migration-plan.md`](../drinks
 
 The `GET /socials` endpoint returns `SocialSummary` objects, not raw `Social` records. Each summary is built by `buildSocialSummary()` which:
 
-- Computes court cost (`courtCostPerHour × durationHours`)
-- Computes tube cost (`tubesCostPerSession × tubesUsed`)
+- Computes court cost (`courtCostPerHourMinor × durationHours`)
+- Computes tube cost (`tubesCostPerSessionMinor × tubesUsed`)
 - Computes total cost and per-person charge based on pricing mode
 - Aggregates payments to calculate collected/outstanding amounts
 - For fixed pricing, estimates projected revenue and potential profit
@@ -138,12 +138,11 @@ A pure-function module with no side effects. Key functions:
 
 | Function | Purpose |
 |---|---|
-| `roundCurrency(value)` | Rounds to 2 decimal places using `Number.EPSILON` to avoid floating-point drift. |
 | `resolvePricingMode(social)` | Determines whether to use `'distributed'` or `'fixed'` pricing, with fallback logic for legacy records. |
-| `calculateCourtCost(social)` | `courtCostPerHour × durationHours`, rounded. |
-| `calculateTubesCost(social)` | `tubesCostPerSession × tubesUsed`, rounded. |
+| `calculateCourtCost(social)` | `courtCostPerHourMinor × durationHours`, rounded to a minor unit. All money is integer minor units. |
+| `calculateTubesCost(social)` | `tubesCostPerSessionMinor × tubesUsed`, rounded to a minor unit. |
 | `calculateTotalCost(social)` | Sum of court + tube costs. |
-| `calculateChargePerPerson(social)` | For distributed mode: total cost ÷ count of unique participants. |
+| `calculateChargePerPerson(social)` | Fixed: `fixedPriceMinor`. Distributed: total cost ÷ active participants, each share rounded to the nearest minor unit. |
 | `buildSocialSummary(social, payments)` | Assembles a full `SocialSummary` with all computed fields. |
 | `syncUnpaidDistributedPayments(social, payments)` | When pricing mode changes from fixed to distributed, adjusts unpaid payment amounts to match the new per-person charge. |
 

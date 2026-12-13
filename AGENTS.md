@@ -265,4 +265,4 @@ Key points:
 - No rate limiting on login endpoint
 - CORS allows all origins (`origin: true`) — restrict in production
 - `registrationTokenHash` is server-only: a `preSerialization` hook strips it from every response — never add it to client types
-- Money: drinks use integer minor units + ISO 4217 `currency`; court/payment money is still float AUD (migration is a tracked follow-up)
+- Money: integer minor units (`…Minor` fields) + the social's ISO 4217 `currency` everywhere; UI is AUD-only for now (no currency picker). Money fields in requests must be non-negative integers (400 otherwise)
