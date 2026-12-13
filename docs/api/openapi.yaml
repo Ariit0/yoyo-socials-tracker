@@ -282,6 +282,7 @@ components:
         currency: { type: string, pattern: '^[A-Z]{3}$' }
         status: { $ref: '#/components/schemas/DrinkOrderStatus' }
         paidFrom: { type: string, enum: [tab, unpaid], description: Set while paid - the status it was paid from, so un-marking can restore it }
+        preparedUTC: { type: string, format: date-time, nullable: true, description: When the organiser ticked the drink off as made; null or missing = still to make }
         note: { type: string, maxLength: 200 }
         createdUTC: { type: string, format: date-time }
         updatedUTC: { type: string, format: date-time }
@@ -1455,6 +1456,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /drinks/socials/{socialId}/orders/{orderId}/prepared:
+    patch:
+      summary: Tick a drink off as made (prep queue), or untick it
+      description: Separate from payment status. Ticking an already-made drink keeps its original preparedUTC.
+      tags: [Drinks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: socialId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prepared]
+              properties:
+                prepared: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrinkOrder'
+        '400':
+          description: prepared is not a boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Social or order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Order is cancelled or refunded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   # ── Drinks: public ────────────────────────────────────────────
 
   /drinks/public/{socialId}/menu:
@@ -1612,7 +1672,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Order is not tab or unpaid
+          description: Order is not tab or unpaid, or the drink has already been made
           content:
             application/json:
               schema:
