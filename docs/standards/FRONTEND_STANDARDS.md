@@ -326,6 +326,7 @@ export default MyComponent;
 - Use `React.ReactNode` for slot content
 - Use `React.FormEvent` for form event handlers
 - Use `React.ChangeEvent<HTMLInputElement>` for input handlers when needed
+- **Avoid type casts (`value as T`); never use `as any`.** Use annotations, type guards, `unknown` + narrowing, or `satisfies` instead. `as const` is allowed. See [BACKEND_STANDARDS.md → No Type Casts](BACKEND_STANDARDS.md#no-type-casts) for the full rule and alternatives.
 
 ### Imports
 

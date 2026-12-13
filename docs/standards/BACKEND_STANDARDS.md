@@ -106,6 +106,24 @@ Types are defined once in `server/src/types.ts` and duplicated on the client.
 - All fields should be documented with inline comments.
 - Optional fields use `?` — never `| undefined` unless the field is a discriminated union member.
 
+### No Type Casts
+
+**Avoid type assertions (`value as T`). Never use `as any`.**
+
+A cast tells the compiler to stop checking, so it hides exactly the bugs types are meant to catch (e.g. a request body that is `undefined` at runtime). Prefer, in order:
+
+| Instead of | Use |
+|------------|-----|
+| `request.body as Body`, `({} as Body)` | Fastify route generics (`f.post<{ Body: Body }>(…)`) and an annotation: `const body: Partial<Body> = request.body ?? {};` |
+| `preHandler: requireAuth as any` | Declare the route generic explicitly so Fastify doesn't infer it from the preHandler |
+| `list.includes(value as T)` | A type guard: `function isT(v: unknown): v is T { return list.some((x) => x === v); }` |
+| `JSON.parse(raw) as T` / `err as X` | `unknown` plus narrowing (`typeof`, `in`, `instanceof`, or a guard) |
+| `obj as T` to pick a shape | An annotation (`const x: T = obj`) or `satisfies T` |
+
+- `as const` is allowed — it's a const assertion, not a cast.
+- If a cast is truly unavoidable (e.g. an untyped third-party API), keep it in one small helper with a comment explaining why.
+- Existing casts are legacy: remove them when touching the surrounding code.
+
 ---
 
 ## Route Patterns

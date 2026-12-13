@@ -100,6 +100,10 @@ Full details: `docs/architecture/storage.md`
 
 **Always ask the user before running any deployment command.** This includes `deploy.sh`, `terraform apply`, `terraform plan` (when it would trigger an apply), or any command that pushes changes to AWS. The user must explicitly say "deploy" or "go ahead" before any infrastructure or code changes reach production or staging.
 
+### No type casts
+
+Avoid `value as T` and **never** use `as any` — use route generics, annotations, type guards or `unknown` + narrowing instead (`as const` is fine). Full rule: `docs/standards/BACKEND_STANDARDS.md` → "No Type Casts". Remove legacy casts when touching surrounding code.
+
 ### Node version
 
 Always use Node **v26.14.0** (`~/.nvm/versions/node/v26.14.0/bin/node`). Newer versions will fail type-checks.
