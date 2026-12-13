@@ -110,13 +110,16 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       initialTokenRef.current = { socialId, ...takeInitialToken(socialId) };
     }
     const initial = initialTokenRef.current;
-    if (!socialId || !token) return;
+    // Use the ref's token (from the URL or this device), not `token` state: that was just reset
+    // above and is still null in this render, so reading it would skip restoring the registration.
+    const initialToken = initial.token;
+    if (!socialId || !initialToken) return;
 
     let cancelled = false;
-    getMyRegistration(socialId, token)
+    getMyRegistration(socialId, initialToken)
       .then((result) => {
         if (cancelled) return;
-        saveToken(token);
+        saveToken(initialToken);
         setMine(result.payments);
       })
       .catch(() => {
