@@ -10,3 +10,6 @@ export { default as SocialDrinkMenu } from './SocialDrinkMenu';
 export type { MenuSourceSocial } from './SocialDrinkMenu';
 
 export { default as DrinkOrderList } from './DrinkOrderList';
+
+export { default as PublicDrinkOrder } from './PublicDrinkOrder';
+export type { OrderingPerson, PublicOrderValues } from './PublicDrinkOrder';
