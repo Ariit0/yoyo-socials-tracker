@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import SocialDrinkMenu, { MenuSourceSocial } from '../components/organisms/SocialDrinkMenu';
 import DrinkOrderList from '../components/organisms/DrinkOrderList';
+import DrinkPrepList from '../components/organisms/DrinkPrepList';
 import SocialDrinksView, { SocialDrinksTab } from '../components/templates/SocialDrinksView';
 import Box from '../components/atoms/Box';
 import Typography from '../components/atoms/Typography';
@@ -47,7 +48,8 @@ const SocialDrinks: React.FC<{
   const currency = social.currency ?? DEFAULT_CURRENCY;
   const { query, menu, add, update, copyFrom } = useSocialDrinkMenu(social.id);
   const catalog = useDrinkCatalog();
-  const orders = useSocialDrinkOrders(social.id);
+  // The prep queue refreshes faster so new orders reach the drink maker quickly.
+  const orders = useSocialDrinkOrders(social.id, tab === 'prep' ? 10_000 : 30_000);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,9 +70,24 @@ const SocialDrinks: React.FC<{
       return;
     }
     setUpdatingOrderId(order.id);
+    const previous = order.status;
     orders.setStatus.mutate(
       { orderId: order.id, status },
       {
+        // Cancelled orders drop out of the list, so the toast is the way back.
+        onSuccess: () => {
+          if (status !== DrinkOrderStatus.cancelled) return;
+          addToast({
+            message: `Cancelled ${order.attendeeName}'s order`,
+            undoLabel: 'Undo',
+            variant: 'info',
+            onUndo: () =>
+              orders.setStatus.mutate(
+                { orderId: order.id, status: previous },
+                { onError: (err) => setError(errorMessage(err, 'Failed to restore the order')) }
+              ),
+          });
+        },
         onError: (err) =>
           setError(errorMessage(err, `Failed to mark the order ${ORDER_STATUS_LABEL[status].toLowerCase()}`)),
         onSettled: () => setUpdatingOrderId(null),
@@ -128,6 +145,17 @@ const SocialDrinks: React.FC<{
               ),
           }),
         onError: (err) => setError(errorMessage(err, 'Failed to remove drink')),
+      }
+    );
+  };
+
+  const handleSetPrepared = (order: DrinkOrder, prepared: boolean) => {
+    setUpdatingOrderId(order.id);
+    orders.setPrepared.mutate(
+      { orderId: order.id, prepared },
+      {
+        onError: (err) => setError(errorMessage(err, prepared ? 'Failed to mark the drink made' : 'Failed to update the drink')),
+        onSettled: () => setUpdatingOrderId(null),
       }
     );
   };
@@ -205,6 +233,15 @@ const SocialDrinks: React.FC<{
           updatingId={updatingOrderId}
           onSetStatus={handleSetStatus}
           onMarkAllPaid={(name, open) => void handleMarkAllPaid(name, open)}
+        />
+      }
+      prepSection={
+        <DrinkPrepList
+          orders={orders.orders}
+          drinkNames={drinkNames}
+          loading={orders.query.isLoading}
+          updatingId={updatingOrderId}
+          onSetPrepared={handleSetPrepared}
         />
       }
     />

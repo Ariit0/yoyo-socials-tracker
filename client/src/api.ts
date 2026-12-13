@@ -304,6 +304,14 @@ export function updateOrderStatus(socialId: string, orderId: string, status: Dri
   });
 }
 
+/** Prep queue: tick a drink off as made (or untick it). Separate from payment status. */
+export function setOrderPrepared(socialId: string, orderId: string, prepared: boolean): Promise<DrinkOrder> {
+  return fetchJson<DrinkOrder>(`${DRINKS}/socials/${socialId}/orders/${orderId}/prepared`, {
+    method: 'PATCH',
+    body: JSON.stringify({ prepared }),
+  });
+}
+
 // Public (players) — order routes need the return-link token
 
 export function getPublicMenu(socialId: string): Promise<SocialDrink[]> {

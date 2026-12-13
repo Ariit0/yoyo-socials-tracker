@@ -65,6 +65,8 @@ export interface DrinkOrder {
   status: DrinkOrderStatus;
   /** The open status ('tab' | 'unpaid') an order had when marked paid, so un-marking restores it. */
   paidFrom?: DrinkOrderStatus;
+  /** When the organiser ticked the drink off as made (prep queue); null/missing = still to make. */
+  preparedUTC?: string | null;
   note?: string; // e.g. "less sugar"
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation

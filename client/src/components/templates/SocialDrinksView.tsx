@@ -4,7 +4,7 @@ import Button from '../atoms/Button';
 import Typography from '../atoms/Typography';
 import { color } from '../../styles/tokens';
 
-export type SocialDrinksTab = 'menu' | 'payments';
+export type SocialDrinksTab = 'menu' | 'payments' | 'prep';
 
 interface SocialDrinksViewProps {
   socialName: string;
@@ -15,14 +15,17 @@ interface SocialDrinksViewProps {
   onOpenCatalog: () => void;
   menuSection: React.ReactNode;
   paymentsSection: React.ReactNode;
+  /** The drink maker's queue. */
+  prepSection: React.ReactNode;
 }
 
 const TABS: Array<{ id: SocialDrinksTab; label: string }> = [
   { id: 'menu', label: 'Menu' },
   { id: 'payments', label: 'Drink payments' },
+  { id: 'prep', label: 'Prep' },
 ];
 
-/** One social's drinks screen: menu set-up and drink payments. */
+/** One social's drinks screen: menu set-up, drink payments and the prep queue. */
 const SocialDrinksView: React.FC<SocialDrinksViewProps> = ({
   socialName,
   socialDate,
@@ -32,6 +35,7 @@ const SocialDrinksView: React.FC<SocialDrinksViewProps> = ({
   onOpenCatalog,
   menuSection,
   paymentsSection,
+  prepSection,
 }) => (
   <Box variant="card">
     <Box style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -59,7 +63,7 @@ const SocialDrinksView: React.FC<SocialDrinksViewProps> = ({
       ))}
     </Box>
 
-    {activeTab === 'menu' ? menuSection : paymentsSection}
+    {activeTab === 'menu' ? menuSection : activeTab === 'payments' ? paymentsSection : prepSection}
   </Box>
 );
 

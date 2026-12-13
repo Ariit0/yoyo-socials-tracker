@@ -67,6 +67,10 @@ interface UpdateOrderStatusBody {
   status: DrinkOrderStatus;
 }
 
+interface UpdateOrderPreparedBody {
+  prepared: boolean;
+}
+
 interface PlaceOrderBody {
   attendeeId: string; // Payment.id of a registered (non-waitlisted) attendee in the caller's token group
   drinkId: string; // SocialDrink.id of a kind 'drink' item
@@ -373,6 +377,42 @@ export default async function drinksPlugin(f: FastifyInstance) {
 
   // ─── Public ───
 
+  /**
+   * Prep queue: tick a drink off as made (or untick it). Separate from payment status. Only
+   * live orders (tab / unpaid / paid) can be prepared; cancelled and refunded ones are 409.
+   */
+  f.patch<{ Params: { socialId: string; orderId: string }; Body: UpdateOrderPreparedBody }>(
+    '/socials/:socialId/orders/:orderId/prepared',
+    organiserSocial,
+    async (request, reply) => {
+      const { socialId, orderId } = request.params;
+      const body: Partial<UpdateOrderPreparedBody> = request.body ?? {};
+      if (typeof body.prepared !== 'boolean') {
+        return reply.code(400).send({ error: 'prepared must be true or false' });
+      }
+      const prepared = body.prepared;
+
+      const outcome = await updateDrinkOrders(socialId, (orders) => {
+        const order = orders.find((o) => o.id === orderId);
+        if (!order) return { kind: 'missing' as const };
+        if (order.status === DrinkOrderStatus.cancelled || order.status === DrinkOrderStatus.refunded) {
+          return { kind: 'invalid' as const, from: order.status };
+        }
+        const now = new Date().toISOString();
+        // Ticking an already-ticked drink keeps its original time.
+        order.preparedUTC = prepared ? order.preparedUTC ?? now : null;
+        order.updatedUTC = now;
+        return { kind: 'ok' as const, order };
+      });
+
+      if (outcome.kind === 'missing') return reply.code(404).send({ error: 'Order not found' });
+      if (outcome.kind === 'invalid') {
+        return reply.code(409).send({ error: `A ${outcome.from} order can't be prepared` });
+      }
+      return reply.send(outcome.order);
+    }
+  );
+
   f.get<SocialParams>(
     '/public/:socialId/menu',
     { preHandler: requireSocial },
@@ -516,6 +556,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
         const order = orders.find((o) => o.id === orderId && groupIds.has(o.attendeeId));
         if (!order) return { kind: 'missing' as const };
         if (!canPlayerCancel(order.status)) return { kind: 'invalid' as const, from: order.status };
+        // Once made, only the organiser can cancel it.
+        if (order.preparedUTC) return { kind: 'prepared' as const };
         order.status = DrinkOrderStatus.cancelled;
         order.updatedUTC = new Date().toISOString();
         return { kind: 'ok' as const, order };
@@ -524,6 +566,9 @@ export default async function drinksPlugin(f: FastifyInstance) {
       if (outcome.kind === 'missing') return reply.code(404).send({ error: 'Order not found' });
       if (outcome.kind === 'invalid') {
         return reply.code(409).send({ error: `A ${outcome.from} order can no longer be cancelled` });
+      }
+      if (outcome.kind === 'prepared') {
+        return reply.code(409).send({ error: 'This drink has already been made, ask the organiser to cancel it' });
       }
       return reply.send(outcome.order);
     }

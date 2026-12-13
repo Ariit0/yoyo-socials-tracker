@@ -18,6 +18,7 @@ import {
   updateMenuDrink,
   UpdateDrinkInput,
   updateOrderStatus,
+  setOrderPrepared,
 } from '../api';
 import { CatalogDrink, DrinkOrder, DrinkOrderStatus, SocialDrink } from '../types';
 import { isOpenOrder } from '../utils/drinkOrderStatus';
@@ -131,11 +132,11 @@ function withStatus(order: DrinkOrder, status: DrinkOrderStatus): DrinkOrder {
   return { ...order, status };
 }
 
-export function useSocialDrinkOrders(socialId: string) {
+/** `pollMs`: how often to refetch (players order while the organiser watches; the prep queue wants it sooner). */
+export function useSocialDrinkOrders(socialId: string, pollMs = 30_000) {
   const key = drinkKeys.orders(socialId);
   const list = useOptimisticList<DrinkOrder>(key);
-  // Players order while the organiser watches: poll so new orders show up.
-  const query = useQuery({ queryKey: key, queryFn: () => listSocialOrders(socialId), refetchInterval: 30_000 });
+  const query = useQuery({ queryKey: key, queryFn: () => listSocialOrders(socialId), refetchInterval: pollMs });
 
   const setStatus = useMutation({
     mutationFn: ({ orderId, status }: { orderId: string; status: DrinkOrderStatus }) =>
@@ -146,7 +147,20 @@ export function useSocialDrinkOrders(socialId: string) {
     onSettled: () => list.invalidate(),
   });
 
-  return { query, orders: query.data ?? [], setStatus };
+  const setPrepared = useMutation({
+    mutationFn: ({ orderId, prepared }: { orderId: string; prepared: boolean }) =>
+      setOrderPrepared(socialId, orderId, prepared),
+    onMutate: ({ orderId, prepared }) =>
+      list.apply((old) =>
+        (old ?? []).map((o) =>
+          o.id === orderId ? { ...o, preparedUTC: prepared ? o.preparedUTC ?? new Date().toISOString() : null } : o
+        )
+      ),
+    onError: (_err, _vars, ctx) => list.rollback(ctx),
+    onSettled: () => list.invalidate(),
+  });
+
+  return { query, orders: query.data ?? [], setStatus, setPrepared };
 }
 
 // ─── Public: a player's view (menu + their group's orders) ───
