@@ -11,4 +11,6 @@ export type { DrinkFormValues } from './DrinkForm';
 
 export { default as TabBar } from './TabBar';
 export type { TabBarItem } from './TabBar';
+export { default as DrinksSectionTabs } from './DrinksSectionTabs';
+export type { DrinksSection } from './DrinksSectionTabs';
 export { default as List } from './List';

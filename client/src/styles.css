@@ -1459,3 +1459,133 @@ button.danger-outline:hover:not(:disabled) {
   accent-color: var(--color-blue);
   cursor: pointer;
 }
+
+/* ---------------------------------------------------------------------------
+   TabBar molecule — a row of tab buttons (Drinks sections, a social's drinks tabs)
+   --------------------------------------------------------------------------- */
+.tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-border-secondary);
+}
+
+/* Below a header (a social's drinks page), leave room above the tabs. */
+.tab-bar:not(:first-child) {
+  margin-top: 1rem;
+}
+
+/* ---------------------------------------------------------------------------
+   List molecule — List.Header divides groups, List.Item is a row (a button when clickable)
+   --------------------------------------------------------------------------- */
+.list-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.65rem;
+  border-bottom: 2px solid var(--color-border-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-primary);
+}
+
+.list-header-count {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Clickable rows are Buttons (variant row): reset the button look first. */
+.btn.btn--row {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+}
+
+.btn.btn--row:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: -2px;
+}
+
+.list-item,
+.btn--row.list-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0.65rem;
+  border-bottom: 1px solid var(--color-border-secondary);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.btn--row.list-item--clickable:hover {
+  background-color: var(--color-bg-muted);
+}
+
+.list-item-chevron {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: 20px;
+}
+
+.list-item--clickable:hover .list-item-chevron {
+  color: var(--color-text-primary);
+}
+
+/* ---------------------------------------------------------------------------
+   DrinkSocialList organism — row layout: name | summary | chevron
+   --------------------------------------------------------------------------- */
+.btn--row.drink-social-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 1fr auto;
+}
+
+.drink-social-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.drink-social-name > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drink-social-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.9rem;
+}
+
+@media (max-width: 600px) {
+  .btn--row.drink-social-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .drink-social-stats {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .drink-social-row .list-item-chevron {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

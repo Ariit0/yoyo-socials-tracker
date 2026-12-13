@@ -206,9 +206,21 @@ export interface ReturnLinkResponse {
 export type AuthRole = 'admin' | 'drinks';
 
 /** A social as the drinks pages see it (GET /drinks/socials): no attendees or amounts. */
+/** Counts for a social's entry in the drinks socials list: people and drinks, no money. */
+export interface DrinkActivitySummary {
+  menuItems: number; // live drinks and toppings on the menu
+  people: number; // attendees with a live order (not cancelled or refunded)
+  peoplePaid: number; // of those, nothing left to pay
+  peopleToPay: number; // of those, an open (tab or unpaid) order
+  drinksOrdered: number; // sum of qty over live orders
+  drinksToMake: number; // not yet ticked off in the prep queue
+}
+
+/** A social as the drinks pages see it (GET /drinks/socials): no attendees or amounts. */
 export interface DrinkSocial {
   id: string;
   name: string;
   date: string;
   currency: string;
+  drinks: DrinkActivitySummary;
 }

@@ -45,7 +45,7 @@ const SocialDrinks: React.FC<{
   allSocials: DrinkSocial[];
   onNavigate: (path: string) => void;
 }> = ({ social, allSocials, onNavigate }) => {
-  const [tab, setTab] = useState<SocialDrinksTab>('menu');
+  const [tab, setTab] = useState<SocialDrinksTab>('payments');
   const currency = social.currency;
   const { query, menu, add, update, copyFrom } = useSocialDrinkMenu(social.id);
   const catalog = useDrinkCatalog();
@@ -208,7 +208,8 @@ const SocialDrinks: React.FC<{
       currency={currency}
       activeTab={tab}
       onTabChange={setTab}
-      onOpenCatalog={() => onNavigate('/drinks')}
+      onOpenSocials={() => onNavigate('/drinks')}
+      onOpenCatalog={() => onNavigate('/drinks/catalog')}
       menuSection={
         <SocialDrinkMenu
           socialId={social.id}

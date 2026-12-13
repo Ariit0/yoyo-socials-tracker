@@ -3,9 +3,9 @@ import DrinkCatalogView from '../components/templates/DrinkCatalogView';
 import { DrinkFormValues } from '../components/molecules/DrinkForm';
 import { setError } from '../contexts/ErrorStore';
 import { addToast } from '../contexts/ToastStore';
-import { useDrinkCatalog, useDrinkSocials } from '../hooks/useDrinks';
+import { useDrinkCatalog } from '../hooks/useDrinks';
 import { CatalogDrink } from '../types';
-import { SocialLink } from '../components/templates/DrinkCatalogView';
+import { DrinksSection } from '../components/molecules/DrinksSectionTabs';
 
 const DEFAULT_CURRENCY = 'AUD';
 
@@ -14,22 +14,12 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 interface DrinkCatalogPageProps {
-  onOpenSocial: (socialId: string) => void;
+  onSectionChange: (section: DrinksSection) => void;
 }
 
-function todayLocal(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** Organiser page for the global drink catalog and links to each social's drinks (/drinks). */
-const DrinkCatalogPage: React.FC<DrinkCatalogPageProps> = ({ onOpenSocial }) => {
+/** Organiser page for the global drink catalog (/drinks/catalog). */
+const DrinkCatalogPage: React.FC<DrinkCatalogPageProps> = ({ onSectionChange }) => {
   const { query, drinks, create, update } = useDrinkCatalog();
-  const { query: socialsQuery, socials } = useDrinkSocials();
-
-  useEffect(() => {
-    if (socialsQuery.isError) setError(errorMessage(socialsQuery.error, 'Failed to load socials'));
-  }, [socialsQuery.isError, socialsQuery.error]);
 
   useEffect(() => {
     if (query.isError) setError(errorMessage(query.error, 'Failed to load drinks'));
@@ -82,18 +72,9 @@ const DrinkCatalogPage: React.FC<DrinkCatalogPageProps> = ({ onOpenSocial }) => 
     );
   };
 
-  // Upcoming socials first (soonest first), then past ones (most recent first).
-  const today = todayLocal();
-  const socialLinks: SocialLink[] = socials
-    .map((s) => ({ id: s.id, name: s.name, date: s.date, upcoming: s.date >= today }))
-    .sort((a, b) =>
-      a.upcoming !== b.upcoming ? (a.upcoming ? -1 : 1) : a.upcoming ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)
-    );
-
   return (
     <DrinkCatalogView
-      socials={socialLinks}
-      onOpenSocial={onOpenSocial}
+      onSectionChange={onSectionChange}
       drinks={drinks}
       loading={query.isLoading}
       creating={create.isPending}

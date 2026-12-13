@@ -16,3 +16,5 @@ export { default as PublicDrinkOrder } from './PublicDrinkOrder';
 export type { OrderingPerson, PublicOrderValues } from './PublicDrinkOrder';
 
 export { default as AttendeeCostBreakdown } from './AttendeeCostBreakdown';
+export { default as DrinkSocialList } from './DrinkSocialList';
+export type { DrinkSocialListItem } from './DrinkSocialList';

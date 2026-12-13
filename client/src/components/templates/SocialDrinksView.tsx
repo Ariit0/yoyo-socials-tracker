@@ -1,6 +1,7 @@
 import React from 'react';
 import Box from '../atoms/Box';
 import Button from '../atoms/Button';
+import TabBar, { TabBarItem } from '../molecules/TabBar';
 import Typography from '../atoms/Typography';
 import { color } from '../../styles/tokens';
 
@@ -12,6 +13,7 @@ interface SocialDrinksViewProps {
   currency: string;
   activeTab: SocialDrinksTab;
   onTabChange: (tab: SocialDrinksTab) => void;
+  onOpenSocials: () => void;
   onOpenCatalog: () => void;
   menuSection: React.ReactNode;
   paymentsSection: React.ReactNode;
@@ -19,10 +21,10 @@ interface SocialDrinksViewProps {
   prepSection: React.ReactNode;
 }
 
-const TABS: Array<{ id: SocialDrinksTab; label: string }> = [
-  { id: 'menu', label: 'Menu' },
+const TABS: ReadonlyArray<TabBarItem<SocialDrinksTab>> = [
   { id: 'payments', label: 'Drink payments' },
   { id: 'prep', label: 'Prep' },
+  { id: 'menu', label: 'Menu' },
 ];
 
 /** One social's drinks screen: menu set-up, drink payments and the prep queue. */
@@ -32,6 +34,7 @@ const SocialDrinksView: React.FC<SocialDrinksViewProps> = ({
   currency,
   activeTab,
   onTabChange,
+  onOpenSocials,
   onOpenCatalog,
   menuSection,
   paymentsSection,
@@ -46,22 +49,12 @@ const SocialDrinksView: React.FC<SocialDrinksViewProps> = ({
         </Typography>
       </Box>
       <Box style={{ display: 'flex', gap: '0.5rem' }}>
+        <Button variant="secondary" size="sm" onClick={onOpenSocials}>All socials</Button>
         <Button variant="secondary" size="sm" onClick={onOpenCatalog}>Drink catalog</Button>
       </Box>
     </Box>
 
-    <Box style={{ display: 'flex', gap: '0.4rem', margin: '1rem 0', borderBottom: `1px solid ${color.borderSecondary}`, paddingBottom: '0.5rem', flexWrap: 'wrap' }}>
-      {TABS.map((tab) => (
-        <Button
-          key={tab.id}
-          size="sm"
-          variant={activeTab === tab.id ? 'primary' : 'secondary'}
-          onClick={() => onTabChange(tab.id)}
-        >
-          {tab.label}
-        </Button>
-      ))}
-    </Box>
+    <TabBar tabs={TABS} active={activeTab} onChange={onTabChange} />
 
     {activeTab === 'menu' ? menuSection : activeTab === 'payments' ? paymentsSection : prepSection}
   </Box>

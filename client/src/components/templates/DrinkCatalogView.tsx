@@ -1,23 +1,14 @@
 import React from 'react';
 import Box from '../atoms/Box';
 import Typography from '../atoms/Typography';
-import Button from '../atoms/Button';
 import DrinkForm, { DrinkFormValues } from '../molecules/DrinkForm';
+import DrinksSectionTabs, { DrinksSection } from '../molecules/DrinksSectionTabs';
 import DrinkCatalogTable from '../organisms/DrinkCatalogTable';
 import { color } from '../../styles/tokens';
 import { CatalogDrink } from '../../types';
 
-export interface SocialLink {
-  id: string;
-  name: string;
-  date: string;
-  upcoming: boolean;
-}
-
 interface DrinkCatalogViewProps {
-  /** Socials to open a drinks page for, upcoming first. */
-  socials: SocialLink[];
-  onOpenSocial: (socialId: string) => void;
+  onSectionChange: (section: DrinksSection) => void;
   drinks: CatalogDrink[];
   loading: boolean;
   creating: boolean;
@@ -29,8 +20,7 @@ interface DrinkCatalogViewProps {
 }
 
 const DrinkCatalogView: React.FC<DrinkCatalogViewProps> = ({
-  socials,
-  onOpenSocial,
+  onSectionChange,
   drinks,
   loading,
   creating,
@@ -41,23 +31,7 @@ const DrinkCatalogView: React.FC<DrinkCatalogViewProps> = ({
   onToggleDefault,
 }) => (
   <Box>
-    <Box variant="card">
-      <Typography variant="h2" spacing="xs">Social drinks</Typography>
-      <Typography spacing="sm" style={{ color: color.textSecondary, fontSize: '0.9rem' }}>
-        Open a social to set up its menu, track drink payments and see each attendee's costs.
-      </Typography>
-      {socials.length === 0 ? (
-        <Typography style={{ color: color.textSecondary }}>No socials yet.</Typography>
-      ) : (
-        <Box style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-          {socials.map((s) => (
-            <Button key={s.id} size="sm" variant={s.upcoming ? 'primary' : 'secondary'} onClick={() => onOpenSocial(s.id)}>
-              {s.name} · {s.date}
-            </Button>
-          ))}
-        </Box>
-      )}
-    </Box>
+    <DrinksSectionTabs active="catalog" onChange={onSectionChange} />
     <Box variant="card">
       <Typography variant="h2" spacing="xs">Drink catalog</Typography>
       <Typography spacing="md" style={{ color: color.textSecondary, fontSize: '0.9rem' }}>

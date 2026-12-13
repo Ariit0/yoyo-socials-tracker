@@ -19,6 +19,8 @@ import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
 import DebtPage from './pages/DebtPage';
 import DrinkCatalogPage from './pages/DrinkCatalogPage';
+import DrinkSocialsPage from './pages/DrinkSocialsPage';
+import { DrinksSection } from './components/molecules/DrinksSectionTabs';
 import SocialDrinksPage from './pages/SocialDrinksPage';
 import ErrorBanner from './components/molecules/ErrorBanner';
 import VersionFooter from './components/molecules/VersionFooter';
@@ -216,9 +218,23 @@ const DebtRoute: React.FC = () => {
 };
 
 // Drinks routes don't use the dashboard context: they also serve the drinks-only login.
+function drinksSectionPath(section: DrinksSection): string {
+  return section === 'catalog' ? '/drinks/catalog' : '/drinks';
+}
+
+const DrinkSocialsRoute: React.FC = () => {
+  const navigate = useNavigate();
+  return (
+    <DrinkSocialsPage
+      onOpenSocial={(id) => navigate(`/drinks/${encodeURIComponent(id)}`)}
+      onSectionChange={(section) => navigate(drinksSectionPath(section))}
+    />
+  );
+};
+
 const DrinkCatalogRoute: React.FC = () => {
   const navigate = useNavigate();
-  return <DrinkCatalogPage onOpenSocial={(id) => navigate(`/drinks/${encodeURIComponent(id)}`)} />;
+  return <DrinkCatalogPage onSectionChange={(section) => navigate(drinksSectionPath(section))} />;
 };
 
 const SocialDrinksRoute: React.FC = () => {
@@ -288,7 +304,8 @@ const App: React.FC = () => {
         {/* Drinks-only login: the drinks pages; anything else goes to /drinks. */}
         {role === 'drinks' && (
           <Route element={<DrinksLayout onLogout={handleLogout} onLogin={handleLogin} authExpired={authExpired} />}>
-            <Route path="drinks" element={<DrinkCatalogRoute />} />
+            <Route path="drinks" element={<DrinkSocialsRoute />} />
+            <Route path="drinks/catalog" element={<DrinkCatalogRoute />} />
             <Route path="drinks/:socialId" element={<SocialDrinksRoute />} />
             <Route path="*" element={<Navigate to="/drinks" replace />} />
           </Route>
@@ -299,7 +316,8 @@ const App: React.FC = () => {
           <Route element={<OrganiserLayout onLogout={handleLogout} onLogin={handleLogin} authExpired={authExpired} />}>
             <Route index element={<DashboardRoute />} />
             <Route path="debt" element={<DebtRoute />} />
-            <Route path="drinks" element={<DrinkCatalogRoute />} />
+            <Route path="drinks" element={<DrinkSocialsRoute />} />
+            <Route path="drinks/catalog" element={<DrinkCatalogRoute />} />
             <Route path="drinks/:socialId" element={<SocialDrinksRoute />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

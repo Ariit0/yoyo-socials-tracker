@@ -6,3 +6,5 @@ export { default as DrinkCatalogView } from './DrinkCatalogView';
 
 export { default as SocialDrinksView } from './SocialDrinksView';
 export type { SocialDrinksTab } from './SocialDrinksView';
+
+export { default as DrinkSocialsView } from './DrinkSocialsView';
