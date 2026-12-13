@@ -20,6 +20,11 @@ import {
 } from '../utils/costCalculator.js';
 import { DEFAULT_CURRENCY, isCurrencyCode, socialCurrency } from '../utils/currency.js';
 import { getTodayInTimezone } from '../utils/date.js';
+import {
+  REGISTRATION_TOKEN_HEADER,
+  findTokenGroup,
+  generateRegistrationToken,
+} from '../utils/registrationToken.js';
 import { requireAuth } from './auth.js';
 
 interface CreateSocialBody {
@@ -158,7 +163,17 @@ export default async function socialsPlugin(f: FastifyInstance) {
         });
       }
 
+      // Return-link token: no header starts a new registration group (a token is issued);
+      // a valid header adds these names to the caller's group. Any other header is rejected
+      // rather than silently treated as a new registration.
+      const joiningGroup = request.headers[REGISTRATION_TOKEN_HEADER] !== undefined;
+      const issued = joiningGroup ? null : generateRegistrationToken();
+
       const outcome = await updatePayments(request.params.id, (socialPayments) => {
+        const group = joiningGroup ? findTokenGroup(socialPayments, request) : [];
+        const groupHash = issued?.hash ?? group[0]?.registrationTokenHash;
+        if (!groupHash) return { status: 'invalid_token' as const };
+
         const existingKeys = new Set(socialPayments.map((p) => p.participantName.trim().toLowerCase()));
         for (const candidate of names) {
           if (existingKeys.has(candidate.toLowerCase())) {
@@ -195,6 +210,7 @@ export default async function socialsPlugin(f: FastifyInstance) {
             createdUTC: now,
             updatedUTC: now,
             version: 1,
+            registrationTokenHash: groupHash,
           };
 
           if (hasLimit && activeCount + created.length >= social.headcountLimit!) {
@@ -255,6 +271,9 @@ export default async function socialsPlugin(f: FastifyInstance) {
         });
       }
 
+      if (outcome.status === 'invalid_token') {
+        return reply.code(403).send({ error: 'Invalid registration token' });
+      }
       if (outcome.status === 'conflict') {
         return reply.code(409).send({
           error: `${outcome.duplicateName} is already registered for this social`,
@@ -263,10 +282,34 @@ export default async function socialsPlugin(f: FastifyInstance) {
 
       reply.code(201).send({
         payment: outcome.payments[0],
+        payments: outcome.payments,
+        // Returned once, only when a new group was created. The client builds the return link from it.
+        ...(issued ? { registrationToken: issued.token } : {}),
         social: toPublicSocialInfo(outcome.summary),
       });
     }
   );
+
+  /** The caller's registration group, identified by their return-link token. */
+  f.get<{ Params: { id: string } }>('/:id/registration', async (request, reply) => {
+    const store = await readStore();
+    const social = store.socials.find((x) => x.id === request.params.id);
+    if (!social || social.deletedUTC) return reply.code(404).send({ error: 'Social not found' });
+
+    const group = findTokenGroup(
+      store.payments.filter((p) => p.socialId === social.id),
+      request
+    );
+    if (group.length === 0) return reply.code(403).send({ error: 'Invalid registration token' });
+
+    return reply.send({
+      payments: group.map((p) => ({
+        id: p.id,
+        name: p.participantName,
+        waitlistPosition: p.waitlistPosition ?? null,
+      })),
+    });
+  });
 
   // Protected endpoints
   f.get('/', { preHandler: requireAuth }, async (_request, reply) => {
