@@ -18,6 +18,8 @@ interface SocialListProps {
   onAddAttendee: (socialId: string, name: string) => Promise<void>;
   onUpdateSocial: (socialId: string, payload: UpdateSocialInput) => Promise<void>;
   onToggleAttendance: (paymentId: string, attended: boolean) => Promise<void>;
+  /** Issues (rotates) an attendee's return link and resolves to the full URL. */
+  onIssueReturnLink: (socialId: string, paymentId: string) => Promise<string>;
 }
 
 interface SocialDetailPanelProps {
@@ -27,6 +29,8 @@ interface SocialDetailPanelProps {
   onAddAttendee: (socialId: string, name: string) => Promise<void>;
   onUpdateSocial: (socialId: string, payload: UpdateSocialInput) => Promise<void>;
   onToggleAttendance: (paymentId: string, attended: boolean) => Promise<void>;
+  /** Issues (rotates) an attendee's return link and resolves to the full URL. */
+  onIssueReturnLink: (socialId: string, paymentId: string) => Promise<string>;
 }
 
 const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
@@ -36,8 +40,10 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   onAddAttendee,
   onUpdateSocial,
   onToggleAttendance,
+  onIssueReturnLink,
 }) => {
   const [attendeeName, setAttendeeName] = useState('');
+  const [copiedReturnLinkId, setCopiedReturnLinkId] = useState<string | null>(null);
   const [attendedPayments, setAttendedPayments] = useState<Set<string>>(new Set());
   const [modeDraft, setModeDraft] = useState<PricingMode>(social.pricingMode);
   const [fixedPriceDraft, setFixedPriceDraft] = useState<string>(
@@ -167,6 +173,31 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       notify(err instanceof Error ? err.message : 'Failed to update headcount limit');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleCopyReturnLink = async (paymentId: string, participantName: string) => {
+    if (
+      !window.confirm(
+        `Create a new private link for ${participantName}? Any link they already have ` +
+          '(shared with anyone they registered with) will stop working.'
+      )
+    ) {
+      return;
+    }
+    let link: string;
+    try {
+      link = await onIssueReturnLink(social.id, paymentId);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to create return link');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedReturnLinkId(paymentId);
+      setTimeout(() => setCopiedReturnLinkId((id) => (id === paymentId ? null : id)), 2000);
+    } catch {
+      notify(`Copy failed — send ${participantName} this link: ${link}`);
     }
   };
 
@@ -501,6 +532,17 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                       </span>
                     </Button>
                     <Button
+                      variant="icon"
+                      title="Copy private return link (replaces any existing link)"
+                      onClick={() => void handleCopyReturnLink(payment.id, payment.participantName)}
+                      disabled={busy}
+                      className={copiedReturnLinkId === payment.id ? 'is-success' : ''}
+                    >
+                      <span className="material-symbols-outlined">
+                        {copiedReturnLinkId === payment.id ? 'check' : 'link'}
+                      </span>
+                    </Button>
+                    <Button
                       variant="iconDanger"
                       title="Remove attendee"
                       onClick={() => handleDeletePayment(payment.id, payment.participantName)}
@@ -519,7 +561,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
 };
 
-const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial, onToggleAttendance }) => {
+const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial, onToggleAttendance, onIssueReturnLink }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -693,6 +735,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           onAddAttendee={onAddAttendee}
                           onUpdateSocial={onUpdateSocial}
                           onToggleAttendance={onToggleAttendance}
+                          onIssueReturnLink={onIssueReturnLink}
                         />
                       </td>
                     </tr>

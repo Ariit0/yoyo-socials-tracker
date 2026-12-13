@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
-import { clearAuthExpired, getAuthToken, isAuthExpired, logout as apiLogout, setAuthToken } from './api';
+import { clearAuthExpired, getAuthToken, isAuthExpired, issueReturnLink, logout as apiLogout, setAuthToken } from './api';
 import { Payment, SocialSummary } from './types';
 import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
@@ -146,6 +146,10 @@ const DashboardView: React.FC<{
                 onAddAttendee={dashboard.addAttendee}
                 onUpdateSocial={dashboard.updateSocial}
                 onToggleAttendance={dashboard.toggleAttendance}
+                onIssueReturnLink={async (socialId, paymentId) => {
+                  const { path } = await issueReturnLink(socialId, paymentId);
+                  return `${window.location.origin}${path}`;
+                }}
               />
             </div>
           </div>
