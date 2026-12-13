@@ -2,7 +2,7 @@ import fastify from 'fastify';
 import cors from '@fastify/cors';
 import socialRouter from './routes/socials.js';
 import paymentRouter from './routes/payments.js';
-import authRouter from './routes/auth.js';
+import authRouter, { extendTokenExpiry } from './routes/auth.js';
 import pingRouter from './routes/ping.js';
 import attendanceRouter from './routes/attendance.js';
 import drinksRouter from './routes/drinks.js';
@@ -15,6 +15,7 @@ export function createApp() {
   console.log('[index] fastify() created');
 
   app.register(cors, { origin: true });
+  app.addHook('onRequest', extendTokenExpiry);
   app.get('/', async () => {
     return { message: 'Badminton Social Tracker API' };
   });

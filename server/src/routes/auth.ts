@@ -92,18 +92,20 @@ export default async function authPlugin(f: FastifyInstance) {
     }
     reply.send({ loggedOut: true });
   });
+}
 
-  // Extend token expiry on authenticated requests
-  f.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
-    const authHeader = request.headers.authorization;
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.slice(7);
-      const entry = activeTokens.get(token);
-      if (entry) {
-        entry.expiresAt = Date.now() + TOKEN_TTL_MS;
-      }
-    }
-  });
+/**
+ * App-level onRequest hook: slide a valid token's expiry forward on every request.
+ * Must be registered on the root instance (see index.ts) — a hook added inside a
+ * plugin only runs for that plugin's routes. Expired tokens are never revived.
+ */
+export async function extendTokenExpiry(request: FastifyRequest): Promise<void> {
+  const authHeader = request.headers.authorization;
+  if (!authHeader?.startsWith('Bearer ')) return;
+  const entry = activeTokens.get(authHeader.slice(7));
+  if (entry && entry.expiresAt >= Date.now()) {
+    entry.expiresAt = Date.now() + TOKEN_TTL_MS;
+  }
 }
 
 export function verifyAuth(request: FastifyRequest): boolean {
