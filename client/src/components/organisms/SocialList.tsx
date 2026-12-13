@@ -20,6 +20,8 @@ interface SocialListProps {
   onToggleAttendance: (paymentId: string, attended: boolean) => Promise<void>;
   /** Issues (rotates) an attendee's return link and resolves to the full URL. */
   onIssueReturnLink: (socialId: string, paymentId: string) => Promise<string>;
+  /** Slot rendered below an expanded social's details (e.g. its drinks). */
+  renderDetailExtras?: (social: SocialSummary) => React.ReactNode;
 }
 
 interface SocialDetailPanelProps {
@@ -561,7 +563,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
 };
 
-const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial, onToggleAttendance, onIssueReturnLink }) => {
+const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDeletePayment, onDeleteSocial, onAddAttendee, onUpdateSocial, onToggleAttendance, onIssueReturnLink, renderDetailExtras }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -737,6 +739,7 @@ const SocialList: React.FC<SocialListProps> = ({ socials, onTogglePaid, onDelete
                           onToggleAttendance={onToggleAttendance}
                           onIssueReturnLink={onIssueReturnLink}
                         />
+                        {renderDetailExtras?.(social)}
                       </td>
                     </tr>
                   )}

@@ -6,6 +6,7 @@ import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
 import DebtPage from './pages/DebtPage';
 import DrinkCatalogPage from './pages/DrinkCatalogPage';
+import SocialDrinksPanel from './pages/SocialDrinksPanel';
 import ErrorBanner from './components/molecules/ErrorBanner';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import LoginPage from './pages/LoginPage';
@@ -151,6 +152,9 @@ const DashboardView: React.FC<{
                 onAddAttendee={dashboard.addAttendee}
                 onUpdateSocial={dashboard.updateSocial}
                 onToggleAttendance={dashboard.toggleAttendance}
+                renderDetailExtras={(social) => (
+                  <SocialDrinksPanel social={social} allSocials={dashboard.socials} />
+                )}
                 onIssueReturnLink={async (socialId, paymentId) => {
                   const { path } = await issueReturnLink(socialId, paymentId);
                   return `${window.location.origin}${path}`;

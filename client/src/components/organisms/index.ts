@@ -5,3 +5,6 @@ export { default as SocialForm } from './SocialForm';
 export { default as SocialList } from './SocialList';
 
 export { default as DrinkCatalogTable } from './DrinkCatalogTable';
+
+export { default as SocialDrinkMenu } from './SocialDrinkMenu';
+export type { MenuSourceSocial } from './SocialDrinkMenu';
