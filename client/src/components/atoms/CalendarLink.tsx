@@ -2,8 +2,11 @@ import React from 'react';
 
 export interface CalendarLinkProps {
   href: string;
-  /** Filename to save as (e.g. an .ics file). When set the link downloads instead of opening a tab. */
-  download?: string;
+  /**
+   * Open in a new tab (default). Pass false for .ics files: same-tab navigation lets iOS show
+   * its "Add to Calendar" sheet, and other browsers just download the file.
+   */
+  newTab?: boolean;
   label: string;
   /** Material Symbols icon name. */
   icon?: string;
@@ -13,10 +16,10 @@ export interface CalendarLinkProps {
   title?: string;
 }
 
-/** Calendar-coloured link button: downloads an event file (`download`) or opens `href` in a new tab. */
+/** Calendar-coloured link button for an "add to calendar" URL (.ics file or a calendar site). */
 const CalendarLink: React.FC<CalendarLinkProps> = ({
   href,
-  download,
+  newTab = true,
   label,
   icon = 'calendar_add_on',
   compact = false,
@@ -25,7 +28,7 @@ const CalendarLink: React.FC<CalendarLinkProps> = ({
   <a
     href={href}
     title={title}
-    {...(download ? { download } : { target: '_blank', rel: 'noopener noreferrer' })}
+    {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     style={{
       display: 'inline-flex',
       alignItems: 'center',
