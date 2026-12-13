@@ -17,6 +17,8 @@ import {
 export const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const TOKEN_KEY = 'auth_token';
+/** The API returns a refreshed organiser token here once the current one is over an hour old. */
+const REFRESHED_TOKEN_HEADER = 'X-Auth-Token';
 
 // ---------------------------------------------------------------------------
 // Auth-expired flag — set by fetchJson on 401, cleared on re-login
@@ -74,6 +76,10 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     ...init,
     headers: { ...headers, ...(init?.headers as Record<string, string> || {}) },
   });
+
+  // Sliding expiry: keep the fresh token, unless the user logged out meanwhile.
+  const refreshed = res.headers.get(REFRESHED_TOKEN_HEADER);
+  if (refreshed && token && getAuthToken() === token) setAuthToken(refreshed);
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');

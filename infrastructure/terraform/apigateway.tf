@@ -10,6 +10,8 @@ resource "aws_apigatewayv2_api" "api" {
     allow_headers = ["Content-Type", "X-Amz-Date", "Authorization", "X-Api-Key", "X-Amz-Security-Token", "X-Registration-Token"]
     allow_methods = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
     allow_origins = ["*"]
+    # Sliding auth expiry: the API returns a refreshed token here (see routes/auth.ts)
+    expose_headers = ["X-Auth-Token"]
   }
 
   tags = local.common_tags
@@ -59,9 +61,9 @@ resource "aws_acm_certificate" "api" {
 resource "aws_route53_record" "api_cert_validation" {
   for_each = {
     for dvo in aws_acm_certificate.api.domain_validation_options : dvo.domain_name => {
-      name   = dvo.resource_record_name
-      type   = dvo.resource_record_type
-      value  = dvo.resource_record_value
+      name  = dvo.resource_record_name
+      type  = dvo.resource_record_type
+      value = dvo.resource_record_value
     }
   }
 
@@ -90,8 +92,8 @@ resource "aws_apigatewayv2_domain_name" "api" {
 }
 
 resource "aws_apigatewayv2_api_mapping" "api" {
-  api_id         = aws_apigatewayv2_api.api.id
-  stage          = aws_apigatewayv2_stage.api.name
-  domain_name    = aws_apigatewayv2_domain_name.api.domain_name
+  api_id          = aws_apigatewayv2_api.api.id
+  stage           = aws_apigatewayv2_stage.api.name
+  domain_name     = aws_apigatewayv2_domain_name.api.domain_name
   api_mapping_key = "badminton"
 }
