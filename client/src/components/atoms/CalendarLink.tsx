@@ -2,6 +2,8 @@ import React from 'react';
 
 export interface CalendarLinkProps {
   href: string;
+  /** Filename to save as (e.g. an .ics file). When set the link downloads instead of opening a tab. */
+  download?: string;
   label: string;
   /** Material Symbols icon name. */
   icon?: string;
@@ -11,13 +13,19 @@ export interface CalendarLinkProps {
   title?: string;
 }
 
-/** Google-blue link button that opens a pre-filled calendar event in a new tab. */
-const CalendarLink: React.FC<CalendarLinkProps> = ({ href, label, icon = 'calendar_add_on', compact = false, title }) => (
+/** Calendar-coloured link button: downloads an event file (`download`) or opens `href` in a new tab. */
+const CalendarLink: React.FC<CalendarLinkProps> = ({
+  href,
+  download,
+  label,
+  icon = 'calendar_add_on',
+  compact = false,
+  title,
+}) => (
   <a
     href={href}
     title={title}
-    target="_blank"
-    rel="noopener noreferrer"
+    {...(download ? { download } : { target: '_blank', rel: 'noopener noreferrer' })}
     style={{
       display: 'inline-flex',
       alignItems: 'center',
