@@ -82,7 +82,8 @@
         "iam:PassRole",
         "iam:ListRoleTags",
         "iam:ListPolicyTags",
-        "iam:PutRolePolicy"
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
       ],
       "Resource": [
         "arn:aws:iam::255396628969:role/*",
@@ -129,6 +130,22 @@
         "lambda:GetPolicy"
       ],
       "Resource": "arn:aws:lambda:ap-southeast-2:255396628969:function:*"
+    },
+    {
+      "Sid": "EventBridge",
+      "Effect": "Allow",
+      "Action": [
+        "events:PutRule",
+        "events:DescribeRule",
+        "events:DeleteRule",
+        "events:PutTargets",
+        "events:RemoveTargets",
+        "events:ListTargetsByRule",
+        "events:TagResource",
+        "events:UntagResource",
+        "events:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:events:ap-southeast-2:255396628969:rule/*"
     },
     {
       "Sid": "CloudWatchLogs",
