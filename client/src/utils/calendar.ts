@@ -1,8 +1,9 @@
 /**
  * "Add to calendar" helpers. The main button links to the API's .ics endpoints
  * (`api.ts` → `socialEventIcsUrl`, `paymentReminderIcsUrl`), which every calendar app opens.
- * Android also gets a Google Calendar "new event" link, because the Google Calendar app
- * there doesn't open .ics files. Dates are the app's YYYY-MM-DD strings, times HH:MM, in the
+ * Everyone also gets a Google Calendar "new event" link: it's a plain web page, so it works
+ * where .ics files don't (Google Calendar on Android, in-app browsers such as WhatsApp or
+ * Instagram). Dates are the app's YYYY-MM-DD strings, times HH:MM, in the
  * social's timezone.
  */
 
@@ -31,16 +32,21 @@ export function googleCalendarUrl(event: CalendarEvent): string {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-/** True on Android, where the Google Calendar app can't import .ics files. */
-export function isAndroid(userAgent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): boolean {
-  return /Android/i.test(userAgent);
+/**
+ * True inside a chat or social app's built-in browser, which often can't open .ics files.
+ * Best effort: these apps mark their user agent, and Android WebViews add "; wv)".
+ */
+export function isInAppBrowser(userAgent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): boolean {
+  return /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Messenger|Line\/|Snapchat|TikTok|musical_ly|Discord|; wv\)/i.test(userAgent);
 }
 
-/** Links for one "add to calendar" control: the .ics file, plus Google Calendar on Android. */
+/** Links for one "add to calendar" control: the .ics file and a Google Calendar fallback. */
 export interface CalendarLinks {
   icsUrl: string;
-  googleUrl?: string;
+  googleUrl: string;
 }
+
+export const IN_APP_BROWSER_HINT = 'Calendar not opening? Open this page in Safari or Chrome.';
 
 /** YYYY-MM-DD plus `days` (calendar arithmetic, no timezone involved). */
 export function addDays(date: string, days: number): string {
