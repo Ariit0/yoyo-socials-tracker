@@ -4,7 +4,7 @@ import Button from '../atoms/Button';
 import Badge from '../atoms/Badge';
 import Typography from '../atoms/Typography';
 import CalendarLink from '../atoms/CalendarLink';
-import { googleCalendarUrl } from '../../utils/calendar';
+import { icsDownload } from '../../utils/calendar';
 import { PublicSocialInfo } from '../../types';
 
 interface SelfRegisterViewProps {
@@ -266,7 +266,7 @@ const AddToCalendarButton: React.FC<{ social: PublicSocialInfo; compact?: boolea
 }) => {
   if (!social.startTime || !social.endTime) return null;
 
-  const url = googleCalendarUrl({
+  const { href, filename } = icsDownload({
     title: social.name,
     date: social.date,
     startTime: social.startTime,
@@ -275,10 +275,10 @@ const AddToCalendarButton: React.FC<{ social: PublicSocialInfo; compact?: boolea
     details: social.note,
   });
 
-  if (compact) return <CalendarLink href={url} label="Add to Calendar" compact />;
+  if (compact) return <CalendarLink href={href} download={filename} label="Add to Calendar" compact />;
   return (
     <div style={{ marginBottom: '1rem' }}>
-      <CalendarLink href={url} label="Add to Calendar" />
+      <CalendarLink href={href} download={filename} label="Add to Calendar" />
     </div>
   );
 };

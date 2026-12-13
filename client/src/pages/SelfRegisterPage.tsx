@@ -4,7 +4,7 @@ import { setError } from '../contexts/ErrorStore';
 import { DrinkOrder, MyRegistration, Payment, PublicSocialInfo } from '../types';
 import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
 import { buildBreakdown, includesSocialCost } from '../utils/costBreakdown';
-import { googleCalendarUrl, PAYMENT_REMINDER } from '../utils/calendar';
+import { icsDownload, PAYMENT_REMINDER } from '../utils/calendar';
 import { buildPaymentReminder } from '../utils/paymentReminder';
 import CalendarLink from '../components/atoms/CalendarLink';
 import { usePublicDrinks } from '../hooks/useDrinks';
@@ -318,24 +318,25 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     totals: breakdown.totals,
     showSocialCost,
   });
-  const reminderUrl = reminder ? googleCalendarUrl(reminder) : null;
+  const reminderFile = reminder ? icsDownload(reminder) : null;
 
   // Distributed socials with no drinks have no table to show, but still offer the reminder.
   const hasTable = showSocialCost || drinks.orders.length > 0;
   const costsSection =
-    mine.length > 0 && (hasTable || reminderUrl) ? (
+    mine.length > 0 && (hasTable || reminderFile) ? (
       <Box>
         <Box style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
           <Typography variant="h3" spacing="none" style={{ fontSize: '1rem' }}>
             Your costs
           </Typography>
-          {reminderUrl && (
+          {reminderFile && (
             <CalendarLink
-              href={reminderUrl}
+              href={reminderFile.href}
+              download={reminderFile.filename}
               label="Remind me to pay"
               icon="notifications"
               compact
-              title={`Adds a Google Calendar reminder for ${PAYMENT_REMINDER.label}`}
+              title={`Downloads a calendar reminder (.ics) for ${PAYMENT_REMINDER.label}`}
             />
           )}
         </Box>

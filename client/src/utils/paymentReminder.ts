@@ -43,5 +43,6 @@ export function buildPaymentReminder(input: PaymentReminderInput): CalendarEvent
     endTime: PAYMENT_REMINDER.endTime,
     timezone: social.timezone,
     details: lines.join('\n'),
+    alarmMinutesBefore: 0,
   };
 }
