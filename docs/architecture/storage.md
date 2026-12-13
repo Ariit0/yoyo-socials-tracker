@@ -58,6 +58,30 @@ updateDrinkOrders(socialId, mutator) → T
 
 A third backend, `server/src/store-dynamodb.ts`, exists as a partial prototype (no attendances or drinks) and is **not** wired into the dispatcher.
 
+### Purging Soft-Deleted Data
+
+Soft-deleted records (`deletedUTC`) are kept for **14 days** (`PURGE_RETENTION_DAYS`), then `purgeDeleted()` (`server/src/store/purge.ts`) removes them for good:
+
+| Data | Removed |
+|---|---|
+| Social deleted > 14 days ago | Its record, plus `payments/{id}.json` (and the legacy key), `drinks/menus/{id}.json`, `drinks/orders/{id}.json` and its payments' attendance records |
+| Catalog / menu drink deleted > 14 days ago | The drink (orders keep their own copy of name and price) |
+| Attendance whose payment no longer exists | Once its `updatedUTC` is > 14 days old |
+
+Cancelled drink orders are order history, not soft-deleted, and are kept. Removing an attendee deletes their attendance record straight away (organiser delete and self-unregister).
+
+- **Prod:** an EventBridge rule (`infrastructure/terraform/purge.tf`) invokes the API Lambda daily at 17:00 UTC with `{ "task": "purge" }` (add `"dryRun": true` in a console test event to only report). The result is logged to CloudWatch. Bucket versioning keeps purged objects recoverable.
+- **Local:** `cd server && npm run purge` (`-- --dry-run` to only report).
+
+It reads first and writes only when something has expired, through the normal store functions (same write queue and locking).
+
+### Default Drink Catalog
+
+`DEFAULT_DRINK_CATALOG` (`server/src/store/seed-drinks.ts`) is the standard list of drinks and toppings. `seedDrinkCatalog()` adds each one whose name (case-insensitive) isn't already a live catalog drink, so it is safe to re-run and never changes existing drinks.
+
+- **Local:** `cd server && npm run seed:drinks`
+- **Prod:** Lambda console → `yoyo-api-{env}` → Test, event `{ "task": "seed-drinks" }`
+
 ### Concurrency Model
 
 **Write queue**: A promise chain serializes all mutations within a single process.
