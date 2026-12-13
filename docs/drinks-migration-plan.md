@@ -23,6 +23,7 @@ Migrate drinks functionality from `raymiie/ybc-socials` into this app as a self-
 | Stripe | Not integrated | Tracking only |
 | Stock limits | Deferred | Avoids decrement/restore rules and cross-file consistency for v1 |
 | Toppings | Add-ons to a drink: an order is one drink plus any toppings, each once per drink | Decided 2026-12-13; a topping can't be ordered on its own. `2 ×` a drink doubles its toppings |
+| Distributed socials in breakdowns | Drinks only, no social cost or combined total | Decided 2026-12-13: a distributed share is only finalised at the end of / after the session |
 | Drink payments | Tracked per order, separately from the social (court) cost | Drinks and the social cost can be paid to different people |
 | Routing (frontend) | Extend the existing `pushState`/`popstate` routing | Decided 2026-12-13: one new route (`/drinks`) didn't justify React Router; revisit as its own refactor |
 | Organiser UI | Catalog page (`/drinks`) + a drinks page per social (`/drinks/:socialId`) | A screen dedicated to menu set-up and drink payments; the social's dashboard details link to it ("Manage drinks") |
@@ -191,6 +192,7 @@ Details: `docs/architecture/frontend-architecture.md` → Drinks UI.
 - [x] Toppings as add-ons: server (`041217b`), client (`8418239`), `CheckboxGroup` and topping checkboxes (`ee6339e`, `a5c1dad`), drinks/toppings listed separately (`a0df553`)
 - [x] Drinks page per social at `/drinks/:socialId` (Menu, Drink payments with "Mark all paid", Cost breakdown), replacing the dashboard panel section (`431a069`, `593193d`)
 - [x] Per-attendee cost breakdown (social cost, drinks, total, owed): `utils/costBreakdown.ts`, `AttendeeCostBreakdown`; players see their own group's, using amounts from the registration lookup (`5e9683e`, `79dd403`)
+- [x] Distributed socials show drinks only in breakdowns; `PublicSocialInfo.pricingMode`
 
 Atomic Design rules apply (`FRONTEND_STANDARDS.md`): templates make no API calls, pages own data fetching and `setError`.
 

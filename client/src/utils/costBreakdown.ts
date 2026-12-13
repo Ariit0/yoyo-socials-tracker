@@ -1,4 +1,4 @@
-import { DrinkOrder, DrinkOrderStatus } from '../types';
+import { DrinkOrder, DrinkOrderStatus, PricingMode } from '../types';
 import { isOpenOrder, orderTotalMinor } from './drinkOrderStatus';
 
 /**
@@ -8,6 +8,9 @@ import { isOpenOrder, orderTotalMinor } from './drinkOrderStatus';
  *
  * Court money is still float AUD dollars (see the drinks plan's currency follow-up), so the
  * combined total is only computed when the social's drinks currency is AUD.
+ *
+ * Distributed socials leave the social cost out entirely (`includeSocial: false`): their
+ * per-person share is only final after the session, so totals are drinks only.
  */
 
 export interface BreakdownPerson {
@@ -21,7 +24,7 @@ export interface BreakdownPerson {
 export interface AttendeeBreakdown {
   id: string;
   name: string;
-  /** null = not charged (waitlisted) or no longer registered. */
+  /** null = not charged (waitlisted), no longer registered, or social cost left out. */
   socialMinor: number | null;
   socialPaid: boolean;
   drinksOwedMinor: number; // tab + pay-in-person orders
@@ -53,12 +56,19 @@ export function canCombine(currency: string): boolean {
   return currency === 'AUD';
 }
 
+/** Distributed pricing is only finalised after the session, so it isn't part of breakdowns. */
+export function includesSocialCost(pricingMode: PricingMode): boolean {
+  return pricingMode !== 'distributed';
+}
+
 export function buildBreakdown(
   people: BreakdownPerson[],
   orders: DrinkOrder[],
-  currency: string
+  currency: string,
+  { includeSocial = true }: { includeSocial?: boolean } = {}
 ): { rows: AttendeeBreakdown[]; totals: BreakdownTotals } {
-  const combine = canCombine(currency);
+  // Without a social cost the totals are drinks only, so currencies never mix.
+  const combine = !includeSocial || canCombine(currency);
   const byAttendee = new Map<string, DrinkOrder[]>();
   for (const order of [...orders].sort((a, b) => a.createdUTC.localeCompare(b.createdUTC))) {
     byAttendee.set(order.attendeeId, [...(byAttendee.get(order.attendeeId) ?? []), order]);
@@ -88,7 +98,7 @@ export function buildBreakdown(
 
   const known = new Set(people.map((p) => p.id));
   const rows = people.map((p) =>
-    row(p.id, p.name, p.waitlisted ? null : courtAmountToMinor(p.amount), p.paid, false)
+    row(p.id, p.name, p.waitlisted || !includeSocial ? null : courtAmountToMinor(p.amount), p.paid, false)
   );
   // Orders from attendees who have since been removed still count.
   for (const [attendeeId, list] of byAttendee) {

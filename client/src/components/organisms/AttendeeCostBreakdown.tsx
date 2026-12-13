@@ -13,6 +13,8 @@ interface AttendeeCostBreakdownProps {
   currency: string;
   /** Social + drinks can only be added up when both are AUD (court money is float AUD). */
   combined: boolean;
+  /** False for distributed socials: the social cost isn't final until after the session. */
+  showSocial?: boolean;
   /** List each attendee's drink orders under their row. */
   showOrders?: boolean;
   /** Drink names for legacy orders without a name snapshot. */
@@ -22,7 +24,7 @@ interface AttendeeCostBreakdownProps {
 }
 
 const muted: React.CSSProperties = { color: color.textSecondary, fontSize: '0.8rem' };
-const COLUMNS = 'minmax(7rem, 2fr) repeat(4, minmax(4.5rem, 1fr))';
+const columns = (money: number) => `minmax(7rem, 2fr) repeat(${money}, minmax(4.5rem, 1fr))`;
 const cell: React.CSSProperties = { textAlign: 'right' };
 
 const Money: React.FC<{ minor: number | null; currency: string; dash?: string }> = ({ minor, currency, dash = '—' }) => (
@@ -38,13 +40,15 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
   totals,
   currency,
   combined,
+  showSocial = true,
   showOrders = false,
   drinkNames,
   showTotals = true,
 }) => {
   const grid: React.CSSProperties = {
     display: 'grid',
-    gridTemplateColumns: COLUMNS,
+    // Without the social cost, Total would just repeat Drinks, so both columns go.
+    gridTemplateColumns: columns(showSocial ? 4 : 2),
     gap: '0.5rem',
     alignItems: 'baseline',
     padding: '0.45rem 0',
@@ -55,9 +59,9 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
     <Box style={{ overflowX: 'auto' }}>
       <Box style={{ ...grid, fontWeight: 600, fontSize: '0.85rem', color: color.textSecondary }}>
         <Typography variant="span">Attendee</Typography>
-        <Typography variant="span" style={cell}>Social cost</Typography>
+        {showSocial && <Typography variant="span" style={cell}>Social cost</Typography>}
         <Typography variant="span" style={cell}>Drinks</Typography>
-        <Typography variant="span" style={cell}>Total</Typography>
+        {showSocial && <Typography variant="span" style={cell}>Total</Typography>}
         <Typography variant="span" style={cell}>Still owed</Typography>
       </Box>
 
@@ -67,16 +71,18 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
             {row.name}
             {row.removed && <Typography variant="span" style={muted}> (removed)</Typography>}
           </Typography>
-          <Box style={cell}>
-            {row.socialMinor === null ? (
-              <Typography variant="span" style={muted}>{row.removed ? '—' : 'Waitlisted'}</Typography>
-            ) : (
-              <>
-                <Money minor={row.socialMinor} currency="AUD" />{' '}
-                <Badge variant={row.socialPaid ? 'success' : 'danger'}>{row.socialPaid ? 'Paid' : 'Owes'}</Badge>
-              </>
-            )}
-          </Box>
+          {showSocial && (
+            <Box style={cell}>
+              {row.socialMinor === null ? (
+                <Typography variant="span" style={muted}>{row.removed ? '—' : 'Waitlisted'}</Typography>
+              ) : (
+                <>
+                  <Money minor={row.socialMinor} currency="AUD" />{' '}
+                  <Badge variant={row.socialPaid ? 'success' : 'danger'}>{row.socialPaid ? 'Paid' : 'Owes'}</Badge>
+                </>
+              )}
+            </Box>
+          )}
           <Box style={cell}>
             <Money minor={row.drinksMinor} currency={currency} />
             {row.drinksMinor > 0 && (
@@ -85,9 +91,11 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
               </Typography>
             )}
           </Box>
-          <Box style={{ ...cell, fontWeight: 600 }}>
-            <Money minor={row.totalMinor} currency={currency} dash="n/a" />
-          </Box>
+          {showSocial && (
+            <Box style={{ ...cell, fontWeight: 600 }}>
+              <Money minor={row.totalMinor} currency={currency} dash="n/a" />
+            </Box>
+          )}
           <Box style={{ ...cell, color: (row.owedMinor ?? 0) > 0 ? color.danger : color.success }}>
             <Money minor={row.owedMinor} currency={currency} dash="n/a" />
           </Box>
@@ -115,24 +123,32 @@ const AttendeeCostBreakdown: React.FC<AttendeeCostBreakdownProps> = ({
       {showTotals && rows.length > 1 && (
         <Box style={{ ...grid, fontWeight: 700, borderBottom: 'none' }}>
           <Typography variant="span">Total</Typography>
-          <Box style={cell}>
-            <Money minor={totals.socialMinor} currency="AUD" />
-            <Typography variant="span" style={{ ...muted, display: 'block', fontWeight: 400 }}>
-              {formatMinor(totals.socialOwedMinor, 'AUD')} owed
-            </Typography>
-          </Box>
+          {showSocial && (
+            <Box style={cell}>
+              <Money minor={totals.socialMinor} currency="AUD" />
+              <Typography variant="span" style={{ ...muted, display: 'block', fontWeight: 400 }}>
+                {formatMinor(totals.socialOwedMinor, 'AUD')} owed
+              </Typography>
+            </Box>
+          )}
           <Box style={cell}>
             <Money minor={totals.drinksMinor} currency={currency} />
             <Typography variant="span" style={{ ...muted, display: 'block', fontWeight: 400 }}>
               {formatMinor(totals.drinksOwedMinor, currency)} owed
             </Typography>
           </Box>
-          <Box style={cell}><Money minor={totals.totalMinor} currency={currency} dash="n/a" /></Box>
+          {showSocial && <Box style={cell}><Money minor={totals.totalMinor} currency={currency} dash="n/a" /></Box>}
           <Box style={cell}><Money minor={totals.owedMinor} currency={currency} dash="n/a" /></Box>
         </Box>
       )}
 
-      {!combined && (
+      {!showSocial && (
+        <Typography style={{ ...muted, marginTop: '0.5rem' }}>
+          Social cost is finalised after the session.
+        </Typography>
+      )}
+
+      {showSocial && !combined && (
         <Typography style={{ ...muted, marginTop: '0.5rem' }}>
           Social costs are in AUD and drinks in {currency}, so they aren't added together.
         </Typography>

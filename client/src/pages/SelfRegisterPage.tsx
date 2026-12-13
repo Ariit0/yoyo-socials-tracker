@@ -3,7 +3,7 @@ import { getPublicSocial, selfRegisterForSocial, deletePaymentFromSocial, getMyR
 import { setError } from '../contexts/ErrorStore';
 import { DrinkOrder, MyRegistration, Payment, PublicSocialInfo } from '../types';
 import AttendeeCostBreakdown from '../components/organisms/AttendeeCostBreakdown';
-import { buildBreakdown, canCombine } from '../utils/costBreakdown';
+import { buildBreakdown, canCombine, includesSocialCost } from '../utils/costBreakdown';
 import { usePublicDrinks } from '../hooks/useDrinks';
 import PublicDrinkOrder, { OrderingPerson, PublicOrderValues } from '../components/organisms/PublicDrinkOrder';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
@@ -292,14 +292,18 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     .map((a) => ({ id: a.id, name: a.name, waitlisted: a.waitlistPosition != null }));
 
   // Social cost and drinks for the visitor's group (paid separately, possibly to different people).
+  // Distributed socials show drinks only: their share is only final after the session.
+  const showSocialCost = includesSocialCost(social.pricingMode);
   const breakdown = buildBreakdown(
     mine.map((r) => ({ id: r.id, name: r.name, amount: r.amount, paid: r.paid, waitlisted: r.waitlistPosition != null })),
     drinks.orders,
-    social.currency
+    social.currency,
+    { includeSocial: showSocialCost }
   );
+  // With drinks only and nothing ordered there's nothing to show.
   const costsSection =
-    mine.length > 0 ? (
-      <Box style={{ marginBottom: '1rem' }}>
+    mine.length > 0 && (showSocialCost || drinks.orders.length > 0) ? (
+      <Box>
         <Typography variant="h3" spacing="xs" style={{ fontSize: '1rem' }}>
           Your costs
         </Typography>
@@ -308,6 +312,7 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
           totals={breakdown.totals}
           currency={social.currency}
           combined={canCombine(social.currency)}
+          showSocial={showSocialCost}
         />
       </Box>
     ) : null;

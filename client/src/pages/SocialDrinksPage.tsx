@@ -11,7 +11,7 @@ import { addToast } from '../contexts/ToastStore';
 import { useDrinkCatalog, useSocialDrinkMenu, useSocialDrinkOrders } from '../hooks/useDrinks';
 import { DrinkOrder, DrinkOrderStatus, SocialDrink, SocialSummary } from '../types';
 import { ORDER_STATUS_LABEL } from '../utils/drinkOrderStatus';
-import { buildBreakdown, canCombine } from '../utils/costBreakdown';
+import { buildBreakdown, canCombine, includesSocialCost } from '../utils/costBreakdown';
 
 const DEFAULT_CURRENCY = 'AUD';
 
@@ -149,6 +149,7 @@ const SocialDrinks: React.FC<{
     }
   };
 
+  const showSocial = includesSocialCost(social.pricingMode);
   const breakdown = buildBreakdown(
     social.payments.map((p) => ({
       id: p.id,
@@ -158,7 +159,8 @@ const SocialDrinks: React.FC<{
       waitlisted: p.waitlistPosition != null,
     })),
     orders.orders,
-    currency
+    currency,
+    { includeSocial: showSocial }
   );
 
   const handleCopyFrom = (fromSocialId: string) => {
@@ -227,6 +229,7 @@ const SocialDrinks: React.FC<{
           totals={breakdown.totals}
           currency={currency}
           combined={canCombine(currency)}
+          showSocial={showSocial}
           showOrders
           drinkNames={drinkNames}
         />
