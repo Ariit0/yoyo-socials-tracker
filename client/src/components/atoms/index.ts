@@ -20,3 +20,6 @@ export type { TypographyProps, TypographyVariant, TypographySpacing } from './Ty
 
 export { default as RadioSelect } from './RadioSelect';
 export type { RadioOption, RadioSelectProps } from './RadioSelect';
+
+export { default as Select } from './Select';
+export type { SelectOption, SelectProps } from './Select';
