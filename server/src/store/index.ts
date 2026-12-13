@@ -1,4 +1,5 @@
 import type { Attendance, DrinkOrder, CatalogDrink, Payment, SocialDrink, StoreData } from '../types.js';
+import { migrateDrinkOrders } from './store-migrate.js';
 
 let _readStore: (() => Promise<StoreData>) | undefined;
 let _updateStore: ((mutator: (data: StoreData) => unknown) => Promise<unknown>) | undefined;
@@ -144,10 +145,12 @@ export const updateDrinkMenu = async <T>(
   mutator: (drinks: SocialDrink[]) => T | Promise<T>
 ): Promise<T> => (await drinksBackend()).updateDrinkMenu(socialId, mutator);
 
+// Orders are migrated here, once for both backends (see migrateDrinkOrders).
 export const readDrinkOrders = async (socialId: string): Promise<DrinkOrder[]> =>
-  (await drinksBackend()).readDrinkOrders(socialId);
+  migrateDrinkOrders(await (await drinksBackend()).readDrinkOrders(socialId));
 
 export const updateDrinkOrders = async <T>(
   socialId: string,
   mutator: (orders: DrinkOrder[]) => T | Promise<T>
-): Promise<T> => (await drinksBackend()).updateDrinkOrders(socialId, mutator);
+): Promise<T> =>
+  (await drinksBackend()).updateDrinkOrders(socialId, (orders) => mutator(migrateDrinkOrders(orders)));

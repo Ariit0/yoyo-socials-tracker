@@ -44,14 +44,23 @@ export interface SocialDrink {
 }
 
 /** A drink order placed by an attendee at a social. Stored in drinks/orders/{socialId}.json. */
+/** A topping added to an ordered drink — a snapshot of the menu topping at order time. */
+export interface OrderTopping {
+  drinkId: string; // SocialDrink.id of a kind 'topping' menu item
+  name: string;
+  unitPriceMinor: number; // added once per drink
+}
+
 export interface DrinkOrder {
   id: string;
   socialId: string;
   attendeeId: string; // Payment.id of the attendee who ordered
   attendeeName: string; // snapshot of Payment.participantName at order time
-  drinkId: string; // references SocialDrink.id
+  drinkId: string; // references SocialDrink.id (a 'drink'; legacy orders may reference a topping)
+  drinkName?: string; // snapshot of the drink's name; missing on orders placed before toppings
+  toppings: OrderTopping[]; // add-ons, each once per drink; [] for legacy orders (backfilled on read)
   qty: number; // positive integer
-  unitPriceMinor: number; // price snapshot in integer minor units at order time
+  unitPriceMinor: number; // the drink's price snapshot (minor units), excluding toppings
   currency: string; // ISO 4217 code — snapshot of the drink's currency
   status: DrinkOrderStatus;
   note?: string; // e.g. "less sugar"

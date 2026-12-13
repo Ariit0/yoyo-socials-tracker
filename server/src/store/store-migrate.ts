@@ -1,4 +1,4 @@
-import { Payment, Social } from '../types.js';
+import { DrinkOrder, Payment, Social } from '../types.js';
 
 /**
  * Backfill `createdUTC` and `updatedUTC` on entities that lack them.
@@ -36,4 +36,15 @@ export function migrateTimestamps(socials: Social[], payments: Payment[]): void 
       payment.version = 1;
     }
   }
+}
+
+/**
+ * Backfill `toppings: []` on drink orders placed before toppings were add-ons (each order was
+ * a single menu item, toppings included). Idempotent.
+ */
+export function migrateDrinkOrders(orders: DrinkOrder[]): DrinkOrder[] {
+  for (const order of orders) {
+    if (!Array.isArray(order.toppings)) order.toppings = [];
+  }
+  return orders;
 }

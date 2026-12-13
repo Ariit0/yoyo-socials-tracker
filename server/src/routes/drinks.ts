@@ -10,7 +10,7 @@ import {
   readDrinkOrders,
   updateDrinkOrders,
 } from '../store/index.js';
-import { CatalogDrink, DrinkKind, DrinkOrder, DrinkOrderStatus, Social, SocialDrink } from '../types.js';
+import { CatalogDrink, DrinkKind, DrinkOrder, DrinkOrderStatus, OrderTopping, Social, SocialDrink } from '../types.js';
 import { DEFAULT_CURRENCY, isCurrencyCode, isValidMinorAmount, socialCurrency } from '../utils/currency.js';
 import { getTodayInTimezone } from '../utils/date.js';
 import {
@@ -68,7 +68,8 @@ interface UpdateOrderStatusBody {
 
 interface PlaceOrderBody {
   attendeeId: string; // Payment.id of a registered (non-waitlisted) attendee in the caller's token group
-  drinkId: string; // SocialDrink.id
+  drinkId: string; // SocialDrink.id of a kind 'drink' item
+  toppingIds?: string[]; // SocialDrink.ids of kind 'topping' items, each added once per drink
   qty: number;
   status: DrinkOrderStatus; // payment mode: 'tab' (card) or 'unpaid' (in person)
   note?: string;
@@ -84,6 +85,7 @@ type SocialParams = { Params: { socialId: string } };
 
 const DRINK_KINDS: readonly DrinkKind[] = ['drink', 'topping'];
 const MAX_NOTE_LENGTH = 200;
+const MAX_TOPPINGS = 10;
 
 function isValidKind(value: unknown): value is DrinkKind {
   return DRINK_KINDS.some((kind) => kind === value);
@@ -397,7 +399,7 @@ export default async function drinksPlugin(f: FastifyInstance) {
   f.post<SocialParams & { Body: PlaceOrderBody }>('/public/:socialId/orders', async (request, reply) => {
     const { socialId } = request.params;
     const body: Partial<PlaceOrderBody> = request.body ?? {};
-    const { attendeeId, drinkId, qty, status, note } = body;
+    const { attendeeId, drinkId, qty, status, note, toppingIds = [] } = body;
 
     if (typeof attendeeId !== 'string' || !attendeeId) {
       return reply.code(400).send({ error: 'attendeeId is required' });
@@ -413,6 +415,14 @@ export default async function drinksPlugin(f: FastifyInstance) {
     }
     if (note !== undefined && (typeof note !== 'string' || note.length > MAX_NOTE_LENGTH)) {
       return reply.code(400).send({ error: `note must be a string of at most ${MAX_NOTE_LENGTH} characters` });
+    }
+    if (
+      !Array.isArray(toppingIds) ||
+      toppingIds.length > MAX_TOPPINGS ||
+      !toppingIds.every((id) => typeof id === 'string' && id) ||
+      new Set(toppingIds).size !== toppingIds.length
+    ) {
+      return reply.code(400).send({ error: `toppingIds must be up to ${MAX_TOPPINGS} distinct topping IDs` });
     }
 
     const social = await findSocial(socialId);
@@ -434,8 +444,20 @@ export default async function drinksPlugin(f: FastifyInstance) {
       return reply.code(403).send({ error: 'Waitlisted attendees cannot order drinks' });
     }
 
-    const drink = (await readDrinkMenu(socialId)).find((d) => d.id === drinkId && !d.deletedUTC);
+    const liveMenu = (await readDrinkMenu(socialId)).filter((d) => !d.deletedUTC);
+    const drink = liveMenu.find((d) => d.id === drinkId);
     if (!drink) return reply.code(404).send({ error: 'Drink not found' });
+    if (drink.kind !== 'drink') {
+      return reply.code(400).send({ error: 'Toppings are add-ons: order a drink and add toppings to it' });
+    }
+    const toppings: OrderTopping[] = [];
+    for (const id of toppingIds) {
+      const topping = liveMenu.find((d) => d.id === id);
+      if (!topping || topping.kind !== 'topping') {
+        return reply.code(400).send({ error: 'Each toppingId must be a topping on this menu' });
+      }
+      toppings.push({ drinkId: topping.id, name: topping.name, unitPriceMinor: topping.priceMinor });
+    }
 
     const now = new Date().toISOString();
     const trimmedNote = note?.trim();
@@ -445,6 +467,8 @@ export default async function drinksPlugin(f: FastifyInstance) {
       attendeeId: attendee.id,
       attendeeName: attendee.participantName, // from the server, never the client
       drinkId: drink.id,
+      drinkName: drink.name,
+      toppings,
       qty,
       unitPriceMinor: drink.priceMinor,
       currency: drink.currency,
