@@ -1,4 +1,4 @@
-import { Attendance, DrinkOrder, StoreData } from './types.js';
+import { Attendance, DrinkOrder, CatalogDrink, SocialDrink, StoreData } from './types.js';
 import { migrateTimestamps } from './store/store-migrate.js';
 
 const BUCKET = process.env.S3_BUCKET_NAME;
@@ -39,8 +39,14 @@ function paymentsObjectKey(socialId: string): string {
   return `payments/${socialId}.json`;
 }
 
-function drinksObjectKey(socialId: string): string {
-  return `drinks/${socialId}.json`;
+const DRINK_CATALOG_KEY = 'drinks/catalog.json';
+
+function drinkMenuObjectKey(socialId: string): string {
+  return `drinks/menus/${socialId}.json`;
+}
+
+function drinkOrdersObjectKey(socialId: string): string {
+  return `drinks/orders/${socialId}.json`;
 }
 
 /** Check if an error represents a missing S3 object (NoSuchKey). */
@@ -85,8 +91,6 @@ export async function readStore(): Promise<StoreData> {
         socials: [],
         payments: [],
         attendances: [],
-        masterDrinks: [],
-        socialDrinksBySocial: new Map(),
       };
     throw err;
   }
@@ -123,8 +127,6 @@ export async function readStore(): Promise<StoreData> {
     socials,
     payments,
     attendances,
-    masterDrinks: [],
-    socialDrinksBySocial: new Map(),
   };
 }
 
@@ -252,9 +254,10 @@ export async function updateAttendances<T>(
   return next;
 }
 
-export async function readDrinks(socialId: string): Promise<DrinkOrder[]> {
+/** Read a JSON array object, returning [] if it does not exist. */
+async function readJsonArray<T>(key: string): Promise<T[]> {
   try {
-    const data = await readJson<DrinkOrder[]>(drinksObjectKey(socialId));
+    const data = await readJson<T[]>(key);
     return Array.isArray(data) ? data : [];
   } catch (err: unknown) {
     if (isNoSuchKey(err)) return [];
@@ -262,18 +265,46 @@ export async function readDrinks(socialId: string): Promise<DrinkOrder[]> {
   }
 }
 
-export async function updateDrinks<T>(
-  socialId: string,
-  mutator: (drinks: DrinkOrder[]) => T | Promise<T>
-): Promise<T> {
+/** Read-mutate-write a JSON array object through the shared write queue. */
+function updateJsonArray<E, T>(key: string, mutator: (items: E[]) => T | Promise<T>): Promise<T> {
   const run = async (): Promise<T> => {
-    const drinks = await readDrinks(socialId);
-    const result = await mutator(drinks);
-    await writeJson(drinksObjectKey(socialId), drinks);
+    const items = await readJsonArray<E>(key);
+    const result = await mutator(items);
+    await writeJson(key, items);
     return result;
   };
 
   const next = writeQueue.then(run, run);
   writeQueue = next.then(() => undefined, () => undefined);
   return next;
+}
+
+export function readCatalogDrinks(): Promise<CatalogDrink[]> {
+  return readJsonArray<CatalogDrink>(DRINK_CATALOG_KEY);
+}
+
+export function updateCatalogDrinks<T>(mutator: (drinks: CatalogDrink[]) => T | Promise<T>): Promise<T> {
+  return updateJsonArray(DRINK_CATALOG_KEY, mutator);
+}
+
+export function readDrinkMenu(socialId: string): Promise<SocialDrink[]> {
+  return readJsonArray<SocialDrink>(drinkMenuObjectKey(socialId));
+}
+
+export function updateDrinkMenu<T>(
+  socialId: string,
+  mutator: (drinks: SocialDrink[]) => T | Promise<T>
+): Promise<T> {
+  return updateJsonArray(drinkMenuObjectKey(socialId), mutator);
+}
+
+export function readDrinkOrders(socialId: string): Promise<DrinkOrder[]> {
+  return readJsonArray<DrinkOrder>(drinkOrdersObjectKey(socialId));
+}
+
+export function updateDrinkOrders<T>(
+  socialId: string,
+  mutator: (orders: DrinkOrder[]) => T | Promise<T>
+): Promise<T> {
+  return updateJsonArray(drinkOrdersObjectKey(socialId), mutator);
 }

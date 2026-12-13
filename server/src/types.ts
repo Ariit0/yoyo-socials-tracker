@@ -16,51 +16,43 @@ export type DrinkOrderStatus = (typeof DrinkOrderStatus)[keyof typeof DrinkOrder
 /** Drink kind — separates beverages from add-ons like extra toppings. */
 export type DrinkKind = 'drink' | 'topping';
 
-/** A master drink template (shared across all socials). */
-export interface MasterDrink {
+/** A reusable catalog drink (shared across all socials). Stored in drinks/catalog.json. */
+export interface CatalogDrink {
   id: string;
   name: string;
-  priceCents: number;
+  priceCents: number; // base price in integer cents
   kind: DrinkKind;
-  active: boolean;
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
+  deletedUTC?: string | null; // ISO 8601 — set on soft delete
 }
 
-/** A drink assigned to a specific social (price snapshot from master + optional custom name). */
+/** A drink on one social's menu. Stored in drinks/menus/{socialId}.json. */
 export interface SocialDrink {
   id: string;
   socialId: string;
-  masterDrinkId: string | null; // null = custom one-off drink
-  name: string;
-  priceCents: number;
+  catalogDrinkId: string | null; // catalog drink it was copied from; null = custom one-off drink
+  name: string; // snapshot of the catalog name, or a custom name
+  priceCents: number; // price snapshot in integer cents, frozen at assignment
   kind: DrinkKind;
-  active: boolean;
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
+  deletedUTC?: string | null; // ISO 8601 — set on soft delete
 }
 
-/** A drink order placed by an attendee at a specific social. */
+/** A drink order placed by an attendee at a social. Stored in drinks/orders/{socialId}.json. */
 export interface DrinkOrder {
   id: string;
   socialId: string;
   attendeeId: string; // UUID referencing the attendee
-  attendeeName: string;
-  drinkId: string;
-  qty: number;
-  unitCents: number; // price snapshot at order time
+  attendeeName: string; // display name snapshot
+  drinkId: string; // references SocialDrink.id
+  qty: number; // positive integer
+  unitCents: number; // price snapshot in integer cents at order time
   status: DrinkOrderStatus;
-  note: string | null; // e.g. "less sugar"
+  note?: string; // e.g. "less sugar"
   createdUTC: string; // ISO 8601 — set once at creation
   updatedUTC: string; // ISO 8601 — updated on every mutation
-}
-
-/** Per-social drinks data stored in data/drinks/{socialId}.json. */
-export interface DrinksStoreData {
-  socialId: string;
-  masterDrinks: MasterDrink[];
-  socialDrinks: SocialDrink[];
-  orders: DrinkOrder[];
 }
 
 export interface Social {
@@ -124,6 +116,4 @@ export interface StoreData {
   socials: Social[];
   payments: Payment[];
   attendances: Attendance[];
-  masterDrinks: MasterDrink[];
-  socialDrinksBySocial: Map<string, SocialDrink[]>;
 }

@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Attendance, DrinkOrder, Payment, Social, StoreData } from './types.js';
+import { Attendance, DrinkOrder, CatalogDrink, Payment, Social, SocialDrink, StoreData } from './types.js';
 import { migrateTimestamps } from './store/store-migrate.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -20,8 +20,16 @@ function attendancesPath(): string {
   return path.join(DATA_DIR, 'attendances.json');
 }
 
-function drinksPath(socialId: string): string {
-  return path.join(DATA_DIR, 'drinks', `${socialId}.json`);
+function drinkCatalogPath(): string {
+  return path.join(DATA_DIR, 'drinks', 'catalog.json');
+}
+
+function drinkMenuPath(socialId: string): string {
+  return path.join(DATA_DIR, 'drinks', 'menus', `${socialId}.json`);
+}
+
+function drinkOrdersPath(socialId: string): string {
+  return path.join(DATA_DIR, 'drinks', 'orders', `${socialId}.json`);
 }
 
 function readJson<T>(filePath: string): Promise<T> {
@@ -79,8 +87,6 @@ export async function readStore(): Promise<StoreData> {
     socials,
     payments,
     attendances,
-    masterDrinks: [],
-    socialDrinksBySocial: new Map(),
   };
 }
 
@@ -228,10 +234,10 @@ export async function updateAttendances<T>(
   return next;
 }
 
-/** Read drink orders for a single social from its dedicated file. */
-export async function readDrinks(socialId: string): Promise<DrinkOrder[]> {
+/** Read a JSON array file, returning [] if it does not exist. */
+async function readJsonArray<T>(filePath: string): Promise<T[]> {
   try {
-    const data = await readJson<DrinkOrder[]>(drinksPath(socialId));
+    const data = await readJson<T[]>(filePath);
     return Array.isArray(data) ? data : [];
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException).code;
@@ -240,19 +246,52 @@ export async function readDrinks(socialId: string): Promise<DrinkOrder[]> {
   }
 }
 
-/** Update a single social's drink orders file atomically. */
-export async function updateDrinks<T>(
-  socialId: string,
-  mutator: (drinks: DrinkOrder[]) => T | Promise<T>
-): Promise<T> {
+/** Read-mutate-write a JSON array file through the shared write queue. */
+function updateJsonArray<E, T>(filePath: string, mutator: (items: E[]) => T | Promise<T>): Promise<T> {
   const run = async (): Promise<T> => {
-    const drinks = await readDrinks(socialId);
-    const result = await mutator(drinks);
-    await writeJson(drinksPath(socialId), drinks);
+    const items = await readJsonArray<E>(filePath);
+    const result = await mutator(items);
+    await writeJson(filePath, items);
     return result;
   };
 
   const next = writeQueue.then(run, run);
   writeQueue = next.then(() => undefined, () => undefined);
   return next;
+}
+
+/** Read the global drink catalog. */
+export function readCatalogDrinks(): Promise<CatalogDrink[]> {
+  return readJsonArray<CatalogDrink>(drinkCatalogPath());
+}
+
+/** Update the global drink catalog atomically. */
+export function updateCatalogDrinks<T>(mutator: (drinks: CatalogDrink[]) => T | Promise<T>): Promise<T> {
+  return updateJsonArray(drinkCatalogPath(), mutator);
+}
+
+/** Read one social's drink menu. */
+export function readDrinkMenu(socialId: string): Promise<SocialDrink[]> {
+  return readJsonArray<SocialDrink>(drinkMenuPath(socialId));
+}
+
+/** Update one social's drink menu atomically. */
+export function updateDrinkMenu<T>(
+  socialId: string,
+  mutator: (drinks: SocialDrink[]) => T | Promise<T>
+): Promise<T> {
+  return updateJsonArray(drinkMenuPath(socialId), mutator);
+}
+
+/** Read one social's drink orders. */
+export function readDrinkOrders(socialId: string): Promise<DrinkOrder[]> {
+  return readJsonArray<DrinkOrder>(drinkOrdersPath(socialId));
+}
+
+/** Update one social's drink orders atomically. */
+export function updateDrinkOrders<T>(
+  socialId: string,
+  mutator: (orders: DrinkOrder[]) => T | Promise<T>
+): Promise<T> {
+  return updateJsonArray(drinkOrdersPath(socialId), mutator);
 }

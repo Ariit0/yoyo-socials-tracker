@@ -1,4 +1,4 @@
-import type { Attendance, DrinkOrder, Payment, StoreData } from '../types.js';
+import type { Attendance, DrinkOrder, CatalogDrink, Payment, SocialDrink, StoreData } from '../types.js';
 
 let _readStore: (() => Promise<StoreData>) | undefined;
 let _updateStore: ((mutator: (data: StoreData) => unknown) => Promise<unknown>) | undefined;
@@ -11,11 +11,17 @@ let _readAttendances: (() => Promise<Attendance[]>) | undefined;
 let _updateAttendances: (
   mutator: (attendances: Attendance[]) => unknown
 ) => Promise<unknown> | undefined;
-let _readDrinks: ((socialId: string) => Promise<DrinkOrder[]>) | undefined;
-let _updateDrinks: (
-  socialId: string,
-  mutator: (orders: DrinkOrder[]) => unknown
-) => Promise<unknown> | undefined;
+
+/** Drinks store functions — every backend module must export these. */
+interface DrinksBackend {
+  readCatalogDrinks(): Promise<CatalogDrink[]>;
+  updateCatalogDrinks<T>(mutator: (drinks: CatalogDrink[]) => T | Promise<T>): Promise<T>;
+  readDrinkMenu(socialId: string): Promise<SocialDrink[]>;
+  updateDrinkMenu<T>(socialId: string, mutator: (drinks: SocialDrink[]) => T | Promise<T>): Promise<T>;
+  readDrinkOrders(socialId: string): Promise<DrinkOrder[]>;
+  updateDrinkOrders<T>(socialId: string, mutator: (orders: DrinkOrder[]) => T | Promise<T>): Promise<T>;
+}
+let _drinks: DrinksBackend | undefined;
 
 async function ensureS3() {
   if (!_readStore) {
@@ -26,8 +32,7 @@ async function ensureS3() {
     _updatePayments = s3.updatePayments;
     _readAttendances = s3.readAttendances;
     _updateAttendances = s3.updateAttendances;
-    _readDrinks = s3.readDrinks;
-    _updateDrinks = s3.updateDrinks;
+    _drinks = s3;
   }
 }
 
@@ -39,8 +44,7 @@ async function ensureLocal() {
   _updatePayments = local.updatePayments;
   _readAttendances = local.readAttendances;
   _updateAttendances = local.updateAttendances;
-  _readDrinks = local.readDrinks;
-  _updateDrinks = local.updateDrinks;
+  _drinks = local;
 }
 
 // Environment-based storage selection: S3 (AWS) > local file (development)
@@ -119,26 +123,31 @@ export const updateAttendances = <T>(
         return _updateAttendances!(mutator) as Promise<T>;
       })();
 
-export const readDrinks: (socialId: string) => Promise<DrinkOrder[]> = USE_S3
-  ? async (socialId) => {
-      await ensureS3();
-      return _readDrinks!(socialId);
-    }
-  : async (socialId) => {
-      await ensureLocal();
-      return _readDrinks!(socialId);
-    };
+async function drinksBackend(): Promise<DrinksBackend> {
+  if (USE_S3) await ensureS3();
+  else await ensureLocal();
+  return _drinks!;
+}
 
-export const updateDrinks = <T>(
+export const readCatalogDrinks = async (): Promise<CatalogDrink[]> =>
+  (await drinksBackend()).readCatalogDrinks();
+
+export const updateCatalogDrinks = async <T>(
+  mutator: (drinks: CatalogDrink[]) => T | Promise<T>
+): Promise<T> => (await drinksBackend()).updateCatalogDrinks(mutator);
+
+export const readDrinkMenu = async (socialId: string): Promise<SocialDrink[]> =>
+  (await drinksBackend()).readDrinkMenu(socialId);
+
+export const updateDrinkMenu = async <T>(
+  socialId: string,
+  mutator: (drinks: SocialDrink[]) => T | Promise<T>
+): Promise<T> => (await drinksBackend()).updateDrinkMenu(socialId, mutator);
+
+export const readDrinkOrders = async (socialId: string): Promise<DrinkOrder[]> =>
+  (await drinksBackend()).readDrinkOrders(socialId);
+
+export const updateDrinkOrders = async <T>(
   socialId: string,
   mutator: (orders: DrinkOrder[]) => T | Promise<T>
-): Promise<T> =>
-  USE_S3
-    ? (async () => {
-        await ensureS3();
-        return _updateDrinks!(socialId, mutator) as Promise<T>;
-      })()
-    : (async () => {
-        await ensureLocal();
-        return _updateDrinks!(socialId, mutator) as Promise<T>;
-      })();
+): Promise<T> => (await drinksBackend()).updateDrinkOrders(socialId, mutator);

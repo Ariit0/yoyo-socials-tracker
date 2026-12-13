@@ -67,8 +67,6 @@ export async function readStore(): Promise<StoreData> {
     socials,
     payments,
     attendances: [],
-    masterDrinks: [],
-    socialDrinksBySocial: new Map(),
   };
 }
 export async function readPayments(socialId: string): Promise<Payment[]> {
