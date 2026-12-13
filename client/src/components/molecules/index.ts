@@ -8,3 +8,7 @@ export { default as VersionFooter } from './VersionFooter';
 
 export { default as DrinkForm } from './DrinkForm';
 export type { DrinkFormValues } from './DrinkForm';
+
+export { default as TabBar } from './TabBar';
+export type { TabBarItem } from './TabBar';
+export { default as List } from './List';

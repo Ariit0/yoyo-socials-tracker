@@ -1,6 +1,7 @@
 import React from 'react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'icon' | 'iconDanger';
+/** `row`: an unstyled full-width button wrapping a list row (lay it out with a class; only inline content). */
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'icon' | 'iconDanger' | 'row';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps
