@@ -23,3 +23,6 @@ export type { RadioOption, RadioSelectProps } from './RadioSelect';
 
 export { default as Select } from './Select';
 export type { SelectOption, SelectProps } from './Select';
+
+export { default as CheckboxGroup } from './CheckboxGroup';
+export type { CheckboxOption, CheckboxGroupProps } from './CheckboxGroup';
