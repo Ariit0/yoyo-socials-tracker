@@ -16,3 +16,5 @@ export type { DrinksSection } from './DrinksSectionTabs';
 export { default as List } from './List';
 export { default as ThemePicker } from './ThemePicker';
 export type { ThemePickerOption, ThemePickerProps } from './ThemePicker';
+export { default as ShuttleLoader } from './ShuttleLoader';
+export type { ShuttleLoaderProps } from './ShuttleLoader';

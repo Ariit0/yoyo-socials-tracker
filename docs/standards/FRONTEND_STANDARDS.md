@@ -58,7 +58,7 @@ Single-purpose, dumb UI elements. The smallest building blocks.
 - `Typography` — Semantic text element with consistent heading styles and spacing control
 - `Badge` — Pricing mode indicator with `white-space: nowrap` to prevent line breaks
 - `Icon` — Decorative Material Symbols icon (`aria-hidden`), always beside a text label
-- `ShuttleLoader` — Loading indicator: a shuttlecock with legs running in place, with a label (`role="status"`); still under reduced motion
+- `ShuttleMascot` — The app mascot, a shuttlecock with legs (SVG, decorative): `motion="running"` runs in place, `"idle"` runs only while it or its parent is hovered; still under reduced motion
 
 ### Molecules (`components/molecules/`)
 
@@ -76,6 +76,7 @@ Small composable pieces built from atoms.
 - `ErrorBanner` — Dismissible error notification
 - `List` — Compound component for row lists: `<List>`, `<List.Header count first>` (group divider), `<List.Item onClick className>` (a clickable item is a `Button` variant `row` with a chevron, so its content must be spans, not `Box`). Organisms add their own row layout class (e.g. `DrinkSocialList`)
 - `TabBar` — Row of tab buttons; the active tab is the highlighted one
+- `ShuttleLoader` — Loading indicator: a running `ShuttleMascot` over a label (`role="status"`)
 
 ### Organisms (`components/organisms/`)
 

@@ -30,8 +30,8 @@ export type { CheckboxOption, CheckboxGroupProps } from './CheckboxGroup';
 export { default as CalendarLink } from './CalendarLink';
 export type { CalendarLinkProps } from './CalendarLink';
 
-export { default as ShuttleLoader } from './ShuttleLoader';
-export type { ShuttleLoaderProps } from './ShuttleLoader';
+export { default as ShuttleMascot } from './ShuttleMascot';
+export type { ShuttleMascotProps } from './ShuttleMascot';
 
 export { default as Icon } from './Icon';
 export type { IconProps } from './Icon';

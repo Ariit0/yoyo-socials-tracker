@@ -21,7 +21,7 @@ import PublicDrinkOrder, { OrderingPerson, PublicOrderValues } from '../componen
 import SelfRegisterView from '../components/templates/SelfRegisterView';
 import Typography from '../components/atoms/Typography';
 import Box from '../components/atoms/Box';
-import ShuttleLoader from '../components/atoms/ShuttleLoader';
+import ShuttleLoader from '../components/molecules/ShuttleLoader';
 import { buildReturnLink, loadStoredToken, readTokenFromHash, storeToken } from '../utils/returnLink';
 
 interface SelfRegisterPageProps {

@@ -42,8 +42,8 @@ client/src/
 │   ├── paymentReminder.ts    # "Pay for …" reminder event text from a player's costs
 │   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
 ├── components/
-│   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Icon, Input, Modal, RadioSelect, Select, ShuttleLoader, TextArea, Typography
-│   ├── molecules/            # AuthExpiredModal, DrinkForm, DrinksSectionTabs, ErrorBanner, List, LoginForm, TabBar, ThemePicker, VersionFooter
+│   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Icon, Input, Modal, RadioSelect, Select, ShuttleMascot, TextArea, Typography
+│   ├── molecules/            # AuthExpiredModal, DrinkForm, DrinksSectionTabs, ErrorBanner, List, LoginForm, ShuttleLoader, TabBar, ThemePicker, VersionFooter
 │   ├── organisms/            # AttendeeCostBreakdown, DrinkCatalogTable, DrinkOrderList, OwedSummary,
 │   │                         # PublicDrinkOrder, SocialDrinkMenu, SocialForm, SocialList
 │   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView, SocialDrinksView

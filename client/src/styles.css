@@ -1341,91 +1341,94 @@ button.danger-outline:hover:not(:disabled) {
   }
 }
 
-/* ShuttleLoader atom: a shuttlecock with legs, running in place.
+/* ShuttleMascot atom: a shuttlecock with legs. Runs in place when --running, or, when
+   --idle, stands still until it (or its parent) is hovered.
    SVG transform-origins are in viewBox units (0 0 64 64). */
-.shuttle-loader {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 1.25rem 0;
-  color: var(--color-text-secondary);
-}
-
-.shuttle-loader__svg {
+.shuttle-mascot {
   overflow: visible;
+  flex-shrink: 0;
 }
 
-.shuttle-loader__cork,
-.shuttle-loader__band {
+.shuttle-mascot__cork,
+.shuttle-mascot__band {
   fill: var(--color-blue);
 }
 
-.shuttle-loader__skirt {
+.shuttle-mascot__skirt {
   fill: var(--color-bg-surface);
   stroke: var(--color-text-secondary);
   stroke-width: 1.4;
   stroke-linejoin: round;
 }
 
-.shuttle-loader__feathers {
+.shuttle-mascot__feathers {
   fill: none;
   stroke: var(--color-text-secondary);
   stroke-width: 0.9;
   opacity: 0.6;
 }
 
-.shuttle-loader__eye {
+.shuttle-mascot__eye {
   fill: var(--color-bg-surface);
 }
 
-.shuttle-loader__leg {
+.shuttle-mascot__leg {
   fill: none;
   stroke: var(--color-text-primary);
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  animation: shuttle-stride 0.44s ease-in-out infinite alternate;
 }
 
-.shuttle-loader__leg--back {
+.shuttle-mascot__leg--back {
   transform-origin: 29px 44px;
-  animation-direction: alternate-reverse;
   opacity: 0.7;
 }
 
-.shuttle-loader__leg--front {
+.shuttle-mascot__leg--front {
   transform-origin: 35px 44px;
 }
 
-/* Two steps per stride, so the body bobs twice as fast as the legs swing. */
-.shuttle-loader__bob {
-  animation: shuttle-bob 0.22s ease-in-out infinite alternate;
-}
-
-.shuttle-loader__shadow {
+.shuttle-mascot__shadow {
   fill: var(--color-border-secondary);
   transform-origin: 33px 58px;
-  animation: shuttle-shadow 0.22s ease-in-out infinite alternate;
 }
 
-.shuttle-loader__speed line {
+.shuttle-mascot__speed line {
   stroke: var(--color-text-secondary);
   stroke-width: 1.6;
   stroke-linecap: round;
+  opacity: 0;
+}
+
+/* Running: always (--running), or while an idle mascot or its parent is hovered. */
+:is(.shuttle-mascot--running, .shuttle-mascot--idle:hover, :hover > .shuttle-mascot--idle) .shuttle-mascot__leg {
+  animation: shuttle-stride 0.44s ease-in-out infinite alternate;
+}
+
+:is(.shuttle-mascot--running, .shuttle-mascot--idle:hover, :hover > .shuttle-mascot--idle) .shuttle-mascot__leg--back {
+  animation-direction: alternate-reverse;
+}
+
+/* Two steps per stride, so the body bobs twice as fast as the legs swing. */
+:is(.shuttle-mascot--running, .shuttle-mascot--idle:hover, :hover > .shuttle-mascot--idle) .shuttle-mascot__bob {
+  animation: shuttle-bob 0.22s ease-in-out infinite alternate;
+}
+
+:is(.shuttle-mascot--running, .shuttle-mascot--idle:hover, :hover > .shuttle-mascot--idle) .shuttle-mascot__shadow {
+  animation: shuttle-shadow 0.22s ease-in-out infinite alternate;
+}
+
+:is(.shuttle-mascot--running, .shuttle-mascot--idle:hover, :hover > .shuttle-mascot--idle) .shuttle-mascot__speed line {
   animation: shuttle-speed 0.66s linear infinite;
 }
 
-.shuttle-loader__speed line:nth-child(2) {
+:is(.shuttle-mascot--running, .shuttle-mascot--idle:hover, :hover > .shuttle-mascot--idle) .shuttle-mascot__speed line:nth-child(2) {
   animation-delay: -0.22s;
 }
 
-.shuttle-loader__speed line:nth-child(3) {
+:is(.shuttle-mascot--running, .shuttle-mascot--idle:hover, :hover > .shuttle-mascot--idle) .shuttle-mascot__speed line:nth-child(3) {
   animation-delay: -0.44s;
-}
-
-.shuttle-loader__label {
-  font-size: 0.9rem;
 }
 
 @keyframes shuttle-stride {
@@ -1471,17 +1474,29 @@ button.danger-outline:hover:not(:disabled) {
   }
 }
 
+/* Reduced motion: no animation; a running mascot keeps its speed lines, still. */
 @media (prefers-reduced-motion: reduce) {
-  .shuttle-loader__leg,
-  .shuttle-loader__bob,
-  .shuttle-loader__shadow,
-  .shuttle-loader__speed line {
-    animation: none;
+  .shuttle-mascot * {
+    animation: none !important;
   }
 
-  .shuttle-loader__speed {
+  .shuttle-mascot--running .shuttle-mascot__speed line {
     opacity: 0.4;
   }
+}
+
+/* ShuttleLoader molecule: a running mascot over a label. */
+.shuttle-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.25rem 0;
+  color: var(--color-text-secondary);
+}
+
+.shuttle-loader__label {
+  font-size: 0.9rem;
 }
 
 /* ---------------------------------------------------------------------------
