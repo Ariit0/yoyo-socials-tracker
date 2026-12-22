@@ -210,7 +210,21 @@ deploy_frontend() {
       # Zero-downtime: sync without --delete so old files stay in S3 during the
       # invalidation window.  Vite cache-busts all asset filenames (e.g.
       # index-abc123.js), so CloudFront only needs index.html to be refreshed.
-      aws s3 sync "$CLIENT_DIR/dist" "s3://$frontend_bucket"
+      #
+      # Cache headers, so browsers (mobile especially, where a hard refresh is
+      # awkward) pick up a new deploy on their next visit:
+      #   assets/*    hashed names never change content → cache for a year
+      #   everything  else (index.html, unhashed files) → no-cache: the
+      #               browser revalidates on every load (a cheap 304 if unchanged)
+      # Assets go up before index.html so the new HTML never points at a file
+      # that is not there yet.
+      aws s3 sync "$CLIENT_DIR/dist/assets" "s3://$frontend_bucket/assets" \
+        --cache-control "public, max-age=31536000, immutable"
+      aws s3 sync "$CLIENT_DIR/dist" "s3://$frontend_bucket" \
+        --exclude "assets/*" --exclude "index.html" \
+        --cache-control "no-cache"
+      aws s3 cp "$CLIENT_DIR/dist/index.html" "s3://$frontend_bucket/index.html" \
+        --cache-control "no-cache" --content-type "text/html; charset=utf-8"
       log "Frontend uploaded to S3 bucket: $frontend_bucket"
 
       # Invalidate only index.html — assets are hash-busted and already cached

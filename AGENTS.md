@@ -246,9 +246,11 @@ One-command deploy via `deploy.sh` (reads `ENVIRONMENT` env var, default `dev`).
 
 Frontend deploys **without `--delete`** so old files stay in S3 during the CloudFront invalidation window. Vite cache-busts all asset filenames (`index-abc123.js`), so only `index.html` needs invalidation:
 
-1. `aws s3 sync dist s3://bucket` — uploads new files (no deletion)
-2. `cloudfront create-invalidation --paths /index.html` — refreshes HTML only
-3. Users get new HTML → new assets already cached → seamless switch
+1. `aws s3 sync` of `assets/` with `Cache-Control: public, max-age=31536000, immutable` (hashed names, safe to cache forever), then `index.html` and any other root files with `Cache-Control: no-cache` — no deletion
+2. `cloudfront create-invalidation --paths /index.html` — refreshes HTML at the edge
+3. Browsers revalidate `index.html` on every load, so the next visit gets the new build — no hard refresh needed (this matters on mobile, where a hard refresh is awkward)
+
+Keep these headers if the upload changes: without `Cache-Control`, browsers guess how long to keep `index.html` and can serve a stale app for hours.
 
 Old assets stay in S3 until `./deploy.sh cleanup` removes them. Run it a while after a deploy (a day is safe, so tabs left open on the old build, which may still load its lazy chunks, have moved on). It refuses to run unless `client/dist` matches the live `index.html`, and only deletes files that are not in `client/dist`.
 
