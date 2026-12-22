@@ -48,7 +48,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 }) => {
   const [attendeeName, setAttendeeName] = useState('');
   const [copiedReturnLinkId, setCopiedReturnLinkId] = useState<string | null>(null);
-  const [attendedPayments, setAttendedPayments] = useState<Set<string>>(new Set());
   const [modeDraft, setModeDraft] = useState<PricingMode>(social.pricingMode);
   const [fixedPriceDraft, setFixedPriceDraft] = useState<string>(
     minorToInput(social.fixedPriceMinor ?? social.distributedCostMinor, social.currency)
@@ -79,7 +78,6 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setDurationHoursDraft(String(social.durationHours));
     setTubesCostPerSessionDraft(minorToInput(social.tubesCostPerSessionMinor, social.currency));
     setTubesUsedDraft(String(social.tubesUsed));
-    setAttendedPayments(new Set());
   }, [social.id, social.pricingMode, social.fixedPriceMinor, social.distributedCostMinor, social.headcountLimit, social.courtCostPerHourMinor, social.durationHours, social.tubesCostPerSessionMinor, social.tubesUsed, social.currency]);
 
   const registrationUrl = `${window.location.origin}/register/${social.id}`;
@@ -239,30 +237,12 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     setEditingCostBreakdown(false);
   };
 
+  // The mark comes from the server data (payment.attended); the hook updates it optimistically.
   const handleToggleAttendance = async (paymentId: string, currentAttended: boolean) => {
-    const newAttended = !currentAttended;
-    setAttendedPayments((prev) => {
-      const next = new Set(prev);
-      if (newAttended) {
-        next.add(paymentId);
-      } else {
-        next.delete(paymentId);
-      }
-      return next;
-    });
     try {
-      await onToggleAttendance(paymentId, newAttended);
+      await onToggleAttendance(paymentId, !currentAttended);
     } catch {
-      // Rollback on error — refresh will happen via invalidation
-      setAttendedPayments((prev) => {
-        const next = new Set(prev);
-        if (newAttended) {
-          next.delete(paymentId);
-        } else {
-          next.add(paymentId);
-        }
-        return next;
-      });
+      // Rolled back by the hook; the page reports the error.
     }
   };
 
@@ -531,13 +511,13 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                     </Button>
                     <Button
                       variant="icon"
-                      title={attendedPayments.has(payment.id) ? 'Mark absent' : 'Mark present'}
-                      onClick={() => handleToggleAttendance(payment.id, attendedPayments.has(payment.id))}
+                      title={payment.attended ? 'Mark absent' : 'Mark present'}
+                      onClick={() => handleToggleAttendance(payment.id, payment.attended === true)}
                       disabled={busy || isWaitlisted}
-                      className={attendedPayments.has(payment.id) ? 'is-success' : ''}
+                      className={payment.attended ? 'is-success' : ''}
                     >
                       <span className="material-symbols-outlined">
-                        {attendedPayments.has(payment.id) ? 'person_check' : 'person'}
+                        {payment.attended ? 'person_check' : 'person'}
                       </span>
                     </Button>
                     <Button
@@ -555,7 +535,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
                       variant="iconDanger"
                       title="Remove attendee"
                       onClick={() => handleDeletePayment(payment.id, payment.participantName)}
-                      disabled={busy || payment.paid || attendedPayments.has(payment.id)}
+                      disabled={busy || payment.paid || payment.attended === true}
                     >
                       <span className="material-symbols-outlined">close</span>
                     </Button>

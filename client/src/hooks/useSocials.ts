@@ -217,14 +217,22 @@ export function useSocialMutations() {
     mutationFn: ({ paymentId, attended }: { paymentId: string; attended: boolean }) =>
       toggleAttendance(paymentId, attended),
     onMutate: async ({ paymentId, attended }) => {
+      // Stop an in-flight refetch from overwriting the optimistic mark with older data.
+      await queryClient.cancelQueries({ queryKey: SOCIALS_QUERY_KEY });
       const previousSocials = queryClient.getQueryData(SOCIALS_QUERY_KEY) as
         | SocialSummary[]
         | undefined;
+      // Only the social holding this payment changes, and only if the mark really flips.
       queryClient.setQueryData(SOCIALS_QUERY_KEY, (old: SocialSummary[] | undefined) =>
-        (old || []).map((s) => ({
-          ...s,
-          attendedCount: attended ? s.attendedCount + 1 : Math.max(0, s.attendedCount - 1),
-        }))
+        (old || []).map((s) => {
+          const target = s.payments.find((p) => p.id === paymentId);
+          if (!target || (target.attended === true) === attended) return s;
+          return {
+            ...s,
+            attendedCount: attended ? s.attendedCount + 1 : Math.max(0, s.attendedCount - 1),
+            payments: s.payments.map((p) => (p.id === paymentId ? { ...p, attended } : p)),
+          };
+        })
       );
       return { previousSocials };
     },

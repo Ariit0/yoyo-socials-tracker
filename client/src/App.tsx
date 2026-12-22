@@ -163,6 +163,8 @@ const OrganiserLayout: React.FC<SignedInProps> = ({ onLogout, onLogin, authExpir
       setError(dashboard.deleteSocialMutation.error instanceof Error ? dashboard.deleteSocialMutation.error.message : 'Failed to delete social');
     } else if (dashboard.createSocialMutation.isError) {
       setError(dashboard.createSocialMutation.error instanceof Error ? dashboard.createSocialMutation.error.message : 'Failed to create social');
+    } else if (dashboard.toggleAttendanceMutation.isError) {
+      setError(dashboard.toggleAttendanceMutation.error instanceof Error ? dashboard.toggleAttendanceMutation.error.message : 'Failed to update attendance');
     }
   }, [
     dashboard.socialsQuery.isError, dashboard.socialsQuery.error,
@@ -170,6 +172,7 @@ const OrganiserLayout: React.FC<SignedInProps> = ({ onLogout, onLogin, authExpir
     dashboard.deletePaymentMutation.isError, dashboard.deletePaymentMutation.error,
     dashboard.deleteSocialMutation.isError, dashboard.deleteSocialMutation.error,
     dashboard.createSocialMutation.isError, dashboard.createSocialMutation.error,
+    dashboard.toggleAttendanceMutation.isError, dashboard.toggleAttendanceMutation.error,
   ]);
 
   return (

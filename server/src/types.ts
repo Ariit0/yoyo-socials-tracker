@@ -117,6 +117,11 @@ export interface Payment {
   registrationTokenHash?: string; // SHA-256 of the return-link token; server-only, stripped from all responses
 }
 
+/** A payment as sent to the organiser: with the attendee's attendance mark (not stored on the payment). */
+export interface PaymentSummary extends Payment {
+  attended: boolean;
+}
+
 export interface SocialSummary extends Social {
   currency: string; // resolved (never missing)
   participants: number;
@@ -132,7 +137,7 @@ export interface SocialSummary extends Social {
   potentialProfitMinor: number;
   collectedMinor: number;
   outstandingMinor: number;
-  payments: Payment[];
+  payments: PaymentSummary[];
 }
 
 export interface StoreData {

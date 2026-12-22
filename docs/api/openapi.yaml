@@ -129,7 +129,7 @@ components:
           nullable: true
         attended:
           type: boolean
-          description: Whether the attendee showed up to the social session
+          description: Whether the attendee showed up to the social session. Present in organiser responses (SocialSummary.payments); stored separately from the payment (attendances.json), set with PATCH /attendances/{paymentId}.
         createdAt:
           type: string
           format: date-time

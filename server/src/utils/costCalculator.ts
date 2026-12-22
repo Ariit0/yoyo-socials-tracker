@@ -97,8 +97,8 @@ export function buildSocialSummary(
   const activePayments = payments.filter((p) => p.waitlistPosition == null);
   const participants = activePayments.length;
   const totalParticipants = payments.length;
-  const paymentIds = new Set(payments.map((p) => p.id));
-  const attendedCount = attendances.filter((a) => a.attended && paymentIds.has(a.paymentId)).length;
+  const attendedIds = new Set(attendances.filter((a) => a.attended).map((a) => a.paymentId));
+  const attendedCount = payments.filter((p) => attendedIds.has(p.id)).length;
   const totalCourtCostMinor = calculateCourtCost(normalizedSocial);
   const totalTubesCostMinor = calculateTubesCost(normalizedSocial);
   const totalCostMinor = totalCourtCostMinor + totalTubesCostMinor;
@@ -137,6 +137,6 @@ export function buildSocialSummary(
     potentialProfitMinor,
     collectedMinor,
     outstandingMinor,
-    payments,
+    payments: payments.map((p) => ({ ...p, attended: attendedIds.has(p.id) })),
   };
 }

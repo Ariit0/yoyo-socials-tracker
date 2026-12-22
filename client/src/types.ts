@@ -94,6 +94,7 @@ export interface Payment {
   createdAt: string;
   waitlistPosition?: number | null; // null = registered, positive int = waitlist position
   version?: number; // optimistic lock counter (server-side, not used by client)
+  attended?: boolean; // marked present; in organiser responses (SocialSummary.payments) only
 }
 
 export interface SocialSummary {

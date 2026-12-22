@@ -147,7 +147,7 @@ export default async function paymentsPlugin(f: FastifyInstance) {
     const finalPayments = finalStore.payments.filter((p) => p.socialId === social.id);
     reply.send({
       deleted: true,
-      social: buildSocialSummary(finalSocial!, finalPayments),
+      social: buildSocialSummary(finalSocial!, finalPayments, finalStore.attendances),
     });
   });
 }
