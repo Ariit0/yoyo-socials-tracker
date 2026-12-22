@@ -112,6 +112,14 @@ Avoid `value as T` and **never** use `as any` — use route generics, annotation
 
 The footer shows `v` + `client/package.json` `version` (injected as `__APP_VERSION__` in `vite.config.ts`). Bump it when releasing, so a deploy can be verified by looking at the footer.
 
+### Changelog
+
+`CHANGELOG.md` (repo root, [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format) records what changed in each version:
+
+- With every user-visible change (feature, fix, behaviour or deploy change), add a line under **Unreleased** in the right group (Added, Changed, Fixed, Removed, Security), written for the person using the app rather than as a commit message.
+- When bumping the version, in the same commit: rename **Unreleased** to `[x.y.z] - YYYY-MM-DD`, add a fresh empty **Unreleased** above it, and update the compare links at the bottom.
+- Pure refactors, docs and tooling changes don't need an entry.
+
 ### Node version
 
 Always use Node **v26.14.0** (`~/.nvm/versions/node/v26.14.0/bin/node`). Newer versions will fail type-checks.
