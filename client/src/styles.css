@@ -103,6 +103,24 @@ body {
   font-size: 1.75rem;
 }
 
+/* Heading with the shuttle mascot beside it (runs while the heading is hovered). */
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-bottom: 0.25rem;
+}
+
+/* The drawing leaves room on its left for speed lines: pull it left so the body lines up
+   with the text below, and the speed lines run into the margin. */
+.app-brand .shuttle-mascot {
+  margin-left: -0.75rem;
+}
+
+.app-brand h1 {
+  margin: 0;
+}
+
 .app-nav {
   display: flex;
   flex-wrap: wrap;

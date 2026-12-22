@@ -17,6 +17,7 @@ import { clearAuthExpired, getAuthRole, isAuthExpired, issueReturnLink, logout a
 import { AuthRole } from './types';
 import AuthExpiredModal from './components/molecules/AuthExpiredModal';
 import Button from './components/atoms/Button';
+import ShuttleMascot from './components/atoms/ShuttleMascot';
 import DebtPage from './pages/DebtPage';
 import DrinkCatalogPage from './pages/DrinkCatalogPage';
 import DrinkSocialsPage from './pages/DrinkSocialsPage';
@@ -83,7 +84,10 @@ const SignedInShell: React.FC<SignedInProps & {
         <header className="app-header">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
             <div>
-              <Typography variant="h1">Badminton Social Tracker</Typography>
+              <div className="app-brand">
+                <ShuttleMascot size={56} motion="idle" />
+                <Typography variant="h1">Badminton Social Tracker</Typography>
+              </div>
               <p className="app-subtitle">{subtitle}</p>
             </div>
             <nav className="app-nav">
