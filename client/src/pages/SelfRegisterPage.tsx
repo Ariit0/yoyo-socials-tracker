@@ -15,7 +15,7 @@ import { CalendarLinks, googleCalendarUrl, IN_APP_BROWSER_HINT, isInAppBrowser, 
 import { buildPaymentReminder } from '../utils/paymentReminder';
 import CalendarLink from '../components/atoms/CalendarLink';
 import { usePublicDrinks } from '../hooks/useDrinks';
-import { useTheme } from '../hooks/useTheme';
+import { usePageTheme } from '../contexts/ThemeContext';
 import { yoyoTeaMoments } from '../styles/themes';
 import PublicDrinkOrder, { OrderingPerson, PublicOrderValues } from '../components/organisms/PublicDrinkOrder';
 import SelfRegisterView from '../components/templates/SelfRegisterView';
@@ -49,8 +49,9 @@ function toMyRegistration(p: Payment): MyRegistration {
 }
 
 const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
-  // Player-facing page: Yoyo Tea Moments branding. Later this can come from the account's settings.
-  useTheme(yoyoTeaMoments);
+  // Player-facing page: always Yoyo Tea Moments branding, whatever theme the organiser picked.
+  // Later this can come from the account's settings.
+  usePageTheme(yoyoTeaMoments);
 
   const [social, setSocial] = useState<PublicSocialInfo | null>(null);
   const [loading, setLoading] = useState(Boolean(socialId));

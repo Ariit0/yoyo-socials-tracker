@@ -105,7 +105,89 @@ body {
 
 .app-nav {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
+}
+
+/* ThemePicker molecule: a nav button (palette icon, theme name, chevron) that opens a
+   rounded menu of themes. The trigger is a nav button, so it is sized like the others. */
+.theme-picker {
+  position: relative;
+  display: inline-flex;
+}
+
+.theme-picker .theme-picker__trigger {
+  gap: 0.4rem;
+}
+
+.theme-picker__icon {
+  color: var(--color-text-secondary);
+}
+
+.theme-picker__chevron {
+  margin-left: 0.1rem;
+  color: var(--color-text-secondary);
+  transition: transform 0.15s;
+}
+
+.theme-picker__trigger[aria-expanded='true'] .theme-picker__chevron {
+  transform: rotate(180deg);
+}
+
+.theme-picker__menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  padding: 0.3rem;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.theme-picker .btn.theme-picker__option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+  background: none;
+}
+
+.theme-picker .btn.theme-picker__option:hover:not(:disabled),
+.theme-picker .btn.theme-picker__option:focus-visible,
+.theme-picker .btn.theme-picker__option--selected {
+  background: var(--color-bg-hover);
+}
+
+.theme-picker__swatches {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.theme-picker__swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-default);
+}
+
+.theme-picker__swatch + .theme-picker__swatch {
+  margin-left: -0.3rem;
+}
+
+.theme-picker__check {
+  margin-left: auto;
+  padding-left: 0.75rem;
+  color: var(--color-blue);
 }
 
 .app-nav button {
@@ -1259,63 +1341,6 @@ button.danger-outline:hover:not(:disabled) {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Typography atom
-   --------------------------------------------------------------------------- */
-.typography--h1 {
-  font-size: 1.75rem;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--color-text-primary);
-}
-
-.typography--h2 {
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--color-text-primary);
-}
-
-.typography--h3 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--color-text-primary);
-}
-
-.typography--h4 {
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--color-text-primary);
-}
-
-.typography--h5 {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--color-text-primary);
-}
-
-.typography--h6 {
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--color-text-primary);
-}
-
-.typography--p {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--color-text-primary);
-}
-
-.typography--span {
-  font-size: 0.9375rem;
-  line-height: 1;
-  color: var(--color-text-primary);
-}
-
 /* ShuttleLoader atom: a shuttlecock with legs, running in place.
    SVG transform-origins are in viewBox units (0 0 64 64). */
 .shuttle-loader {
@@ -1457,6 +1482,63 @@ button.danger-outline:hover:not(:disabled) {
   .shuttle-loader__speed {
     opacity: 0.4;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Typography atom
+   --------------------------------------------------------------------------- */
+.typography--h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+}
+
+.typography--h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text-primary);
+}
+
+.typography--h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-primary);
+}
+
+.typography--h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-primary);
+}
+
+.typography--h5 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-primary);
+}
+
+.typography--h6 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-primary);
+}
+
+.typography--p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+}
+
+.typography--span {
+  font-size: 0.9375rem;
+  line-height: 1;
+  color: var(--color-text-primary);
 }
 
 /* ---------------------------------------------------------------------------

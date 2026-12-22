@@ -120,10 +120,14 @@ const styles = {
 
 ## Themes
 
-A theme (`client/src/styles/themes.ts`) is plain data: an `id`, a `name` and `colors`, a partial map of token keys to override. `useTheme(theme)` (`client/src/hooks/useTheme.ts`) writes the overrides as `--color-*` variables on `<html>` while the page is mounted and removes them on unmount; anything not overridden keeps its default.
+A theme (`client/src/styles/themes.ts`) is plain data: an `id`, a `name` and `colors`, a partial map of token keys to override. `THEMES` lists the ones on offer: `defaultTheme` (no overrides, so the `:root` values apply) and `yoyoTeaMoments`.
 
-- The register page uses `yoyoTeaMoments` (the Yoyo Tea Moments palette, as in ybc-socials).
-- Per-account branding later: load a `Theme` for the account and pass it to `useTheme`.
+`ThemeProvider` (`client/src/contexts/ThemeContext.tsx`, wrapping the whole app) applies one theme at a time, as `--color-*` variables on `<html>` (plus `data-theme`), before paint. Anything not overridden keeps its default. Components don't read the theme to get colours: they use `var(--color-*)`, so switching themes restyles everything without re-rendering them.
+
+- **`useTheme()`** returns `{ theme, themes, setTheme }`: the organiser's choice, made with the `ThemePicker` in the admin header and remembered on the device (`localStorage` key `theme`). An unknown id falls back to the default.
+- **`usePageTheme(theme)`** makes a page use its own theme while it's mounted, whatever the organiser chose. The register page uses it so players always see `yoyoTeaMoments`. Pass a module-level constant, not a new object each render.
+- To add a theme: define it in `themes.ts` and add it to `THEMES`; the picker lists it automatically.
+- Per-account branding later: load a `Theme` for the account and pass it to `usePageTheme` (players) or make it the default choice (organisers).
 - **Themes only reach colours set through `var(--color-*)`.** The `color` constants in `tokens.ts` are fixed default values, so a component that should follow a theme must use `'var(--color-text-secondary)'` and similar strings, not `color.textSecondary` or hex.
 
 ## Adding New Tokens

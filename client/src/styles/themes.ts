@@ -1,4 +1,4 @@
-import type { ColorKey } from './tokens';
+import { color, type ColorKey } from './tokens';
 
 /**
  * A theme overrides some colour tokens (styles/tokens.ts, mirrored as --color-* CSS variables).
@@ -27,10 +27,17 @@ export function themeCssVars(theme: Theme): Record<string, string> {
   return vars;
 }
 
+/** The app's own look: no overrides, so the :root values in styles.css apply. */
+export const defaultTheme: Theme = {
+  id: 'default',
+  name: 'Default',
+  colors: {},
+};
+
 /** Yoyo Tea Moments (yoyoteamoments.com), as used by ybc-socials: tan, cream and dark brown. */
 export const yoyoTeaMoments: Theme = {
   id: 'yoyo-tea-moments',
-  name: 'Yoyo Tea Moments',
+  name: 'Yoyo Tea',
   colors: {
     success: '#4f6b2f',
     successHover: '#5d7d38',
@@ -75,3 +82,16 @@ export const yoyoTeaMoments: Theme = {
     calendar: '#4a2e1a',
   },
 };
+
+/** The themes an organiser can choose from, default first. */
+export const THEMES: readonly Theme[] = [defaultTheme, yoyoTeaMoments];
+
+/** The theme with this id, or the default for an unknown one (e.g. a removed theme still in storage). */
+export function findTheme(id: string | null | undefined): Theme {
+  return THEMES.find((t) => t.id === id) ?? defaultTheme;
+}
+
+/** A few of the theme's colours (page, surface, accent), for previewing it in the theme picker. */
+export function themeSwatches(theme: Theme): string[] {
+  return (['bgPrimary', 'bgSurface', 'blue'] as const).map((key) => theme.colors[key] ?? color[key]);
+}

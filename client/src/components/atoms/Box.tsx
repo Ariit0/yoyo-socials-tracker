@@ -7,6 +7,10 @@ interface BoxProps {
   variant?: BoxVariant;
   className?: string;
   style?: React.CSSProperties;
+  id?: string;
+  role?: React.AriaRole;
+  /** Accessible name, e.g. for a role="listbox" container. */
+  ariaLabel?: string;
 }
 
 const variantStyles: Record<BoxVariant, React.CSSProperties> = {
@@ -47,9 +51,15 @@ const Box: React.FC<BoxProps> = ({
   variant = 'plain',
   className = '',
   style,
+  id,
+  role,
+  ariaLabel,
 }) => {
   return (
     <div
+      id={id}
+      role={role}
+      aria-label={ariaLabel}
       className={`box box-${variant} ${className}`.trim()}
       style={{ ...variantStyles[variant], ...style }}
     >

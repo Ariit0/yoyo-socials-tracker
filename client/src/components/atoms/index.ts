@@ -32,3 +32,6 @@ export type { CalendarLinkProps } from './CalendarLink';
 
 export { default as ShuttleLoader } from './ShuttleLoader';
 export type { ShuttleLoaderProps } from './ShuttleLoader';
+
+export { default as Icon } from './Icon';
+export type { IconProps } from './Icon';

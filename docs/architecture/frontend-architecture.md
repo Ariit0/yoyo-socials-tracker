@@ -13,7 +13,7 @@ Component rules (Atomic Design, dependency direction, no raw elements, error rou
 | Framework | React 19 with hooks | Functional components only. |
 | Build tool | Vite | Fast HMR, simple production builds, dev proxy to the API. |
 | Server state | TanStack React Query v5 | Caching, refetching and optimistic updates with rollback (`hooks/`). |
-| Client state | `useState` + small module stores | `contexts/ErrorStore.ts` (error banner) and `contexts/ToastStore.tsx` (toasts with Undo). |
+| Client state | `useState` + small module stores | `contexts/ErrorStore.ts` (error banner), `contexts/ToastStore.tsx` (toasts with Undo) and `contexts/ThemeContext.tsx` (the applied theme; see `docs/standards/DESIGN_TOKENS.md` → Themes). |
 | Routing | React Router v7 (`react-router`, declarative mode) | `<BrowserRouter>` + `<Routes>` in `App.tsx`; see [Routing](#routing). |
 | HTTP client | `fetch` wrapper (`api.ts`) | Adds the bearer token, JSON handling and readable errors. |
 | Styling | Plain CSS (`styles.css`) + tokens (`styles/tokens.ts`) | No CSS-in-JS; inline styles use `color` tokens. |
@@ -42,8 +42,8 @@ client/src/
 │   ├── paymentReminder.ts    # "Pay for …" reminder event text from a player's costs
 │   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
 ├── components/
-│   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Input, Modal, RadioSelect, Select, ShuttleLoader, TextArea, Typography
-│   ├── molecules/            # AuthExpiredModal, DrinkForm, DrinksSectionTabs, ErrorBanner, List, LoginForm, TabBar, VersionFooter
+│   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Icon, Input, Modal, RadioSelect, Select, ShuttleLoader, TextArea, Typography
+│   ├── molecules/            # AuthExpiredModal, DrinkForm, DrinksSectionTabs, ErrorBanner, List, LoginForm, TabBar, ThemePicker, VersionFooter
 │   ├── organisms/            # AttendeeCostBreakdown, DrinkCatalogTable, DrinkOrderList, OwedSummary,
 │   │                         # PublicDrinkOrder, SocialDrinkMenu, SocialForm, SocialList
 │   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView, SocialDrinksView

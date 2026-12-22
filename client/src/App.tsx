@@ -23,6 +23,7 @@ import DrinkSocialsPage from './pages/DrinkSocialsPage';
 import { DrinksSection } from './components/molecules/DrinksSectionTabs';
 import SocialDrinksPage from './pages/SocialDrinksPage';
 import ErrorBanner from './components/molecules/ErrorBanner';
+import ThemePicker from './components/molecules/ThemePicker';
 import VersionFooter from './components/molecules/VersionFooter';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import LoginPage from './pages/LoginPage';
@@ -34,6 +35,8 @@ import Typography from './components/atoms/Typography';
 import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 import { ToastProvider } from './contexts/ToastStore';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
+import { themeSwatches } from './styles/themes';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,12 +67,14 @@ interface SignedInProps {
   authExpired: boolean;
 }
 
-/** Header (title, nav, Logout), page content, auth-expired modal and error banner. */
+/** Header (title, nav, extra controls, Logout), page content, auth-expired modal and error banner. */
 const SignedInShell: React.FC<SignedInProps & {
   subtitle: string;
   nav: Array<{ label: string; path: string; active: boolean }>;
+  /** Shown in the nav before Logout (e.g. the admin's theme picker). */
+  headerControls?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ onLogout, onLogin, authExpired, subtitle, nav, children }) => {
+}> = ({ onLogout, onLogin, authExpired, subtitle, nav, headerControls, children }) => {
   const navigate = useNavigate();
   const { error, dismiss } = useErrorBanner();
   return (
@@ -87,6 +92,7 @@ const SignedInShell: React.FC<SignedInProps & {
                   {item.label}
                 </Button>
               ))}
+              {headerControls}
               <Button variant="secondary" onClick={onLogout}>
                 Logout
               </Button>
@@ -120,6 +126,7 @@ const DrinksLayout: React.FC<SignedInProps> = (props) => (
 // ---------------------------------------------------------------------------
 const OrganiserLayout: React.FC<SignedInProps> = ({ onLogout, onLogin, authExpired }) => {
   const dashboard = useDashboard();
+  const { theme, themes, setTheme } = useTheme();
   const onDashboard = useMatch('/');
   const onDebt = useMatch('/debt');
   const onDrinks = useMatch({ path: '/drinks', end: false });
@@ -172,6 +179,13 @@ const OrganiserLayout: React.FC<SignedInProps> = ({ onLogout, onLogin, authExpir
         { label: 'Debts', path: '/debt', active: Boolean(onDebt) },
         { label: 'Drinks', path: '/drinks', active: Boolean(onDrinks) },
       ]}
+      headerControls={
+        <ThemePicker
+          themes={themes.map((t) => ({ id: t.id, name: t.name, swatches: themeSwatches(t) }))}
+          value={theme.id}
+          onChange={setTheme}
+        />
+      }
     >
       <Outlet context={dashboard} />
     </SignedInShell>
@@ -329,14 +343,16 @@ const App: React.FC = () => {
 
 const Root: React.FC = () => (
   <ErrorBoundary>
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-        <VersionFooter version={__APP_VERSION__} />
-      </ToastProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+          <VersionFooter version={__APP_VERSION__} />
+        </ToastProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   </ErrorBoundary>
 );
 
