@@ -57,6 +57,7 @@ Single-purpose, dumb UI elements. The smallest building blocks.
 - `TextArea` — Controlled textarea with `onChange` callback
 - `Typography` — Semantic text element with consistent heading styles and spacing control
 - `Badge` — Pricing mode indicator with `white-space: nowrap` to prevent line breaks
+- `ShuttleLoader` — Loading indicator: a shuttlecock with legs running in place, with a label (`role="status"`); still under reduced motion
 
 ### Molecules (`components/molecules/`)
 

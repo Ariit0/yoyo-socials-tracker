@@ -1316,6 +1316,149 @@ button.danger-outline:hover:not(:disabled) {
   color: var(--color-text-primary);
 }
 
+/* ShuttleLoader atom: a shuttlecock with legs, running in place.
+   SVG transform-origins are in viewBox units (0 0 64 64). */
+.shuttle-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.25rem 0;
+  color: var(--color-text-secondary);
+}
+
+.shuttle-loader__svg {
+  overflow: visible;
+}
+
+.shuttle-loader__cork,
+.shuttle-loader__band {
+  fill: var(--color-blue);
+}
+
+.shuttle-loader__skirt {
+  fill: var(--color-bg-surface);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.shuttle-loader__feathers {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 0.9;
+  opacity: 0.6;
+}
+
+.shuttle-loader__eye {
+  fill: var(--color-bg-surface);
+}
+
+.shuttle-loader__leg {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: shuttle-stride 0.44s ease-in-out infinite alternate;
+}
+
+.shuttle-loader__leg--back {
+  transform-origin: 29px 44px;
+  animation-direction: alternate-reverse;
+  opacity: 0.7;
+}
+
+.shuttle-loader__leg--front {
+  transform-origin: 35px 44px;
+}
+
+/* Two steps per stride, so the body bobs twice as fast as the legs swing. */
+.shuttle-loader__bob {
+  animation: shuttle-bob 0.22s ease-in-out infinite alternate;
+}
+
+.shuttle-loader__shadow {
+  fill: var(--color-border-secondary);
+  transform-origin: 33px 58px;
+  animation: shuttle-shadow 0.22s ease-in-out infinite alternate;
+}
+
+.shuttle-loader__speed line {
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: shuttle-speed 0.66s linear infinite;
+}
+
+.shuttle-loader__speed line:nth-child(2) {
+  animation-delay: -0.22s;
+}
+
+.shuttle-loader__speed line:nth-child(3) {
+  animation-delay: -0.44s;
+}
+
+.shuttle-loader__label {
+  font-size: 0.9rem;
+}
+
+@keyframes shuttle-stride {
+  from {
+    transform: rotate(-32deg);
+  }
+  to {
+    transform: rotate(32deg);
+  }
+}
+
+@keyframes shuttle-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes shuttle-shadow {
+  from {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(0.8);
+    opacity: 0.6;
+  }
+}
+
+@keyframes shuttle-speed {
+  from {
+    transform: translateX(4px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  to {
+    transform: translateX(-6px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shuttle-loader__leg,
+  .shuttle-loader__bob,
+  .shuttle-loader__shadow,
+  .shuttle-loader__speed line {
+    animation: none;
+  }
+
+  .shuttle-loader__speed {
+    opacity: 0.4;
+  }
+}
+
 /* ---------------------------------------------------------------------------
    RadioSelect atom
    --------------------------------------------------------------------------- */

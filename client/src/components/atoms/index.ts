@@ -29,3 +29,6 @@ export type { CheckboxOption, CheckboxGroupProps } from './CheckboxGroup';
 
 export { default as CalendarLink } from './CalendarLink';
 export type { CalendarLinkProps } from './CalendarLink';
+
+export { default as ShuttleLoader } from './ShuttleLoader';
+export type { ShuttleLoaderProps } from './ShuttleLoader';
