@@ -239,10 +239,17 @@ body {
 }
 
 .summary-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   margin-bottom: 1.5rem;
+}
+
+/* Cards grow to fill their row, so a card that wraps onto a row of its own spans the full
+   width (a grid would leave it at one column's width). */
+.summary-grid > * {
+  flex: 1 1 210px;
+  min-width: 0;
 }
 
 .stat-card {
@@ -279,14 +286,16 @@ body {
 
 .main-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 390px) 1fr;
+  /* minmax(0, …): a column may shrink below its content (wide tables scroll inside their
+     card instead of pushing the page wider than the screen). */
+  grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
 
 @media (max-width: 900px) {
   .main-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -312,8 +321,15 @@ body {
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+
+/* Phones: one field per row. */
+@media (max-width: 600px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .form-field {
@@ -373,6 +389,14 @@ body {
   border-color: var(--color-blue);
   background: var(--color-bg-info);
   font-weight: 600;
+}
+
+/* Phones: smaller pricing buttons, still side by side. */
+@media (max-width: 600px) {
+  .pricing-option {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.8rem;
+  }
 }
 
 .preview-box {
