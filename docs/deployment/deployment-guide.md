@@ -67,9 +67,10 @@ terraform apply -auto-approve -target=aws_lambda_function.api
 
 ### Re-deploy frontend only
 ```bash
-cd client && npm run build
-aws s3 sync dist s3://yoyo-social-s3-website --delete
+./deploy.sh frontend
 ```
+
+This uploads without deleting, so browsers still on the old `index.html` can load its assets. A day or so later, remove the old files with `./deploy.sh cleanup` (it lists them and asks before deleting; `FORCE_CLEANUP=true` skips the prompt).
 
 ### Force Lambda re-deploy (skip Terraform)
 If you've already updated the zip but Terraform isn't detecting the change:

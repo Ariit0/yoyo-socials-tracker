@@ -3,12 +3,13 @@
 # deploy.sh — Local deployment script for Yoyo Badminton Social Tracker
 #
 # Usage:
-#   ./deploy.sh [infra|backend|frontend|all]
+#   ./deploy.sh [infra|backend|frontend|cleanup|all]
 #
 # Defaults to 'all' (infra + backend + frontend).
 # Pass 'infra' to only run terraform plan/apply.
 # Pass 'backend' to build & deploy Lambda.
 # Pass 'frontend' to build & deploy static site to S3.
+# Pass 'cleanup' to delete old frontend files the live build no longer uses.
 # ==============================================================================
 set -euo pipefail
 
@@ -245,39 +246,79 @@ deploy_frontend() {
       fi
 
       log "Frontend deployed to: https://socials.ariito.com/"
+      info "Old build files are kept for tabs still open on the old build."
+      info "Remove them later (a day is safe) with: ./deploy.sh cleanup"
     else
       warn "Could not determine frontend bucket name. Skipping S3 upload."
     fi
   else
     warn "AWS CLI not found — skipping S3 upload."
-    warn "Manually run: aws s3 sync client/dist s3://<frontend-bucket> --delete"
+    warn "Manually run: aws s3 sync client/dist s3://<frontend-bucket>"
   fi
 }
 
 # ---------------------------------------------------------------------------
-# Cleanup: list orphaned files older than 7 days (dry-run)
+# Cleanup: delete frontend files the live build no longer uses
 # ---------------------------------------------------------------------------
+# Frontend deploys never delete, so a tab left open on the old build can still
+# load its old assets. Run this a while after a deploy (a day is safe) to
+# remove them. It only runs when client/dist is the build that is live, and
+# never deletes a file that is in client/dist.
 cleanup_frontend() {
-  step "Listing orphaned frontend files older than 7 days (dry-run)"
+  step "Removing old frontend build files from S3"
 
-  if command -v aws &>/dev/null; then
-    local frontend_bucket=""
-    if [ -f "$TF_DIR/tf_outputs.json" ]; then
-      frontend_bucket=$($PYTHON -c "import json; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('frontend_bucket_name',{}).get('value',''))" 2>/dev/null || true)
-    fi
-
-    if [ -n "$frontend_bucket" ]; then
-      info "Bucket: $frontend_bucket"
-      info "Note: A lifecycle policy (7-day expiration) will auto-clean orphaned files."
-      info "To force cleanup now, run:"
-      info "  aws s3 sync s3://$frontend_bucket s3://$frontend_bucket --delete-after 7 --profile $AWS_PROFILE"
-      log "Dry-run complete. Lifecycle policy is active."
-    else
-      warn "Could not determine frontend bucket name. Skipping cleanup."
-    fi
-  else
+  if ! command -v aws &>/dev/null; then
     warn "AWS CLI not found — skipping cleanup."
+    return
   fi
+
+  local frontend_bucket=""
+  if [ -f "$TF_DIR/tf_outputs.json" ]; then
+    frontend_bucket=$($PYTHON -c "import json; d=json.load(open('$TF_DIR/tf_outputs.json')); print(d.get('frontend_bucket_name',{}).get('value',''))" 2>/dev/null || true)
+  fi
+  if [ -z "$frontend_bucket" ]; then
+    warn "Could not determine frontend bucket name. Skipping cleanup."
+    return
+  fi
+
+  local dist="$CLIENT_DIR/dist"
+  if [ ! -f "$dist/index.html" ]; then
+    err "$dist/index.html not found — build or deploy the frontend first."
+    exit 1
+  fi
+
+  # Refuse unless the local build is the live one, otherwise its files would
+  # not be the ones the site needs.
+  if ! aws s3 cp "s3://$frontend_bucket/index.html" - | cmp -s - "$dist/index.html"; then
+    err "client/dist does not match the live index.html — run './deploy.sh frontend' first."
+    exit 1
+  fi
+
+  local stale
+  stale=$(comm -23 \
+    <(aws s3api list-objects-v2 --bucket "$frontend_bucket" --query 'Contents[].Key' --output text | tr '\t' '\n' | grep -v '^None$' | sort) \
+    <(cd "$dist" && find . -type f | sed 's|^\./||' | sort))
+
+  if [ -z "$stale" ]; then
+    log "No old files in $frontend_bucket."
+    return
+  fi
+
+  info "Files in $frontend_bucket that are not in the live build:"
+  echo "$stale" | sed 's/^/  /'
+
+  if [ "${FORCE_CLEANUP:-false}" != "true" ]; then
+    read -r -p "Delete these $(echo "$stale" | wc -l) files? [y/N] " answer
+    if [ "$answer" != "y" ] && [ "$answer" != "Y" ]; then
+      info "Nothing deleted."
+      return
+    fi
+  fi
+
+  while IFS= read -r key; do
+    aws s3 rm "s3://$frontend_bucket/$key"
+  done <<< "$stale"
+  log "Old frontend files removed."
 }
 
 # ---------------------------------------------------------------------------

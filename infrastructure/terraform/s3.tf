@@ -93,23 +93,8 @@ resource "aws_s3_bucket_cors_configuration" "frontend" {
   }
 }
 
-# Lifecycle policy — clean up orphaned files from previous deployments.
-# Since we deploy without --delete (zero-downtime), old assets accumulate.
-# Files older than 7 days are safe to remove (all users should have the new build).
-resource "aws_s3_bucket_lifecycle_configuration" "frontend" {
-  bucket = aws_s3_bucket.frontend.id
-
-  rule {
-    id     = "cleanup-old-assets"
-    status = "Enabled"
-
-    # Match only static assets (not index.html which is overwritten each deploy)
-    filter {
-      prefix = ""
-    }
-
-    expiration {
-      days = 7
-    }
-  }
-}
+# No lifecycle expiration on this bucket. Expiration counts from upload time,
+# not from when a file stops being used, so a rule here deletes the live site
+# once nobody has deployed for that long. Old build files are removed by
+# `./deploy.sh cleanup` instead, which only deletes files the live build no
+# longer has.

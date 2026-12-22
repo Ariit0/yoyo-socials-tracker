@@ -239,7 +239,7 @@ One-command deploy via `deploy.sh` (reads `ENVIRONMENT` env var, default `dev`).
 ./deploy.sh infra
 ./deploy.sh backend
 ./deploy.sh frontend
-./deploy.sh cleanup               # dry-run: show orphaned file info
+./deploy.sh cleanup               # delete old frontend files the live build no longer uses (asks first)
 ```
 
 ### Zero-downtime frontend deployment
@@ -250,7 +250,9 @@ Frontend deploys **without `--delete`** so old files stay in S3 during the Cloud
 2. `cloudfront create-invalidation --paths /index.html` — refreshes HTML only
 3. Users get new HTML → new assets already cached → seamless switch
 
-Old assets accumulate in S3 but are auto-cleaned by a **7-day lifecycle policy**.
+Old assets stay in S3 until `./deploy.sh cleanup` removes them. Run it a while after a deploy (a day is safe, so tabs left open on the old build, which may still load its lazy chunks, have moved on). It refuses to run unless `client/dist` matches the live `index.html`, and only deletes files that are not in `client/dist`.
+
+**No lifecycle expiration on the frontend bucket.** S3 expiration counts from upload time, not from when a file stops being used, so a 7-day rule deleted the whole live site after a week without deploys.
 
 Infra lives in `infrastructure/terraform/`. Terraform state is local.
 
