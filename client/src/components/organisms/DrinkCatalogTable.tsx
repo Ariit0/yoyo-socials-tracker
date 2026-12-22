@@ -87,7 +87,14 @@ const DrinkCatalogTable: React.FC<DrinkCatalogTableProps> = ({ drinks, onUpdate,
                 <Button variant="icon" title="Edit" onClick={() => setEditingId(drink.id)}>
                   <Typography variant="span" className="material-symbols-outlined">edit</Typography>
                 </Button>
-                <Button variant="iconDanger" title="Remove" onClick={() => onRemove(drink)}>
+                {/* Disabled rather than hidden, so the buttons stay lined up down the list. */}
+                <Button
+                  variant="iconDanger"
+                  title={drink.isDefault ? 'Default drinks can’t be removed. Unstar it first' : 'Remove'}
+                  aria-label={drink.isDefault ? 'Remove (unavailable for default drinks)' : 'Remove'}
+                  disabled={drink.isDefault === true}
+                  onClick={() => onRemove(drink)}
+                >
                   <Typography variant="span" className="material-symbols-outlined">delete</Typography>
                 </Button>
               </Box>
