@@ -21,6 +21,7 @@ import PublicDrinkOrder, { OrderingPerson, PublicOrderValues } from '../componen
 import SelfRegisterView from '../components/templates/SelfRegisterView';
 import Typography from '../components/atoms/Typography';
 import Box from '../components/atoms/Box';
+import ShuttleLoader from '../components/atoms/ShuttleLoader';
 import { buildReturnLink, loadStoredToken, readTokenFromHash, storeToken } from '../utils/returnLink';
 
 interface SelfRegisterPageProps {
@@ -93,6 +94,8 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       setSocial(null);
       return;
     }
+    setLoading(true);
+    setLoadError(null);
     try {
       setError(null);
       const data = await getPublicSocial(socialId);
@@ -291,6 +294,17 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
     });
   };
 
+  // Checked before "unavailable": social is also null while the first load is in flight.
+  if (loading) {
+    return (
+      <Box className="register-container">
+        <Box variant="card">
+          <ShuttleLoader label="Loading session details…" />
+        </Box>
+      </Box>
+    );
+  }
+
   // Handle the case where social is null (not found / no socialId)
   if (!socialId || !social) {
     return (
@@ -415,7 +429,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
       calendarLinks={sessionLinks}
       calendarHint={isInAppBrowser() ? IN_APP_BROWSER_HINT : null}
       social={social}
-      loading={loading}
       name={name}
       submitting={submitting}
       registeredMessage={registeredMessage}

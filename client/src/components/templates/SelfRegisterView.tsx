@@ -9,7 +9,6 @@ import { PublicSocialInfo } from '../../types';
 
 interface SelfRegisterViewProps {
   social: PublicSocialInfo;
-  loading: boolean;
   name: string;
   submitting: boolean;
   registeredMessage: string | null;
@@ -94,7 +93,6 @@ function formatSocialDateTime(date: string, startTime?: string, endTime?: string
 
 const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   social,
-  loading,
   name,
   submitting,
   registeredMessage,
@@ -116,14 +114,6 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   const registeredCount = getRegisteredCount(social.attendees);
   const waitlistCount = getWaitlistCount(social.attendees);
   const hasLimit = typeof social.headcountLimit === 'number' && social.headcountLimit > 0;
-
-  if (loading) {
-    return (
-      <div className="register-container">
-        <Box variant="card">Loading session details...</Box>
-      </div>
-    );
-  }
 
   // Left: sign-up and attendees. Right: the visitor's costs and drinks (stacks first on narrow screens).
   const twoColumn = Boolean(costsSection || drinksSection);
