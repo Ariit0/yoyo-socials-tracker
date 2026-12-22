@@ -236,24 +236,25 @@ deploy_frontend() {
 
       if [ -n "$cloudfront_dist_id" ]; then
         info "Submitting CloudFront invalidation (ID: $cloudfront_dist_id)..."
-        if aws cloudfront create-invalidation \
+        # Capture the output rather than piping it into `grep -q`: grep exits at
+        # the first match, which kills the writer and, under pipefail, turned a
+        # successful invalidation into a warning.
+        local cf_out cf_err=0
+        cf_out=$(aws cloudfront create-invalidation \
           --distribution-id "$cloudfront_dist_id" \
           --paths "/index.html" \
           --profile "$AWS_PROFILE" \
           --region ap-southeast-2 \
           --no-paginate \
-          --output text 2>&1 | tee /dev/stderr | grep -q "Invalidation"; then
+          --output text 2>&1) || cf_err=$?
+        echo "$cf_out"
+        if [ "$cf_err" -eq 0 ]; then
           log "CloudFront invalidation submitted successfully."
         else
-          local cf_err=$?
-          if [ "$cf_err" -eq 0 ] || [ "$cf_err" -eq 254 ]; then
-            warn "CloudFront invalidation failed (exit $cf_err)."
-            warn "This usually means the IAM role lacks 'cloudfront:CreateInvalidation' permission."
-            warn "Workaround: run 'aws cloudfront create-invalidation --distribution-id $cloudfront_dist_id --paths /index.html' manually,"
-            warn "or add 'cloudfront:CreateInvalidation' to the SuperDeveloper role in the AWS Console."
-          else
-            warn "CloudFront invalidation unknown error (exit $cf_err)."
-          fi
+          warn "CloudFront invalidation failed (exit $cf_err)."
+          warn "If the output above is AccessDenied, the IAM role lacks 'cloudfront:CreateInvalidation':"
+          warn "add it to the SuperDeveloper role in the AWS Console, or run"
+          warn "'aws cloudfront create-invalidation --distribution-id $cloudfront_dist_id --paths /index.html' manually."
         fi
       else
         warn "CloudFront distribution ID not found in outputs — skipping invalidation."
