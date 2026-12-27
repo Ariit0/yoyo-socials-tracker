@@ -1,7 +1,7 @@
 import React from 'react';
 
 export interface InputProps {
-  type?: 'text' | 'password' | 'email' | 'number' | 'tel';
+  type?: 'text' | 'password' | 'email' | 'number' | 'tel' | 'time';
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;

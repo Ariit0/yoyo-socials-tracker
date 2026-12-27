@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Box from '../atoms/Box';
 import Button from '../atoms/Button';
 import Badge from '../atoms/Badge';
+import Input from '../atoms/Input';
 import TextArea from '../atoms/TextArea';
 import Typography from '../atoms/Typography';
 import RadioSelect from '../atoms/RadioSelect';
@@ -54,6 +55,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   );
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(social.note ?? '');
+  const [editingTime, setEditingTime] = useState(false);
+  const [startTimeDraft, setStartTimeDraft] = useState(social.startTime ?? '');
+  const [endTimeDraft, setEndTimeDraft] = useState(social.endTime ?? '');
   const [editingCostBreakdown, setEditingCostBreakdown] = useState(false);
   const [courtCostPerHourDraft, setCourtCostPerHourDraft] = useState(
     minorToInput(social.courtCostPerHourMinor, social.currency)
@@ -138,6 +142,31 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
       setEditingNote(false);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to save note');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEditTime = () => {
+    setStartTimeDraft(social.startTime ?? '');
+    setEndTimeDraft(social.endTime ?? '');
+    setEditingTime(true);
+  };
+
+  const handleSaveTime = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // HH:MM strings compare in time order. A session is on one date, so it can't run past midnight.
+    if (startTimeDraft && endTimeDraft && endTimeDraft <= startTimeDraft) {
+      notify('End time must be after the start time');
+      return;
+    }
+    setBusy(true);
+    try {
+      // An empty string clears the time on the server.
+      await onUpdateSocial(social.id, { startTime: startTimeDraft, endTime: endTimeDraft });
+      setEditingTime(false);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update session time');
     } finally {
       setBusy(false);
     }
@@ -252,6 +281,9 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
     parseMajorToMinor(tubesCostPerSessionDraft, social.currency) !== social.tubesCostPerSessionMinor ||
     Number(tubesUsedDraft) !== social.tubesUsed;
 
+  const timeDirty =
+    startTimeDraft !== (social.startTime ?? '') || endTimeDraft !== (social.endTime ?? '');
+
   const pricingDirty =
     modeDraft !== social.pricingMode ||
     (modeDraft === 'fixed' && parseMajorToMinor(fixedPriceDraft, social.currency) !== (social.fixedPriceMinor ?? 0));
@@ -299,6 +331,45 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
               }}
             >
               {social.note ? 'Edit Note' : 'Add Note'}
+            </Button>
+          </div>
+        )}
+      </Box>
+
+      <Box variant="plain" className="cost-breakdown-box">
+        {editingTime ? (
+          <form onSubmit={handleSaveTime} className="cost-breakdown-edit-form">
+            <div className="cost-breakdown-grid session-time-grid">
+              <div className="cost-field">
+                <label htmlFor="session-start-time">Start time</label>
+                <Input id="session-start-time" type="time" value={startTimeDraft} onChange={setStartTimeDraft} />
+              </div>
+              <div className="cost-field">
+                <label htmlFor="session-end-time">End time</label>
+                <Input id="session-end-time" type="time" value={endTimeDraft} onChange={setEndTimeDraft} />
+              </div>
+            </div>
+            <div className="form-actions">
+              <Button variant="primary" type="submit" disabled={busy || !timeDirty}>
+                Save
+              </Button>
+              <Button variant="secondary" type="button" onClick={() => setEditingTime(false)} disabled={busy}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="cost-breakdown-display">
+            <span>
+              <Typography variant="span" style={{ fontWeight: 700, fontSize: '0.8125rem' }}>Time:</Typography>{' '}
+              {social.startTime || social.endTime ? (
+                `${social.startTime || 'Not set'} - ${social.endTime || 'Not set'}`
+              ) : (
+                <em className="social-meta">Not set</em>
+              )}
+            </span>
+            <Button variant="secondary" onClick={handleEditTime}>
+              {social.startTime || social.endTime ? 'Edit Time' : 'Add Time'}
             </Button>
           </div>
         )}

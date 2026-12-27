@@ -428,6 +428,14 @@ components:
         date:
           type: string
           format: date
+        startTime:
+          type: string
+          example: '18:00'
+          description: Local start time, HH:MM (24-hour). An empty string clears it.
+        endTime:
+          type: string
+          example: '20:00'
+          description: Local end time, HH:MM (24-hour). An empty string clears it.
         note:
           type: string
         courtCostPerHourMinor:

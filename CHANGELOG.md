@@ -6,6 +6,10 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 ## [Unreleased]
 
+### Added
+
+- Edit, add or clear a session's start and end time from its details on the admin dashboard.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
