@@ -13,6 +13,10 @@ Full-stack app for tracking badminton social costs, splitting expenses, and mana
 
 **URLs:** `socials.ariito.com` (frontend) · `api.ariito.com` (API)
 
+## Finding code
+
+When a request names a feature ("social session", "prep queue", "return link"), look it up in `docs/FEATURE_MAP.md` before searching the codebase: it maps features to their frontend and backend files. Update it in the same change when you add, move, rename or remove a feature or a file it lists.
+
 ## Quick commands
 
 All commands assume Node **v26.14.0** via nvm (`~/.nvm/versions/node/v26.14.0/bin/node`).
