@@ -6,6 +6,8 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
 ### Added
 
 - Edit, add or clear a session's start and end time from its details on the admin dashboard.
@@ -84,7 +86,8 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 - First version: create badminton socials with court and shuttle costs, split costs evenly or set a fixed price, track attendees and who has paid, and a self-registration page. A Fastify backend with a JSON file store and a React frontend.
 
-[Unreleased]: https://github.com/Ariit0/yoyo-socials-tracker/compare/6824ccc...HEAD
+[Unreleased]: https://github.com/Ariit0/yoyo-socials-tracker/compare/f20f48b...HEAD
+[0.3.1]: https://github.com/Ariit0/yoyo-socials-tracker/compare/6824ccc...f20f48b
 [0.3.0]: https://github.com/Ariit0/yoyo-socials-tracker/compare/ef597dd...6824ccc
 [0.2.0]: https://github.com/Ariit0/yoyo-socials-tracker/compare/1db35f4...ef597dd
 [0.1.0]: https://github.com/Ariit0/yoyo-socials-tracker/commit/1db35f4
