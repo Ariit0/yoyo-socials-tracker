@@ -10,6 +10,15 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 - Install the app on a phone's home screen, for organisers and players. It opens full screen: organisers land on their dashboard, players on the last session they opened.
 - In the installed app, players can paste a session link or their private link to open it. iPhones need this once after installing, and for each new session.
+- Select several drinks at once to add to or remove from a social's menu, with Select all and Deselect all. Undo brings back everything removed.
+
+### Changed
+
+- Adding a catalog drink to a social's menu is now tick, then Add selected, instead of one tap per drink.
+
+### Fixed
+
+- On phones, the remove button on a social's menu no longer drops onto its own line.
 
 ## [0.3.1] - 2026-12-27
 

@@ -193,7 +193,7 @@ const PublicDrinkOrder: React.FC<PublicDrinkOrderProps> = ({
                   Toppings (optional, per drink)
                 </Typography>
                 <CheckboxGroup
-                  className="order-toppings"
+                  className="checkbox-chips"
                   options={toppingItems.map((t) => ({
                     value: t.id,
                     label: `${t.name} +${formatMinor(t.priceMinor, t.currency)}`,
