@@ -40,10 +40,11 @@ client/src/
 │   ├── costBreakdown.ts      # Per-attendee social cost + drinks + total (pure)
 │   ├── calendar.ts           # Google Calendar fallback links, isInAppBrowser hint, date helpers, payment reminder timing
 │   ├── paymentReminder.ts    # "Pay for …" reminder event text from a player's costs
+│   ├── installedApp.ts       # Installed (home screen) app: detection, last session, pasted links
 │   └── returnLink.ts         # Return-link URL, #t= parsing, per-social token storage
 ├── components/
 │   ├── atoms/                # Badge, Box, Button, CalendarLink, CheckboxGroup, Icon, Input, Modal, RadioSelect, Select, ShuttleMascot, TextArea, Typography
-│   ├── molecules/            # AuthExpiredModal, DrinkForm, DrinksSectionTabs, ErrorBanner, List, LoginForm, ShuttleLoader, TabBar, ThemePicker, VersionFooter
+│   ├── molecules/            # AuthExpiredModal, DrinkForm, DrinksSectionTabs, ErrorBanner, List, LoginForm, OpenSessionLink, ShuttleLoader, TabBar, ThemePicker, VersionFooter
 │   ├── organisms/            # AttendeeCostBreakdown, DrinkCatalogTable, DrinkOrderList, OwedSummary,
 │   │                         # PublicDrinkOrder, SocialDrinkMenu, SocialForm, SocialList
 │   ├── templates/            # DebtSummary, DrinkCatalogView, SelfRegisterView, SocialDrinksView
@@ -69,6 +70,7 @@ Every `components/` subfolder and `pages/` has its own `index.ts` barrel; there 
 | `/drinks/catalog` | `DrinkCatalogRoute` | admin, drinks | `DrinkCatalogPage`: Drinks → Catalog (the shared catalog; star = default drink) |
 | `/drinks/:socialId` | `SocialDrinksRoute` | admin, drinks | `SocialDrinksPage` (Drink payments, Prep and Menu tabs, opening on Drink payments; Prep is the drink maker's queue: tick drinks off as made, separate from payment) |
 | `/register/:socialId?` | `RegisterRoute` | — | `SelfRegisterPage` (registration + drink ordering) |
+| `/start` | `StartRoute` | — | Launch page of the installed app: redirects to the player's last session, or `/` |
 | any other path | — | signed in | Redirects to `/` (admin) or `/drinks` (drinks-only login) |
 | any path but `/register`, signed out | — | — | `LoginPage` |
 
@@ -77,6 +79,14 @@ Route elements in `App.tsx` are thin adapters: they read params (`useParams`) an
 The return link `/register/:socialId#t=…` carries the player's token in the URL fragment. `SelfRegisterPage` reads it once (StrictMode-safe via a ref), moves it to `localStorage` and strips it from the address bar with `history.replaceState`, keeping `history.state` (React Router's entry key).
 
 In production CloudFront serves `index.html` for 403/404, so deep links like `/drinks` load the app.
+
+## Installed App
+
+`public/manifest.json` makes the site installable. There is no service worker: nothing is cached for offline use.
+
+- **One app for both roles.** It always launches at `/start`: signed in goes to `/`; signed out goes to the last session opened on this device (`lastPlayerSession` in `localStorage`, only recorded while signed out), else the login page.
+- **iPhone storage is separate** from Safari's, and links open in Safari. So in the installed app the login page also has a "paste your session link" form, and the register page has a button leading to it.
+- **Return-link tokens never go in the manifest.** Android may send the manifest to Google to build the app package.
 
 ## Data Flow
 

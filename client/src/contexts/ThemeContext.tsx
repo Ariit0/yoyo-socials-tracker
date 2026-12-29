@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react';
-import { defaultTheme, findTheme, Theme, themeCssVars, THEMES } from '../styles/themes';
+import { defaultTheme, findTheme, Theme, themeCssVars, THEMES, themeSwatches } from '../styles/themes';
 
 // ---------------------------------------------------------------------------
 // Theme — one theme at a time on <html>, as --color-* CSS variables.
@@ -60,6 +60,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const vars = themeCssVars(applied);
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     root.dataset.theme = applied.id;
+    // The phone's status bar matches the page background in the installed app.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeSwatches(applied)[0]);
     return () => {
       for (const name of Object.keys(vars)) root.style.removeProperty(name);
       delete root.dataset.theme;

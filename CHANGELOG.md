@@ -6,6 +6,11 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 ## [Unreleased]
 
+### Added
+
+- Install the app on a phone's home screen, for organisers and players. It opens full screen: organisers land on their dashboard, players on the last session they opened.
+- In the installed app, players can paste a session link or their private link to open it. iPhones need this once after installing, and for each new session.
+
 ## [0.3.1] - 2026-12-27
 
 ### Added

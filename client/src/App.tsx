@@ -38,6 +38,7 @@ import { setError, useErrorBanner } from './contexts/ErrorStore';
 import { ToastProvider } from './contexts/ToastStore';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { themeSwatches } from './styles/themes';
+import { loadLastSession } from './utils/installedApp';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -266,7 +267,14 @@ const SocialDrinksRoute: React.FC = () => {
 
 const RegisterRoute: React.FC = () => {
   const { socialId } = useParams();
-  return <SelfRegisterPage socialId={socialId ?? null} />;
+  const navigate = useNavigate();
+  return <SelfRegisterPage socialId={socialId ?? null} onOpenAnother={() => navigate('/')} />;
+};
+
+/** Where the installed app launches: the player's last session, or `/` for organisers. */
+const StartRoute: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
+  const lastSession = signedIn ? null : loadLastSession();
+  return <Navigate to={lastSession ? `/register/${lastSession}` : '/'} replace />;
 };
 
 // ---------------------------------------------------------------------------
@@ -318,9 +326,10 @@ const App: React.FC = () => {
       <Routes>
         {/* Public: players register with the link; no organiser login. */}
         <Route path="/register/:socialId?" element={<RegisterRoute />} />
+        <Route path="/start" element={<StartRoute signedIn={role !== null} />} />
 
         {/* Signed out: the login page on any other path (logging in keeps the page). */}
-        {role === null && <Route path="*" element={<LoginPage onLogin={handleLogin} />} />}
+        {role === null && <Route path="*" element={<LoginPage onLogin={handleLogin} onOpenSession={navigate} />} />}
 
         {/* Drinks-only login: the drinks pages; anything else goes to /drinks. */}
         {role === 'drinks' && (
