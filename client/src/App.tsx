@@ -33,12 +33,12 @@ import SelfRegisterPage from './pages/SelfRegisterPage';
 import SocialForm from './components/organisms/SocialForm';
 import SocialList from './components/organisms/SocialList';
 import Typography from './components/atoms/Typography';
+import { useInstallable } from './hooks/useInstallable';
 import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 import { ToastProvider } from './contexts/ToastStore';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { themeSwatches } from './styles/themes';
-import { loadLastSession } from './utils/installedApp';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -267,14 +267,7 @@ const SocialDrinksRoute: React.FC = () => {
 
 const RegisterRoute: React.FC = () => {
   const { socialId } = useParams();
-  const navigate = useNavigate();
-  return <SelfRegisterPage socialId={socialId ?? null} onOpenAnother={() => navigate('/')} />;
-};
-
-/** Where the installed app launches: the player's last session, or `/` for organisers. */
-const StartRoute: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
-  const lastSession = signedIn ? null : loadLastSession();
-  return <Navigate to={lastSession ? `/register/${lastSession}` : '/'} replace />;
+  return <SelfRegisterPage socialId={socialId ?? null} />;
 };
 
 // ---------------------------------------------------------------------------
@@ -282,6 +275,7 @@ const StartRoute: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
 // ---------------------------------------------------------------------------
 const App: React.FC = () => {
   const navigate = useNavigate();
+  useInstallable(useMatch('/register/*') === null);
   // Signed-in role (from the token); null = signed out, or a token from before roles existed.
   const [role, setRole] = useState<AuthRole | null>(() => getAuthRole());
   const [authExpired, setAuthExpired] = useState(isAuthExpired());
@@ -326,10 +320,9 @@ const App: React.FC = () => {
       <Routes>
         {/* Public: players register with the link; no organiser login. */}
         <Route path="/register/:socialId?" element={<RegisterRoute />} />
-        <Route path="/start" element={<StartRoute signedIn={role !== null} />} />
 
         {/* Signed out: the login page on any other path (logging in keeps the page). */}
-        {role === null && <Route path="*" element={<LoginPage onLogin={handleLogin} onOpenSession={navigate} />} />}
+        {role === null && <Route path="*" element={<LoginPage onLogin={handleLogin} />} />}
 
         {/* Drinks-only login: the drinks pages; anything else goes to /drinks. */}
         {role === 'drinks' && (

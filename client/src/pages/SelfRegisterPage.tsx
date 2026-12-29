@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  getAuthRole,
   getPublicSocial,
   selfRegisterForSocial,
   deletePaymentFromSocial,
@@ -24,12 +23,9 @@ import Typography from '../components/atoms/Typography';
 import Box from '../components/atoms/Box';
 import ShuttleLoader from '../components/molecules/ShuttleLoader';
 import { buildReturnLink, loadStoredToken, readTokenFromHash, storeToken } from '../utils/returnLink';
-import { isInstalledApp, saveLastSession } from '../utils/installedApp';
 
 interface SelfRegisterPageProps {
   socialId: string | null;
-  /** Leave for the page where another session link can be pasted (installed app only). */
-  onOpenAnother: () => void;
 }
 
 /**
@@ -52,7 +48,7 @@ function toMyRegistration(p: Payment): MyRegistration {
   return { id: p.id, name: p.participantName, waitlistPosition: p.waitlistPosition ?? null, amountMinor: p.amountMinor, paid: p.paid };
 }
 
-const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId, onOpenAnother }) => {
+const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId }) => {
   // Player-facing page: always Yoyo Tea Moments branding, whatever theme the organiser picked.
   // Later this can come from the account's settings.
   usePageTheme(yoyoTeaMoments);
@@ -105,8 +101,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId, onOpenAno
       setError(null);
       const data = await getPublicSocial(socialId);
       setSocial(data);
-      // An organiser checking a signup page is not a player: their app opens on the dashboard.
-      if (getAuthRole() === null) saveLastSession(socialId);
     } catch (err) {
       setSocial(null);
       setLoadError(err instanceof Error ? err.message : 'Unable to load social session');
@@ -448,7 +442,6 @@ const SelfRegisterPage: React.FC<SelfRegisterPageProps> = ({ socialId, onOpenAno
       onSubmit={handleSubmit}
       onRemove={handleRemove}
       onCopyReturnLink={handleCopyReturnLink}
-      onOpenAnother={isInstalledApp() ? onOpenAnother : null}
     />
   );
 };

@@ -2,9 +2,6 @@ export { default as AuthExpiredModal } from './AuthExpiredModal';
 
 export { default as LoginForm } from './LoginForm';
 
-export { default as OpenSessionLink } from './OpenSessionLink';
-export type { OpenSessionLinkProps } from './OpenSessionLink';
-
 export { default as ErrorBanner } from './ErrorBanner';
 
 export { default as VersionFooter } from './VersionFooter';

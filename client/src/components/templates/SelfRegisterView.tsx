@@ -30,8 +30,6 @@ interface SelfRegisterViewProps {
   onSubmit: (e: React.FormEvent) => void;
   onRemove: (paymentId: string, attendeeName: string) => void;
   onCopyReturnLink: () => void;
-  /** Open a different session link; null hides the button (in a browser, links just open). */
-  onOpenAnother: (() => void) | null;
 }
 
 const ReturnLinkPanel: React.FC<{ link: string; copied: boolean; onCopy: () => void }> = ({
@@ -111,7 +109,6 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
   onSubmit,
   onRemove,
   onCopyReturnLink,
-  onOpenAnother,
 }) => {
   const hasRegistration = myPaymentIds.length > 0;
   const registeredCount = getRegisteredCount(social.attendees);
@@ -258,13 +255,6 @@ const SelfRegisterView: React.FC<SelfRegisterViewProps> = ({
           )}
         </Box>
       </Box>
-      {onOpenAnother && (
-        <Box style={{ textAlign: 'center', marginTop: '1rem' }}>
-          <Button variant="secondary" size="sm" type="button" onClick={onOpenAnother}>
-            {hasRegistration ? 'Open another session' : 'Already registered, or another session? Paste a link'}
-          </Button>
-        </Box>
-      )}
     </div>
   );
 };

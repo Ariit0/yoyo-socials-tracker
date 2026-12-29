@@ -1,9 +1,9 @@
 {
-  "id": "/start",
+  "id": "/",
   "name": "Badminton Social Tracker",
   "short_name": "Badminton",
-  "description": "Register for badminton socials, order drinks and keep track of costs.",
-  "start_url": "/start",
+  "description": "Run badminton socials: costs, attendees, payments and drinks.",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#f3f4f6",

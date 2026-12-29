@@ -60,7 +60,7 @@ All drinks routes are in `server/src/routes/drinks.ts`; all drinks queries and m
 | **Undo toast** | `client/src/contexts/ToastStore.tsx` | - |
 | **Theme**, colours, styling | `client/src/contexts/ThemeContext.tsx`, `client/src/components/molecules/ThemePicker.tsx`, `client/src/styles/`, `client/src/styles.css` | - |
 | **Mascot**, loading indicator | `client/src/components/atoms/ShuttleMascot.tsx`, `client/src/components/molecules/ShuttleLoader.tsx` | - |
-| **Installed app**, PWA, home screen, app icon, `/start` | `client/public/manifest.json`, `client/public/*.png` (icons), `client/src/utils/installedApp.ts`, `client/src/components/molecules/OpenSessionLink.tsx`, `client/src/App.tsx` (`StartRoute`) | - |
+| **Installed app**, PWA, home screen, app icon (organisers only) | `client/public/manifest.json`, `client/public/*.png` (icons), `client/src/hooks/useInstallable.ts` | - |
 | **Version footer** | `client/src/components/molecules/VersionFooter.tsx`, `client/package.json` | - |
 | **Storage**, data files, S3, migrations | - | `server/src/store/index.ts` (picks the backend), `server/src/store.ts` (local JSON), `server/src/store-s3.ts` (prod), `server/src/store/store-migrate.ts` |
 | **Purge**, scheduled cleanup | - | `server/src/store/purge.ts`, `server/src/lambda.ts`, `infrastructure/terraform/purge.tf` |
