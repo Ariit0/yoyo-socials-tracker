@@ -1680,8 +1680,8 @@ button.danger-outline:hover:not(:disabled) {
   opacity: 0.6;
 }
 
-/* Toppings as wrapping chips: a single segmented row would overflow the register page's side column. */
-.order-toppings {
+/* Checkboxes as wrapping chips (toppings, catalog drinks): a single segmented row would overflow the register page's side column. */
+.checkbox-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -1689,16 +1689,16 @@ button.danger-outline:hover:not(:disabled) {
   overflow: visible;
 }
 
-.order-toppings .radio-select-option {
+.checkbox-chips .radio-select-option {
   border: 1px solid var(--color-border-default);
   border-radius: 6px;
 }
 
-.order-toppings .radio-select-option + .radio-select-option {
+.checkbox-chips .radio-select-option + .radio-select-option {
   border-left: 1px solid var(--color-border-default);
 }
 
-.order-toppings .radio-select-option:has(input:checked) {
+.checkbox-chips .radio-select-option:has(input:checked) {
   border-color: var(--color-blue);
   background: var(--color-bg-info);
 }
@@ -1741,6 +1741,29 @@ button.danger-outline:hover:not(:disabled) {
 .form-checkbox input[type='checkbox'] {
   width: 1rem;
   height: 1rem;
+  margin: 0;
+  accent-color: var(--color-blue);
+  cursor: pointer;
+}
+
+/* A drink's name on a social's menu, as a checkbox to select it. */
+.menu-checkbox {
+  flex: 1 1 7rem; /* fits beside the price and buttons on phones */
+  border: none;
+}
+
+.menu-checkbox .radio-select-option {
+  flex: 1;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.menu-checkbox input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
   margin: 0;
   accent-color: var(--color-blue);
   cursor: pointer;

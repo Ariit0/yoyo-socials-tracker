@@ -33,6 +33,7 @@ import SelfRegisterPage from './pages/SelfRegisterPage';
 import SocialForm from './components/organisms/SocialForm';
 import SocialList from './components/organisms/SocialList';
 import Typography from './components/atoms/Typography';
+import { useInstallable } from './hooks/useInstallable';
 import { useDashboard } from './hooks/useSocials';
 import { setError, useErrorBanner } from './contexts/ErrorStore';
 import { ToastProvider } from './contexts/ToastStore';
@@ -274,6 +275,7 @@ const RegisterRoute: React.FC = () => {
 // ---------------------------------------------------------------------------
 const App: React.FC = () => {
   const navigate = useNavigate();
+  useInstallable(useMatch('/register/*') === null);
   // Signed-in role (from the token); null = signed out, or a token from before roles existed.
   const [role, setRole] = useState<AuthRole | null>(() => getAuthRole());
   const [authExpired, setAuthExpired] = useState(isAuthExpired());

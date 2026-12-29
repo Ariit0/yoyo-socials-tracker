@@ -114,6 +114,27 @@ export function useSocialDrinkMenu(socialId: string) {
     onSettled: () => list.invalidate(),
   });
 
+  // Several drinks go one at a time: each is a separate read-modify-write of the menu file. If one
+  // fails, those before it stay done, and the refetch shows how far it got.
+  const addMany = useMutation({
+    mutationFn: async (catalogDrinkIds: string[]) => {
+      for (const catalogDrinkId of catalogDrinkIds) await addMenuDrink(socialId, { catalogDrinkId });
+    },
+    onSettled: () => list.invalidate(),
+  });
+
+  /** Take drinks off the menu, or put removed ones back. */
+  const setRemoved = useMutation({
+    mutationFn: async ({ drinkIds, removed }: { drinkIds: string[]; removed: boolean }) => {
+      const deletedUTC = removed ? new Date().toISOString() : null;
+      for (const drinkId of drinkIds) await updateMenuDrink(socialId, drinkId, { deletedUTC });
+    },
+    onMutate: ({ drinkIds, removed }) =>
+      list.apply((old) => (removed ? (old ?? []).filter((d) => !drinkIds.includes(d.id)) : old ?? [])),
+    onError: (_err, _vars, ctx) => list.rollback(ctx),
+    onSettled: () => list.invalidate(),
+  });
+
   const update = useMutation({
     mutationFn: ({ drinkId, input }: { drinkId: string; input: UpdateDrinkInput }) =>
       updateMenuDrink(socialId, drinkId, input),
@@ -128,7 +149,7 @@ export function useSocialDrinkMenu(socialId: string) {
     onSettled: () => list.invalidate(),
   });
 
-  return { query, menu: query.data ?? [], add, update, copyFrom };
+  return { query, menu: query.data ?? [], add, addMany, setRemoved, update, copyFrom };
 }
 
 // ─── Organiser: one social's orders ───

@@ -6,6 +6,21 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- Organisers can install the app on their phone's home screen. It opens full screen on the dashboard, or on Drinks for the drinks-only login.
+- Select several drinks at once to add to or remove from a social's menu, with Select all and Deselect all. Undo brings back everything removed.
+
+### Changed
+
+- Adding a catalog drink to a social's menu is now tick, then Add selected, instead of one tap per drink.
+
+### Fixed
+
+- On phones, the remove button on a social's menu no longer drops onto its own line.
+
 ## [0.3.1] - 2026-12-27
 
 ### Added
@@ -86,7 +101,8 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 - First version: create badminton socials with court and shuttle costs, split costs evenly or set a fixed price, track attendees and who has paid, and a self-registration page. A Fastify backend with a JSON file store and a React frontend.
 
-[Unreleased]: https://github.com/Ariit0/yoyo-socials-tracker/compare/f20f48b...HEAD
+[Unreleased]: https://github.com/Ariit0/yoyo-socials-tracker/compare/24d6a09...HEAD
+[0.4.0]: https://github.com/Ariit0/yoyo-socials-tracker/compare/f20f48b...24d6a09
 [0.3.1]: https://github.com/Ariit0/yoyo-socials-tracker/compare/6824ccc...f20f48b
 [0.3.0]: https://github.com/Ariit0/yoyo-socials-tracker/compare/ef597dd...6824ccc
 [0.2.0]: https://github.com/Ariit0/yoyo-socials-tracker/compare/1db35f4...ef597dd

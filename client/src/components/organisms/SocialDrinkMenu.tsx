@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Badge from '../atoms/Badge';
 import Box from '../atoms/Box';
 import Button from '../atoms/Button';
+import CheckboxGroup from '../atoms/CheckboxGroup';
 import Select from '../atoms/Select';
 import Typography from '../atoms/Typography';
 import DrinkForm, { DrinkFormValues } from '../molecules/DrinkForm';
@@ -24,10 +25,12 @@ interface SocialDrinkMenuProps {
   copySources: MenuSourceSocial[];
   loading: boolean;
   busy: boolean;
-  onAddFromCatalog: (catalogDrinkId: string) => void;
+  /** Resolves true once all are added. */
+  onAddFromCatalog: (catalogDrinkIds: string[]) => Promise<boolean>;
   onAddCustom: (values: DrinkFormValues) => Promise<boolean>;
   onUpdate: (drink: SocialDrink, values: DrinkFormValues) => Promise<boolean>;
-  onRemove: (drink: SocialDrink) => void;
+  /** Resolves true once all are removed. */
+  onRemove: (drinks: SocialDrink[]) => Promise<boolean>;
   onCopyFrom: (fromSocialId: string) => void;
 }
 
@@ -37,6 +40,26 @@ const muted: React.CSSProperties = { color: color.textSecondary, fontSize: '0.85
 function sortDrinks<T extends { kind: string; name: string }>(drinks: T[]): T[] {
   return [...drinks].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
 }
+
+/** Select all / Deselect all, and the action for the selected drinks. */
+const SelectionBar: React.FC<{
+  selectedCount: number;
+  totalCount: number;
+  busy: boolean;
+  onSelectAll: () => void;
+  onDeselectAll: () => void;
+  children: React.ReactNode;
+}> = ({ selectedCount, totalCount, busy, onSelectAll, onDeselectAll, children }) => (
+  <Box style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', margin: '0.5rem 0' }}>
+    <Button variant="secondary" size="sm" disabled={busy || selectedCount === totalCount} onClick={onSelectAll}>
+      Select all
+    </Button>
+    <Button variant="secondary" size="sm" disabled={busy || selectedCount === 0} onClick={onDeselectAll}>
+      Deselect all
+    </Button>
+    {children}
+  </Box>
+);
 
 const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
   socialId,
@@ -55,9 +78,14 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addingCustom, setAddingCustom] = useState(false);
   const [copySource, setCopySource] = useState('');
+  const [menuSelection, setMenuSelection] = useState<string[]>([]); // menu drink ids, to remove
+  const [catalogSelection, setCatalogSelection] = useState<string[]>([]); // catalog drink ids, to add
 
   const onMenu = new Set(menu.map((d) => d.catalogDrinkId).filter((id): id is string => id !== null));
   const addable = sortDrinks(catalog.filter((d) => d.currency === currency && !onMenu.has(d.id)));
+  // Only what is still listed: drinks can come and go while they're selected.
+  const selectedOnMenu = menu.filter((d) => menuSelection.includes(d.id));
+  const selectedToAdd = addable.map((d) => d.id).filter((id) => catalogSelection.includes(id));
   const otherCurrencyCount = catalog.filter((d) => d.currency !== currency).length;
 
   return (
@@ -68,6 +96,27 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
       <Typography spacing="sm" style={muted}>
         Prices in {currency}. Players order from this menu with their private link.
       </Typography>
+
+      {menu.length > 0 && (
+        <SelectionBar
+          selectedCount={selectedOnMenu.length}
+          totalCount={menu.length}
+          busy={busy}
+          onSelectAll={() => setMenuSelection(menu.map((d) => d.id))}
+          onDeselectAll={() => setMenuSelection([])}
+        >
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={busy || selectedOnMenu.length === 0}
+            onClick={async () => {
+              if (await onRemove(selectedOnMenu)) setMenuSelection([]);
+            }}
+          >
+            Remove selected ({selectedOnMenu.length})
+          </Button>
+        </SelectionBar>
+      )}
 
       {loading ? (
         <Typography style={muted}>Loading menu…</Typography>
@@ -102,9 +151,14 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
                     />
                   ) : (
                     <Box style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                      <Typography variant="span" style={{ fontWeight: 600, flex: '1 1 10rem' }}>
-                        {drink.name}
-                      </Typography>
+                      <CheckboxGroup
+                        className="menu-checkbox"
+                        options={[{ value: drink.id, label: drink.name }]}
+                        values={menuSelection.includes(drink.id) ? [drink.id] : []}
+                        onChange={(values) =>
+                          setMenuSelection((prev) => [...prev.filter((id) => id !== drink.id), ...values])
+                        }
+                      />
                       {drink.catalogDrinkId === null && <Badge variant="info">Custom</Badge>}
                       <Typography variant="span" style={{ minWidth: '4.5rem', textAlign: 'right' }}>
                         {kind === 'topping' ? '+' : ''}
@@ -113,7 +167,7 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
                       <Button variant="icon" title="Edit" onClick={() => setEditingId(drink.id)} disabled={busy}>
                         <Typography variant="span" className="material-symbols-outlined">edit</Typography>
                       </Button>
-                      <Button variant="iconDanger" title="Remove from menu" onClick={() => onRemove(drink)} disabled={busy}>
+                      <Button variant="iconDanger" title="Remove from menu" onClick={() => void onRemove([drink])} disabled={busy}>
                         <Typography variant="span" className="material-symbols-outlined">delete</Typography>
                       </Button>
                     </Box>
@@ -133,19 +187,34 @@ const SocialDrinkMenu: React.FC<SocialDrinkMenuProps> = ({
             : 'Every catalog drink in this currency is already on the menu.'}
         </Typography>
       ) : (
-        <Box style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-          {addable.map((drink) => (
+        <>
+          <SelectionBar
+            selectedCount={selectedToAdd.length}
+            totalCount={addable.length}
+            busy={busy}
+            onSelectAll={() => setCatalogSelection(addable.map((d) => d.id))}
+            onDeselectAll={() => setCatalogSelection([])}
+          >
             <Button
-              key={drink.id}
-              variant="secondary"
               size="sm"
-              disabled={busy}
-              onClick={() => onAddFromCatalog(drink.id)}
+              disabled={busy || selectedToAdd.length === 0}
+              onClick={async () => {
+                if (await onAddFromCatalog(selectedToAdd)) setCatalogSelection([]);
+              }}
             >
-              + {drink.name}{drink.kind === 'topping' ? ' (topping)' : ''} · {formatMinor(drink.priceMinor, drink.currency)}
+              Add selected ({selectedToAdd.length})
             </Button>
-          ))}
-        </Box>
+          </SelectionBar>
+          <CheckboxGroup
+            className="checkbox-chips"
+            options={addable.map((drink) => ({
+              value: drink.id,
+              label: `${drink.name}${drink.kind === 'topping' ? ' (topping)' : ''} · ${formatMinor(drink.priceMinor, drink.currency)}`,
+            }))}
+            values={selectedToAdd}
+            onChange={setCatalogSelection}
+          />
+        </>
       )}
       {otherCurrencyCount > 0 && (
         <Typography style={{ ...muted, marginTop: '0.35rem' }}>

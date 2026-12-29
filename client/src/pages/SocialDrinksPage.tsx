@@ -47,7 +47,7 @@ const SocialDrinks: React.FC<{
 }> = ({ social, allSocials, onNavigate }) => {
   const [tab, setTab] = useState<SocialDrinksTab>('payments');
   const currency = social.currency;
-  const { query, menu, add, update, copyFrom } = useSocialDrinkMenu(social.id);
+  const { query, menu, add, addMany, setRemoved, update, copyFrom } = useSocialDrinkMenu(social.id);
   const catalog = useDrinkCatalog();
   // The prep queue refreshes faster so new orders reach the drink maker quickly.
   const orders = useSocialDrinkOrders(social.id, tab === 'prep' ? 10_000 : 30_000);
@@ -101,10 +101,16 @@ const SocialDrinks: React.FC<{
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((s) => ({ id: s.id, name: s.name, date: s.date }));
 
-  const busy = add.isPending || copyFrom.isPending;
+  const busy = add.isPending || addMany.isPending || setRemoved.isPending || copyFrom.isPending;
 
-  const handleAddFromCatalog = (catalogDrinkId: string) => {
-    add.mutate({ catalogDrinkId }, { onError: (err) => setError(errorMessage(err, 'Failed to add drink')) });
+  const handleAddFromCatalog = async (catalogDrinkIds: string[]): Promise<boolean> => {
+    try {
+      await addMany.mutateAsync(catalogDrinkIds);
+      return true;
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to add drinks'));
+      return false;
+    }
   };
 
   const handleAddCustom = async (values: DrinkFormValues): Promise<boolean> => {
@@ -130,24 +136,25 @@ const SocialDrinks: React.FC<{
     }
   };
 
-  const handleRemove = (drink: SocialDrink) => {
-    update.mutate(
-      { drinkId: drink.id, input: { deletedUTC: new Date().toISOString() } },
-      {
-        onSuccess: () =>
-          addToast({
-            message: `Removed ${drink.name} from the menu`,
-            undoLabel: 'Undo',
-            variant: 'info',
-            onUndo: () =>
-              update.mutate(
-                { drinkId: drink.id, input: { deletedUTC: null } },
-                { onError: (err) => setError(errorMessage(err, 'Failed to restore drink')) }
-              ),
-          }),
-        onError: (err) => setError(errorMessage(err, 'Failed to remove drink')),
-      }
-    );
+  const handleRemove = async (drinks: SocialDrink[]): Promise<boolean> => {
+    const drinkIds = drinks.map((d) => d.id);
+    try {
+      await setRemoved.mutateAsync({ drinkIds, removed: true });
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to remove drinks'));
+      return false;
+    }
+    addToast({
+      message: `Removed ${drinks.length === 1 ? drinks[0].name : `${drinks.length} drinks`} from the menu`,
+      undoLabel: 'Undo',
+      variant: 'info',
+      onUndo: () =>
+        setRemoved.mutate(
+          { drinkIds, removed: false },
+          { onError: (err) => setError(errorMessage(err, 'Failed to restore drinks')) }
+        ),
+    });
+    return true;
   };
 
   const handleSetPrepared = (order: DrinkOrder, prepared: boolean) => {

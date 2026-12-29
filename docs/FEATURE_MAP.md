@@ -45,7 +45,7 @@ All drinks routes are in `server/src/routes/drinks.ts`; all drinks queries and m
 | **Drinks tab**, drinks per social (`/drinks`) | `client/src/pages/DrinkSocialsPage.tsx`, `client/src/components/templates/DrinkSocialsView.tsx`, `client/src/components/organisms/DrinkSocialList.tsx` | `GET /drinks/socials`, `server/src/utils/drinkOrderStatus.ts` (`summariseDrinkActivity`) |
 | **Drink catalog**, default / starred drinks (`/drinks/catalog`) | `client/src/pages/DrinkCatalogPage.tsx`, `client/src/components/templates/DrinkCatalogView.tsx`, `client/src/components/organisms/DrinkCatalogTable.tsx`, `client/src/components/molecules/DrinkForm.tsx` | `/drinks/catalog`, `server/src/store/seed-drinks.ts` |
 | **Social's drinks page** (`/drinks/:socialId`) | `client/src/pages/SocialDrinksPage.tsx`, `client/src/components/templates/SocialDrinksView.tsx` | See the three rows below |
-| **Drink menu**, toppings | `client/src/components/organisms/SocialDrinkMenu.tsx`, `client/src/components/molecules/DrinkForm.tsx` | `/drinks/socials/:socialId/menu`, `server/src/utils/drinkMenu.ts` |
+| **Drink menu**, toppings, select all, add / remove several drinks | `client/src/components/organisms/SocialDrinkMenu.tsx` (`SelectionBar`), `client/src/hooks/useDrinks.ts` (`addMany`, `setRemoved`), `client/src/components/molecules/DrinkForm.tsx` | `/drinks/socials/:socialId/menu`, `server/src/utils/drinkMenu.ts` |
 | **Drink payments**, order status, refund | `client/src/components/organisms/DrinkOrderList.tsx`, `client/src/utils/drinkOrderStatus.ts` | `/drinks/socials/:socialId/orders`, `server/src/utils/drinkOrderStatus.ts` |
 | **Prep queue**, to make | `client/src/components/organisms/DrinkPrepList.tsx` | `/drinks/socials/:socialId/orders/:orderId/prepared` |
 
@@ -60,6 +60,7 @@ All drinks routes are in `server/src/routes/drinks.ts`; all drinks queries and m
 | **Undo toast** | `client/src/contexts/ToastStore.tsx` | - |
 | **Theme**, colours, styling | `client/src/contexts/ThemeContext.tsx`, `client/src/components/molecules/ThemePicker.tsx`, `client/src/styles/`, `client/src/styles.css` | - |
 | **Mascot**, loading indicator | `client/src/components/atoms/ShuttleMascot.tsx`, `client/src/components/molecules/ShuttleLoader.tsx` | - |
+| **Installed app**, PWA, home screen, app icon (organisers only) | `client/public/manifest.json`, `client/public/*.png` (icons), `client/src/hooks/useInstallable.ts` | - |
 | **Version footer** | `client/src/components/molecules/VersionFooter.tsx`, `client/package.json` | - |
 | **Storage**, data files, S3, migrations | - | `server/src/store/index.ts` (picks the backend), `server/src/store.ts` (local JSON), `server/src/store-s3.ts` (prod), `server/src/store/store-migrate.ts` |
 | **Purge**, scheduled cleanup | - | `server/src/store/purge.ts`, `server/src/lambda.ts`, `infrastructure/terraform/purge.tf` |
