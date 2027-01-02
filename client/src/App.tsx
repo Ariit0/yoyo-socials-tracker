@@ -69,16 +69,15 @@ interface SignedInProps {
   authExpired: boolean;
 }
 
-/** Header (title, nav, extra controls, Logout), page content, auth-expired modal and error banner. */
+/** For every signed-in role: header (title, nav, theme picker, Logout), page content, auth-expired modal and error banner. */
 const SignedInShell: React.FC<SignedInProps & {
   subtitle: string;
   nav: Array<{ label: string; path: string; active: boolean }>;
-  /** Shown in the nav before Logout (e.g. the admin's theme picker). */
-  headerControls?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ onLogout, onLogin, authExpired, subtitle, nav, headerControls, children }) => {
+}> = ({ onLogout, onLogin, authExpired, subtitle, nav, children }) => {
   const navigate = useNavigate();
   const { error, dismiss } = useErrorBanner();
+  const { theme, themes, setTheme } = useTheme();
   return (
     <>
       <div className="app-container">
@@ -97,7 +96,11 @@ const SignedInShell: React.FC<SignedInProps & {
                   {item.label}
                 </Button>
               ))}
-              {headerControls}
+              <ThemePicker
+                themes={themes.map((t) => ({ id: t.id, name: t.name, swatches: themeSwatches(t) }))}
+                value={theme.id}
+                onChange={setTheme}
+              />
               <Button variant="secondary" onClick={onLogout}>
                 Logout
               </Button>
@@ -131,7 +134,6 @@ const DrinksLayout: React.FC<SignedInProps> = (props) => (
 // ---------------------------------------------------------------------------
 const OrganiserLayout: React.FC<SignedInProps> = ({ onLogout, onLogin, authExpired }) => {
   const dashboard = useDashboard();
-  const { theme, themes, setTheme } = useTheme();
   const onDashboard = useMatch('/');
   const onDebt = useMatch('/debt');
   const onDrinks = useMatch({ path: '/drinks', end: false });
@@ -187,13 +189,6 @@ const OrganiserLayout: React.FC<SignedInProps> = ({ onLogout, onLogin, authExpir
         { label: 'Debts', path: '/debt', active: Boolean(onDebt) },
         { label: 'Drinks', path: '/drinks', active: Boolean(onDrinks) },
       ]}
-      headerControls={
-        <ThemePicker
-          themes={themes.map((t) => ({ id: t.id, name: t.name, swatches: themeSwatches(t) }))}
-          value={theme.id}
-          onChange={setTheme}
-        />
-      }
     >
       <Outlet context={dashboard} />
     </SignedInShell>

@@ -6,6 +6,10 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 ## [Unreleased]
 
+### Changed
+
+- The theme picker is now in the header for every signed-in role, including the drinks-only login, not just admins.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
