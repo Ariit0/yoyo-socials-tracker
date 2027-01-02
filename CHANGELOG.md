@@ -6,6 +6,8 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 ## [Unreleased]
 
+## [0.4.1] - 2027-01-02
+
 ### Changed
 
 - The theme picker is now in the header for every signed-in role, including the drinks-only login, not just admins.
@@ -105,7 +107,8 @@ Changes land under **Unreleased**. When bumping the version, rename that section
 
 - First version: create badminton socials with court and shuttle costs, split costs evenly or set a fixed price, track attendees and who has paid, and a self-registration page. A Fastify backend with a JSON file store and a React frontend.
 
-[Unreleased]: https://github.com/Ariit0/yoyo-socials-tracker/compare/24d6a09...HEAD
+[Unreleased]: https://github.com/Ariit0/yoyo-socials-tracker/compare/6b03b80...HEAD
+[0.4.1]: https://github.com/Ariit0/yoyo-socials-tracker/compare/24d6a09...6b03b80
 [0.4.0]: https://github.com/Ariit0/yoyo-socials-tracker/compare/f20f48b...24d6a09
 [0.3.1]: https://github.com/Ariit0/yoyo-socials-tracker/compare/6824ccc...f20f48b
 [0.3.0]: https://github.com/Ariit0/yoyo-socials-tracker/compare/ef597dd...6824ccc
